@@ -248,18 +248,21 @@ GERMAN_MONTHS = [
 ]
 
 PLACEHOLDER_REFERENCE = [
-    ("{{ANREDE}}",         "Sehr geehrte Frau Müller, / Sehr geehrter Herr …"),
-    ("{{FIRMA}}",          "Unternehmensname"),
-    ("{{ADRESSE}}",        "Straße + Hausnummer der Firma"),
-    ("{{ORT}}",            "Stadt"),
-    ("{{PLZ}}",            "Postleitzahl"),
-    ("{{BERUF}}",          "Ausbildungsberuf / Stelle"),
-    ("{{DATUM}}",          "04. Juni 2026"),
-    ("{{SENDER_NAME}}",    "Ihr Name (aus Einstellungen)"),
-    ("{{SENDER_ADDRESS}}", "Ihre Straße + Hausnummer"),
-    ("{{SENDER_CITY}}",    "Ihre PLZ + Stadt"),
-    ("{{SENDER_PHONE}}",   "Ihre Telefonnummer"),
-    ("{{SENDER_EMAIL}}",   "Ihre E-Mail-Adresse"),
+    ("{{ANREDE}}",              "Sehr geehrte Frau Müller, / Sehr geehrter Herr …"),
+    ("{{FIRMA}}",               "Unternehmensname"),
+    ("{{ADRESSE}}",             "Straße + Hausnummer der Firma"),
+    ("{{ORT}}",                 "Stadt"),
+    ("{{PLZ}}",                 "Postleitzahl"),
+    ("{{BERUF}}",               "Ausbildungsberuf / Stelle"),
+    ("{{DATUM}}",               "04. Juni 2026"),
+    ("{{EMPFAENGER_ZEILE}}",    "z.B. Ausbildungsleitung Pflege"),
+    ("{{EINRICHTUNGS_SATZ}}",   "Personalisierter Satz zur Einrichtung"),
+    ("{{PERSOENLICHER_ANLASS}}","Optionaler persönlicher Anlass"),
+    ("{{SENDER_NAME}}",         "Ihr Name (aus Einstellungen)"),
+    ("{{SENDER_ADDRESS}}",      "Ihre Straße + Hausnummer"),
+    ("{{SENDER_CITY}}",         "Ihre PLZ + Stadt"),
+    ("{{SENDER_PHONE}}",        "Ihre Telefonnummer"),
+    ("{{SENDER_EMAIL}}",        "Ihre E-Mail-Adresse"),
 ]
 
 
@@ -603,7 +606,7 @@ class PDFDropZone(QFrame):
         self.setAcceptDrops(True)
         self.setCursor(Qt.PointingHandCursor)
         self.setObjectName("pdfDropZone")
-        
+
         self.setStyleSheet("""
             QFrame#pdfDropZone {
                 background: rgba(255,255,255,0.035);
@@ -1759,7 +1762,12 @@ class EditPage(QWidget):
         palette = self._search.palette()
         palette.setColor(QPalette.PlaceholderText, QColor("#48484A"))
         self._search.setPalette(palette)
-        self._search.textChanged.connect(self._populate_leads)
+
+        self._search_debounce = QTimer(self)
+        self._search_debounce.setSingleShot(True)
+        self._search_debounce.setInterval(200)
+        self._search_debounce.timeout.connect(self._populate_leads)
+        self._search.textChanged.connect(lambda _: self._search_debounce.start())
         
         sc_layout.addWidget(s_icon, 0, Qt.AlignVCenter)
         sc_layout.addWidget(self._search, 1, Qt.AlignVCenter)
@@ -1844,6 +1852,7 @@ class EditPage(QWidget):
         
         self._lead_scrollbar.valueChanged.connect(self._lead_list.verticalScrollBar().setValue)
         self._lead_list.verticalScrollBar().valueChanged.connect(self._lead_scrollbar.setValue)
+        self._lead_list.verticalScrollBar().valueChanged.connect(self._on_lead_list_scrolled)
         
         def sync_range(min_val, max_val):
             self._lead_scrollbar.setRange(min_val, max_val)
@@ -3027,8 +3036,15 @@ class EditPage(QWidget):
             self._lead_list.setUpdatesEnabled(True)
 
         self._pending_lead_index = end
-        if self._pending_lead_index < len(self._pending_lead_records):
-            QTimer.singleShot(15, lambda: self._append_lead_batch(token))
+
+    def _on_lead_list_scrolled(self, value: int) -> None:
+        """Append the next small page only when the user reaches the list end."""
+        if self._pending_lead_index >= len(self._pending_lead_records):
+            return
+        scrollbar = self._lead_list.verticalScrollBar()
+        if value >= scrollbar.maximum():
+            token = self._lead_population_token
+            QTimer.singleShot(0, lambda: self._append_lead_batch(token))
 
     # ─────────────────────────────────────────────────────────────────────────
     # Lead selection / rendering
@@ -3050,7 +3066,8 @@ class EditPage(QWidget):
         self._selected_lead_id = record.id
         active_pid = profile_service.get_active_profile_id()
         state  = self._states.get(record.id, LetterState())
-        if state.letter_text and state.profile_id and state.profile_id == active_pid:
+        is_old_format = bool(state.letter_text and ("zu <b>" in state.letter_text or "zu Händen von" in state.letter_text or "z. Hd. der Personalabteilung" in state.letter_text or "BEWERBUNG UM EINE AUSBILDUNG" in state.letter_text))
+        if state.letter_text and state.profile_id and state.profile_id == active_pid and not is_old_format:
             text = state.letter_text
         else:
             text = self._assemble_letter(record)
@@ -3178,13 +3195,23 @@ class EditPage(QWidget):
         template = self._template_text or self._load_template()
         sender   = self._load_sender_settings()
 
-        firma_addr = (record.address or "").strip()
-        lines = [line.strip() for line in firma_addr.splitlines() if line.strip()]
-        if len(lines) > 1 and re.search(r"\b\d{5}\b", lines[-1]):
-            firma_addr = lines[0]
-        street_match = re.match(r"^(.*?)(?:,\s*\d{5}|\s+\d{5}\b)", firma_addr)
-        clean_street = street_match.group(1).strip().rstrip(",") if (street_match and street_match.group(1).strip()) else firma_addr
-        addr_val = clean_street or firma_addr
+        from ..services.bewerbung_pdf_service import clean_street_address
+        addr_val = clean_street_address(record.address or "", record.postal_code or "", record.city or "")
+
+        einrichtungs_satz = ""
+        try:
+            db_p = get_memory_db_path()
+            if db_p.exists():
+                c_tmp = sqlite3.connect(str(db_p), timeout=2.0)
+                if c_tmp.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='personalization'").fetchone():
+                    r_p = c_tmp.execute("SELECT einrichtungs_satz FROM personalization WHERE lead_id = ?", (record.id,)).fetchone()
+                    if r_p and r_p[0]:
+                        einrichtungs_satz = r_p[0].strip()
+                c_tmp.close()
+        except Exception:
+            pass
+        if not einrichtungs_satz:
+            einrichtungs_satz = ""
 
         replacements = {
             "ANREDE":         self._salutation(record.contact_person),
@@ -3199,13 +3226,27 @@ class EditPage(QWidget):
             "PLZ":            record.postal_code         or "",
             "BERUF":          self._resolve_beruf(record),
             "DATUM":          self._german_date(),
+            "EMPFAENGER_ZEILE":    "Ausbildungsleitung Pflege",
+            "EINRICHTUNGS_SATZ":   einrichtungs_satz,
+            "EINRICHTUNGSSATZ":    einrichtungs_satz,
+            "PERSOENLICHER_ANLASS": "",
+            "SENDER_COUNTRY":      str(sender.get("country") or ""),
+            "SENDER_LINKEDIN":     str(sender.get("linkedin") or ""),
         }
         for k, v in sender.items():
             replacements[f"SENDER_{k.upper()}"] = v
+        replacements.setdefault("SENDER_NAME", "")
+        replacements.setdefault("SENDER_EMAIL", "")
+        replacements.setdefault("SENDER_PHONE", "")
+        replacements.setdefault("SENDER_CITY", "")
             
         text = template
         if not addr_val:
             text = re.sub(r"\n[ \t]*\{\{(?:ADRESSE|STRASSE|FIRMA_ADRESSE|FIRMA_STRASSE|ADDRESS|COMPANY_ADDRESS)\}\}[ \t]*\n", "\n", text, flags=re.IGNORECASE)
+        if not einrichtungs_satz:
+            text = re.sub(r"\{\{EINRICHTUNGS_SATZ\}\}\s*", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"\{\{EINRICHTUNGSSATZ\}\}\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*\{\{PERSOENLICHER_ANLASS\}\}", "", text, flags=re.IGNORECASE)
         for key, value in replacements.items():
             text = text.replace(f"{{{{{key}}}}}", value)
         return self._polish_letter(text, replacements)
@@ -3926,6 +3967,10 @@ class EditPage(QWidget):
         action_maps = Action(FluentIcon.PIN, "From Google Maps", self)
         action_maps.triggered.connect(lambda: self._do_import("maps"))
         menu.addAction(action_maps)
+
+        action_pflegelando = Action(FluentIcon.HEART, "From Pflegelando", self)
+        action_pflegelando.triggered.connect(lambda: self._do_import("pflegelando"))
+        menu.addAction(action_pflegelando)
         
         menu.addSeparator()
         
@@ -3965,6 +4010,8 @@ class EditPage(QWidget):
             filtered = [r for r in all_records if r.source_type and "aubi" in str(r.source_type).lower()]
         elif filter_type == "azubiyo":
             filtered = [r for r in all_records if r.source_type and "azubiyo" in str(r.source_type).lower()]
+        elif filter_type == "pflegelando":
+            filtered = [r for r in all_records if r.source_type and "pflegelando" in str(r.source_type).lower()]
         elif filter_type == "city":
             target_city = ""
             if orchestrator.current_job and orchestrator.current_job.config and orchestrator.current_job.config.city:
@@ -5229,6 +5276,39 @@ class EditPage(QWidget):
         has_letter = bool(hasattr(self, "_editor") and self._editor.toPlainText().strip()) or bool(getattr(self, "_records", None))
         self._btn_export.setEnabled(has_lv or has_letter)
 
+    def _invalidate_stale_exported_documents(self, doc_type: str = "") -> None:
+        """Remove cached exported PDFs in the exports directory that belong to outdated documents."""
+        try:
+            from ..core.config import get_exports_dir
+            out_dir = get_exports_dir()
+            if not out_dir.exists():
+                return
+            if doc_type in ("zeugnis", ""):
+                for p in out_dir.glob("*_Zeugnisse.pdf"):
+                    try:
+                        p.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+            if doc_type in ("lebenslauf", ""):
+                for p in out_dir.glob("*_AnschreibenLebenslauf.pdf"):
+                    try:
+                        p.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                for p in out_dir.glob("*_Lebenslauf.pdf"):
+                    try:
+                        p.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+            if doc_type in ("deckblatt", ""):
+                for p in out_dir.glob("*_Deckblatt.pdf"):
+                    try:
+                        p.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
     def _on_deckblatt_browse(self) -> None:
         from PySide6.QtCore import QStandardPaths
         from PySide6.QtWidgets import QFileDialog
@@ -5237,6 +5317,7 @@ class EditPage(QWidget):
         if path:
             active_id = profile_service.get_active_profile_id()
             profile_service.set_deckblatt(active_id, path)
+            self._invalidate_stale_exported_documents("deckblatt")
             self._refresh_bewerbung_status_ui()
 
     def _on_lebenslauf_browse(self) -> None:
@@ -5247,6 +5328,7 @@ class EditPage(QWidget):
         if path:
             active_id = profile_service.get_active_profile_id()
             profile_service.set_lebenslauf(active_id, path)
+            self._invalidate_stale_exported_documents("lebenslauf")
             self._refresh_bewerbung_status_ui()
 
     def _on_manage_zeugnisse(self) -> None:
@@ -5254,12 +5336,14 @@ class EditPage(QWidget):
         if dlg.exec():
             active_id = profile_service.get_active_profile_id()
             profile_service.set_zeugnisse_paths(active_id, dlg.get_paths())
+            self._invalidate_stale_exported_documents("zeugnis")
             self._refresh_bewerbung_status_ui()
 
     def _clear_bewerbung_all(self) -> None:
         """Clear Deckblatt + Lebenslauf + Zeugnisse only (never touches Anschreiben card)."""
         active_id = profile_service.get_active_profile_id()
         profile_service.clear_all_documents(active_id)
+        self._invalidate_stale_exported_documents("")
         self._refresh_bewerbung_status_ui()
 
 
@@ -5478,6 +5562,65 @@ class EditPage(QWidget):
             self._show_error("Preview Error", str(e))
 
 
+    def _parse_editor_text(self, text: str) -> dict:
+        """Parse filled editor text into structural parts for the personalized renderer.
+
+        Extracts anrede, betreff, and body paragraphs regardless of whether
+        the text was assembled from the old or new template.
+        """
+        lines = text.split('\n')
+
+        def strip_tags(s: str) -> str:
+            return re.sub(r'<[^>]+>', '', s).strip()
+
+        anrede = "Sehr geehrte Damen und Herren,"
+        betreff = ""
+        body_paragraphs: list[str] = []
+
+        # Find anrede line
+        anrede_idx = -1
+        for i, line in enumerate(lines):
+            clean = strip_tags(line).strip()
+            if clean.startswith("Sehr geehrte") or clean.startswith("Sehr geehrter"):
+                anrede = clean
+                if not anrede.endswith(","):
+                    anrede += ","
+                anrede_idx = i
+                break
+
+        # Find betreff (line containing "Bewerbung" before anrede)
+        search_end = anrede_idx if anrede_idx > 0 else len(lines)
+        for i, line in enumerate(lines[:search_end]):
+            clean = strip_tags(line).strip()
+            if "bewerbung" in clean.lower() and len(clean) > 15:
+                betreff = clean
+                break
+
+        # Find closing line ("Mit freundlichen Grüßen")
+        closing_idx = len(lines)
+        for i, line in enumerate(lines):
+            clean = strip_tags(line).strip().lower()
+            if "freundlichen" in clean and "grüß" in clean:
+                closing_idx = i
+                break
+
+        # Body paragraphs: between anrede and closing
+        if anrede_idx >= 0 and closing_idx > anrede_idx:
+            body_text = '\n'.join(lines[anrede_idx + 1:closing_idx])
+            raw_paragraphs = re.split(r'\n\s*\n', body_text)
+            for p in raw_paragraphs:
+                clean_p = strip_tags(p).strip()
+                # Collapse internal newlines to spaces
+                clean_p = re.sub(r'\s*\n\s*', ' ', clean_p).strip()
+                if clean_p:
+                    body_paragraphs.append(clean_p)
+
+        return {
+            "anrede": anrede,
+            "betreff": betreff,
+            "paragraphs": body_paragraphs,
+        }
+
     def _render_letter_as_pdf_page(self, text: str) -> bytes:
         from ..services.bewerbung_pdf_service import render_letter_as_pdf_page
         return render_letter_as_pdf_page(
@@ -5485,23 +5628,36 @@ class EditPage(QWidget):
             sender_name=self._cached_sender_settings.get("name", ""),
             signature_image_path=getattr(self, "_signature_image_path", ""),
             pdf_settings=self._load_pdf_settings(),
+            record=self._selected_record,
         )
 
-    def _export_bewerbungsmappe(self, record: LeadRecord, letter_text: str, output_dir: Path | None = None) -> list[Path]:
+    def _export_bewerbungsmappe(
+        self,
+        record: LeadRecord,
+        letter_text: str,
+        output_dir: Path | None = None,
+        sender_settings: dict | None = None,
+        pdf_settings: dict | None = None,
+        signature_image_path: str | None = None,
+        profile_id: str | None = None,
+    ) -> list[Path]:
         """
         Assemble and write the Bewerbungsmappe PDFs.
         Returns a list of produced Path objects (1, 2, or 3 files depending on mode).
         Raises ValueError if required documents are not loaded.
         """
         from ..services.bewerbung_pdf_service import export_bewerbungsmappe
-        active_id = profile_service.get_active_profile_id()
+        active_id = profile_id or profile_service.get_active_profile_id()
+        snd_cfg = sender_settings if sender_settings is not None else self._load_sender_settings()
+        pdf_cfg = pdf_settings if pdf_settings is not None else self._load_pdf_settings()
+        sig_path = signature_image_path if signature_image_path is not None else getattr(self, "_signature_image_path", "")
         return export_bewerbungsmappe(
             record=record,
             letter_text=letter_text,
             output_dir=output_dir,
-            sender_settings=self._load_sender_settings(),
-            pdf_settings=self._load_pdf_settings(),
-            signature_image_path=getattr(self, "_signature_image_path", ""),
+            sender_settings=snd_cfg,
+            pdf_settings=pdf_cfg,
+            signature_image_path=sig_path,
             profile_id=active_id,
         )
 
@@ -5551,6 +5707,11 @@ class EditPage(QWidget):
             ToastNotification.warning("Batch Export Cancelled", f"Export stopped after {idx} PDFs.", duration=3000, parent=self)
             return False
 
+        # Pre-cache settings once to eliminate redundant DB queries in the loop
+        cached_sender = self._load_sender_settings()
+        cached_pdf_settings = self._load_pdf_settings()
+        sig_path = getattr(self, "_signature_image_path", "")
+
         try:
             for idx, record in enumerate(records):
                 QCoreApplication.processEvents()
@@ -5575,7 +5736,15 @@ class EditPage(QWidget):
                     letter_text = self._assemble_letter(record)
 
                 try:
-                    self._export_bewerbungsmappe(record, letter_text, out_dir)
+                    self._export_bewerbungsmappe(
+                        record,
+                        letter_text,
+                        out_dir,
+                        sender_settings=cached_sender,
+                        pdf_settings=cached_pdf_settings,
+                        signature_image_path=sig_path,
+                        profile_id=active_id,
+                    )
                 except Exception as e:
                     print(f"Failed to export custom PDF for lead #{record.id}: {e}")
                     try:

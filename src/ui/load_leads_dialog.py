@@ -71,7 +71,7 @@ class LoadLeadsDialog(QDialog):
         src_lbl = self._field_label("SOURCE")
         layout.addWidget(src_lbl)
         self._source_combo = MacComboBox()
-        self._source_combo.addItems(["All Sources", "Google Maps", "Jobsuche", "Ausbildung.de", "Aubi-Plus", "Das Oertliche", "Azubiyo"])
+        self._source_combo.addItems(["All Sources", "Pflegelando", "Google Maps", "Jobsuche", "Ausbildung.de", "Aubi-Plus", "Das Oertliche", "Azubiyo"])
         self._source_combo.setStyleSheet(self._combo_style())
         self._source_combo.setFixedHeight(38)
         layout.addWidget(self._source_combo)
@@ -213,6 +213,7 @@ class LoadLeadsDialog(QDialog):
         
         source_map = {
             "All Sources": None,
+            "Pflegelando": "pflegelando",
             "Google Maps": "maps",
             "Jobsuche": "jobsuche",
             "Ausbildung.de": "ausbildung",

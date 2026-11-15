@@ -420,6 +420,8 @@ class ExportService:
         match_col("postal_code", ["plz", "postal", "zip"])
         match_col("address", ["address", "adresse", "str", "strasse", "strae"])
         match_col("job_title", ["job", "stelle", "titel", "title", "position", "beruf", "ausschreibung"])
+        match_col("source_url", ["sourceurl", "sourcelink", "referenz", "quelleurl"])
+        match_col("source_type", ["sourcetype", "source", "quelle", "plattform"])
 
         records: list[LeadRecord] = []
         now_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
@@ -459,9 +461,24 @@ class ExportService:
                 dom = email.split("@")[-1].split(".")[0].capitalize()
                 company_name = dom
 
+            source_url_val = get_val("source_url") or ""
+            source_type_raw = get_val("source_type")
+            if source_type_raw and "pflegelando" in str(source_type_raw).lower():
+                source_type_val = SourceType.PFLEGELANDO
+            elif "pflegelando" in source_url_val.lower() or "pflegelando" in str(path).lower():
+                source_type_val = SourceType.PFLEGELANDO
+            elif source_type_raw:
+                try:
+                    source_type_val = SourceType(str(source_type_raw).strip().lower())
+                except ValueError:
+                    source_type_val = SourceType.FILE
+            else:
+                source_type_val = SourceType.FILE
+
             rec = LeadRecord(
                 id="",
-                source_type=SourceType.FILE,
+                source_type=source_type_val,
+                source_url=source_url_val,
                 company_name=company_name,
                 email=email,
                 contact_person=contact_person,

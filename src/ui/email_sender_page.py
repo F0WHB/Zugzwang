@@ -186,6 +186,7 @@ class RecipientListWidget(QListWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._bulk_update = False
         self.setStyleSheet("""
             QListWidget {
                 background: #1A1A1A;
@@ -198,6 +199,7 @@ class RecipientListWidget(QListWidget):
         """)
         self.setDragDropMode(QAbstractItemView.InternalMove)
         self.setDefaultDropAction(Qt.MoveAction)
+        self.setUniformItemSizes(True)
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setEditTriggers(QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed)
         self.setItemDelegate(RecipientDelegate(self))
@@ -205,19 +207,25 @@ class RecipientListWidget(QListWidget):
         self.customContextMenuRequested.connect(self._show_context_menu)
         
         # Track drag changes
-        self.model().rowsMoved.connect(lambda: self.items_changed.emit())
-        self.model().rowsInserted.connect(lambda: self.items_changed.emit())
-        self.model().rowsRemoved.connect(lambda: self.items_changed.emit())
+        self.model().rowsMoved.connect(self._emit_items_changed)
+        self.model().rowsInserted.connect(self._emit_items_changed)
+        self.model().rowsRemoved.connect(self._emit_items_changed)
         self.itemChanged.connect(self._on_item_changed)
 
+    def _emit_items_changed(self, *args):
+        if not self._bulk_update:
+            self.items_changed.emit()
+
     def _on_item_changed(self, item):
+        if self._bulk_update:
+            return
         cleaned = item.text().strip()
         item.email = cleaned
         if item.text() != cleaned:
             self.blockSignals(True)
             item.setText(cleaned)
             self.blockSignals(False)
-        self.items_changed.emit()
+        self._emit_items_changed()
 
     def _show_context_menu(self, pos):
         item = self.itemAt(pos)
@@ -647,7 +655,10 @@ class EmailSenderPage(QWidget):
         from ..services.email_extractor import _is_valid_email
         clean_new = [e.strip() for e in emails if e and e.strip() and _is_valid_email(e.strip())]
         current = self._get_recipients()
-        combined = list(dict.fromkeys(current + clean_new))
+        # Preserve order while avoiding a second, temporary 30k-item list.
+        seen = {email.lower() for email in current}
+        combined = list(current)
+        combined.extend(email for email in clean_new if not (email.lower() in seen or seen.add(email.lower())))
         
         self._set_recipients(combined)
         skipped = len(emails) - len(clean_new)
@@ -2349,13 +2360,27 @@ class EmailSenderPage(QWidget):
             self._is_restoring = False
 
     def _set_recipients(self, emails: list[str]):
+        recipients = []
+        for email in emails:
+            email = str(email).replace('\xa0', '').replace(' ', '').replace('\u200b', '').replace('\ufeff', '').strip()
+            if email:
+                recipients.append(email)
+
+        # QListWidget is still appropriate for the editable queue, but batch
+        # insertion prevents layout/repaint work for every imported lead.
         self._recipient_list.setUpdatesEnabled(False)
-        self._recipient_list.clear()
-        for e in emails:
-            e = str(e).replace('\xa0', '').replace(' ', '').replace('\u200b', '').replace('\ufeff', '').strip()
-            if e:
-                self._recipient_list.addItem(RecipientItem(e))
-        self._recipient_list.setUpdatesEnabled(True)
+        self._recipient_list.setSortingEnabled(False)
+        self._recipient_list._bulk_update = True
+        try:
+            self._recipient_list.clear()
+            # addItems() creates plain QListWidgetItem objects, but queue
+            # actions rely on RecipientItem.email and RecipientItem.status.
+            # Signals and redraws remain suppressed for the entire bulk load.
+            for email in recipients:
+                self._recipient_list.addItem(RecipientItem(email))
+        finally:
+            self._recipient_list._bulk_update = False
+            self._recipient_list.setUpdatesEnabled(True)
         self._recipient_list.viewport().update()
         self._on_recipients_changed()
 
@@ -3379,12 +3404,13 @@ class EmailSenderPage(QWidget):
                     job_title=job_title
                 )
 
+            from ..services import profile_service
+            active_id = profile_service.get_active_profile_id()
+            sender_settings = self._load_sender_profile_settings()
+
             if not letter_text:
-                from ..services import profile_service
-                active_id = profile_service.get_active_profile_id()
                 template_text = profile_service.get_template_text(active_id)
 
-                sender_settings = self._load_sender_profile_settings()
                 eff_sender_name = (
                     sender_settings.get("name")
                     or getattr(config_manager.settings, "email_from_name", "")
@@ -3458,14 +3484,13 @@ class EmailSenderPage(QWidget):
                     return None
 
             from ..services.bewerbung_pdf_service import export_bewerbungsmappe
-            from ..services import profile_service
             out_paths = export_bewerbungsmappe(
                 lead_record,
                 letter_text,
                 get_exports_dir(),
                 sender_settings=sender_settings,
                 signature_image_path=self._get_signature_image_path(),
-                profile_id=active_id
+                profile_id=active_id,
             )
             if out_paths:
                 out_dir = get_exports_dir()
@@ -3667,11 +3692,40 @@ class EmailSenderPage(QWidget):
             lv_doc = profile_service.get_lebenslauf(active_id)
             lv_setting_str = (lv_doc.stored_path if lv_doc else "") or getattr(config_manager.settings, "bewerbung_lebenslauf_path", "") or ""
             lv_setting_path = Path(lv_setting_str) if lv_setting_str else None
+            zeug_docs = profile_service.get_zeugnisse(active_id)
+            if zeug_docs:
+                zeug_paths = [d.stored_path for d in zeug_docs if Path(d.stored_path).exists()]
+            else:
+                import json as _json
+                zeug_raw = getattr(config_manager.settings, "bewerbung_zeugnisse_paths", "[]") or "[]"
+                try:
+                    zeug_paths = _json.loads(zeug_raw)
+                except Exception:
+                    zeug_paths = []
+                zeug_paths = [p for p in zeug_paths if p and Path(p).exists()]
+
+            def _is_pdf_stale(pdf_p: Path) -> bool:
+                try:
+                    p_mtime = pdf_p.stat().st_mtime
+                    if lv_setting_path and lv_setting_path.exists() and lv_setting_path.stat().st_mtime > p_mtime:
+                        return True
+                    if export_mode == "full" and zeug_paths:
+                        if any(Path(zp).stat().st_mtime > p_mtime for zp in zeug_paths if Path(zp).exists()):
+                            return True
+                except Exception:
+                    pass
+                return False
 
             # Priority 1: Exact dynamic PDF match
             if dynamic_pdf_path.exists():
-                chosen_pdf_path = dynamic_pdf_path
-                chosen_display_name = display_name
+                if _is_pdf_stale(dynamic_pdf_path):
+                    try:
+                        dynamic_pdf_path.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                else:
+                    chosen_pdf_path = dynamic_pdf_path
+                    chosen_display_name = display_name
             else:
                 # Priority 2: Smart fuzzy candidate lookup in exports dir for this company
                 if firma_san and get_exports_dir().exists():
@@ -3686,8 +3740,10 @@ class EmailSenderPage(QWidget):
                         if firma_san.lower() in p_name.lower():
                             candidates.append(p_cand)
                     if candidates:
-                        chosen_pdf_path = candidates[0]
-                        chosen_display_name = display_name
+                        cand = candidates[0]
+                        if not _is_pdf_stale(cand):
+                            chosen_pdf_path = cand
+                            chosen_display_name = display_name
 
                 # Priority 3: Dynamic On-The-Fly Generation (Guarantees cover letters are never dropped in Edit tab flow)
                 if not chosen_pdf_path:
@@ -3769,49 +3825,9 @@ class EmailSenderPage(QWidget):
                     if lv_path and Path(lv_path).exists() and (not chosen_resolved or Path(lv_path).resolve() != chosen_resolved):
                         _attach_pdf_file(lv_path, "Lebenslauf.pdf")
                     if zeug_paths:
-                        import io, pypdf as _pypdf
-                        w = _pypdf.PdfWriter()
-                        for zp in zeug_paths:
-                            try:
-                                r = _pypdf.PdfReader(zp)
-                                for pg in r.pages:
-                                    w.add_page(pg)
-                            except Exception:
-                                pass
-                        buf = io.BytesIO()
-                        w.write(buf)
-                        try:
-                            z_part = MIMEBase("application", "pdf")
-                            z_part.set_payload(buf.getvalue())
-                            encoders.encode_base64(z_part)
-                            _add_safe_filename_header(z_part, "attachment", "Zeugnisse.pdf")
-                            msg.attach(z_part)
-                        except Exception as e:
-                            self._log(f"Failed to attach Zeugnisse: {e}", "WARNING")
-
-                elif export_mode == "letter_cv_certs":
-                    # Lebenslauf is merged with Anschreiben in the first file (handled by export).
-                    # Attach the Zeugnisse PDF separately if it was written or dynamically merged.
-                    if zeug_paths:
-                        attached_zeug = False
-                        zeug_dest_dynamic = get_exports_dir() / f"{base_filename}_Zeugnisse.pdf"
-                        zeug_dest_generic = get_exports_dir() / f"{generic_base}_Zeugnisse.pdf"
-                        
-                        if zeug_dest_dynamic.exists():
-                            _attach_pdf_file(str(zeug_dest_dynamic), "Zeugnisse.pdf")
-                            attached_zeug = True
-                        elif zeug_dest_generic.exists():
-                            _attach_pdf_file(str(zeug_dest_generic), "Zeugnisse.pdf")
-                            attached_zeug = True
+                        if len(zeug_paths) == 1 and Path(zeug_paths[0]).exists():
+                            _attach_pdf_file(str(zeug_paths[0]), "Zeugnisse.pdf")
                         else:
-                            if firma_san and get_exports_dir().exists():
-                                for p in get_exports_dir().glob("*_Zeugnisse.pdf"):
-                                    if firma_san.lower() in p.name.lower():
-                                        _attach_pdf_file(str(p), "Zeugnisse.pdf")
-                                        attached_zeug = True
-                                        break
-
-                        if not attached_zeug:
                             import io, pypdf as _pypdf
                             w = _pypdf.PdfWriter()
                             for zp in zeug_paths:
@@ -3831,6 +3847,52 @@ class EmailSenderPage(QWidget):
                                 msg.attach(z_part)
                             except Exception as e:
                                 self._log(f"Failed to attach Zeugnisse: {e}", "WARNING")
+
+                elif export_mode == "letter_cv_certs":
+                    # Lebenslauf is merged with Anschreiben in the first file (handled by export).
+                    # Attach the Zeugnisse PDF separately.
+                    if zeug_paths:
+                        # Priority A: If exactly 1 zeugnis document in profile, attach it directly from the profile!
+                        # This guarantees it is ALWAYS 100% the current active profile document!
+                        if len(zeug_paths) == 1 and Path(zeug_paths[0]).exists():
+                            _attach_pdf_file(str(zeug_paths[0]), "Zeugnisse.pdf")
+                        else:
+                            attached_zeug = False
+                            zeug_dest_dynamic = get_exports_dir() / f"{base_filename}_Zeugnisse.pdf"
+                            zeug_dest_generic = get_exports_dir() / f"{generic_base}_Zeugnisse.pdf"
+
+                            for z_cand in (zeug_dest_dynamic, zeug_dest_generic):
+                                if z_cand.exists():
+                                    try:
+                                        z_mtime = z_cand.stat().st_mtime
+                                        # Only attach if strictly newer than all source documents
+                                        if all(Path(zp).stat().st_mtime <= z_mtime for zp in zeug_paths if Path(zp).exists()):
+                                            _attach_pdf_file(str(z_cand), "Zeugnisse.pdf")
+                                            attached_zeug = True
+                                            break
+                                    except Exception:
+                                        pass
+
+                            if not attached_zeug:
+                                import io, pypdf as _pypdf
+                                w = _pypdf.PdfWriter()
+                                for zp in zeug_paths:
+                                    try:
+                                        r = _pypdf.PdfReader(zp)
+                                        for pg in r.pages:
+                                            w.add_page(pg)
+                                    except Exception:
+                                        pass
+                                buf = io.BytesIO()
+                                w.write(buf)
+                                try:
+                                    z_part = MIMEBase("application", "pdf")
+                                    z_part.set_payload(buf.getvalue())
+                                    encoders.encode_base64(z_part)
+                                    _add_safe_filename_header(z_part, "attachment", "Zeugnisse.pdf")
+                                    msg.attach(z_part)
+                                except Exception as e:
+                                    self._log(f"Failed to attach Zeugnisse: {e}", "WARNING")
 
         if not has_manual_attachments and not chosen_pdf_path:
             raise FileNotFoundError("No application papers found. Please load your Lebenslauf or cover letter in the Edit page, or attach files manually in the Send tab.")
@@ -4023,7 +4085,10 @@ class EmailSenderPage(QWidget):
             email_subject=self._subject.text(),
             email_body=self._body_text.toPlainText(),
             email_interval=self._interval_input.text(),
-            email_recipients="\n".join(self._get_recipients()),
+            # Persist modest manually-built queues.  Large lead selections are
+            # already retained in SQLite and serializing 30k addresses into
+            # settings (and its backup) freezes the UI on every queue update.
+            email_recipients="\n".join(self._get_recipients()) if self._recipient_list.count() <= 2000 else "",
             email_attachments="\n".join(self._attachments),
         )
         try:

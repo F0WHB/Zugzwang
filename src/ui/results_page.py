@@ -13,8 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QModelIndex, Qt, QSortFilterProxyModel, QTimer, Signal, QSize, QPoint
-from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QStandardItem, QStandardItemModel, QColor, QBrush, QFont, QPainter, QCursor
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QSortFilterProxyModel, QTimer, Signal, QSize, QPoint
+from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QColor, QBrush, QFont, QPainter, QCursor
 from PySide6.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget, QHeaderView, QFileDialog, QSplitter, QTableView, QFrame,
     QLabel, QPushButton, QStyledItemDelegate, QStyleOptionViewItem, QStyle, QGraphicsDropShadowEffect, QSizePolicy, QScrollArea
@@ -131,13 +131,37 @@ class RowSelectionDelegate(QStyledItemDelegate):
 
         painter.restore()
 
-class ResultsTableModel(QStandardItemModel):
+class ResultsTableModel(QAbstractTableModel):
+    """A record-backed table model.
+
+    Keeping a QStandardItem for every cell made a 30k-lead import allocate
+    roughly 300k Qt objects.  The view only asks for visible cells, so expose
+    LeadRecord fields directly instead.
+    """
     def __init__(self):
         self._language = get_language(config_manager.settings.app_language)
-        super().__init__(0, len(TABLE_COLUMNS))
-        self.setHorizontalHeaderLabels([column[1] for column in TABLE_COLUMNS])
+        super().__init__()
         self._records: list[LeadRecord] = []
         self._record_index_by_id: dict[str, int] = {}
+
+    def rowCount(self, parent=QModelIndex()) -> int:
+        return 0 if parent.isValid() else len(self._records)
+
+    def columnCount(self, parent=QModelIndex()) -> int:
+        return 0 if parent.isValid() else len(TABLE_COLUMNS)
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        if role == Qt.DisplayRole and orientation == Qt.Horizontal and 0 <= section < len(TABLE_COLUMNS):
+            return TABLE_COLUMNS[section][1]
+        return super().headerData(section, orientation, role)
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid() or role not in (Qt.DisplayRole, Qt.EditRole):
+            return None
+        record = self.get_record(index.row())
+        if record is None or not (0 <= index.column() < len(TABLE_COLUMNS)):
+            return None
+        return self._display_value(record, TABLE_COLUMNS[index.column()][0])
 
     def add_record(self, record: LeadRecord) -> None:
         record.id = record.stable_id()
@@ -145,12 +169,13 @@ class ResultsTableModel(QStandardItemModel):
         if existing_row is not None:
             merged = self._merge_records(self._records[existing_row], record)
             self._records[existing_row] = merged
-            self._replace_row(existing_row, merged)
+            self.dataChanged.emit(self.index(existing_row, 0), self.index(existing_row, len(TABLE_COLUMNS) - 1))
             return
 
+        self.beginInsertRows(QModelIndex(), len(self._records), len(self._records))
         self._record_index_by_id[record.id] = len(self._records)
         self._records.append(record)
-        self.appendRow(self._build_row_items(record))
+        self.endInsertRows()
 
     def add_records(self, records: list[LeadRecord]) -> None:
         """Insert records using the same logic as add_record, but without
@@ -160,21 +185,40 @@ class ResultsTableModel(QStandardItemModel):
         """
         if not records:
             return
+        new_records: list[LeadRecord] = []
+        changed_rows: list[int] = []
         for record in records:
             record.id = record.stable_id()
             existing_row = self._record_index_by_id.get(record.id)
             if existing_row is not None:
                 merged = self._merge_records(self._records[existing_row], record)
                 self._records[existing_row] = merged
-                self._replace_row(existing_row, merged)
+                changed_rows.append(existing_row)
             else:
+                new_records.append(record)
+        if new_records:
+            first = len(self._records)
+            self.beginInsertRows(QModelIndex(), first, first + len(new_records) - 1)
+            for record in new_records:
                 self._record_index_by_id[record.id] = len(self._records)
                 self._records.append(record)
-                self.appendRow(self._build_row_items(record))
+            self.endInsertRows()
+        for row in changed_rows:
+            self.dataChanged.emit(self.index(row, 0), self.index(row, len(TABLE_COLUMNS) - 1))
 
     def set_records(self, records: list[LeadRecord]) -> None:
-        self.clear_records()
-        self.add_records(records)
+        self.beginResetModel()
+        self._records = []
+        self._record_index_by_id = {}
+        for record in records:
+            record.id = record.stable_id()
+            existing_row = self._record_index_by_id.get(record.id)
+            if existing_row is None:
+                self._record_index_by_id[record.id] = len(self._records)
+                self._records.append(record)
+            else:
+                self._records[existing_row] = self._merge_records(self._records[existing_row], record)
+        self.endResetModel()
 
     def get_record(self, row: int) -> Optional[LeadRecord]:
         return self._records[row] if 0 <= row < len(self._records) else None
@@ -183,23 +227,23 @@ class ResultsTableModel(QStandardItemModel):
         return list(self._records)
 
     def clear_records(self) -> None:
+        if not self._records:
+            return
+        self.beginResetModel()
         self._records.clear()
         self._record_index_by_id.clear()
-        self.removeRows(0, self.rowCount())
+        self.endResetModel()
 
     def remove_records_by_indices(self, rows: list[int]) -> None:
-        rows = sorted(rows, reverse=True)
+        rows = sorted({row for row in rows if 0 <= row < len(self._records)}, reverse=True)
+        if not rows:
+            return
+        # Deletions are uncommon; a reset prevents one proxy re-filter per row.
+        self.beginResetModel()
         for row in rows:
-            if 0 <= row < len(self._records):
-                record = self._records.pop(row)
-                if record.id in self._record_index_by_id:
-                    del self._record_index_by_id[record.id]
-                self.removeRow(row)
+            self._records.pop(row)
         self._record_index_by_id = {rec.id: i for i, rec in enumerate(self._records)}
-
-    def _replace_row(self, row: int, record: LeadRecord) -> None:
-        for col, item in enumerate(self._build_row_items(record)):
-            self.setItem(row, col, item)
+        self.endResetModel()
 
     def _merge_records(self, existing: LeadRecord, incoming: LeadRecord) -> LeadRecord:
         merged = existing.to_dict()
@@ -209,36 +253,26 @@ class ResultsTableModel(QStandardItemModel):
         merged["id"] = existing.id or incoming.id
         return LeadRecord.from_dict(merged)
 
-    def _build_row_items(self, record: LeadRecord) -> list[QStandardItem]:
-        row_items: list[QStandardItem] = []
-        for field, _, _ in TABLE_COLUMNS:
-            try:
-                if field == "source_type":
-                    st = str(record.source_type).lower() if record.source_type else ""
-                    if "maps" in st: value = tr("results.source.maps", self._language)
-                    elif "ausbildung" in st: value = tr("results.source.ausbildung", self._language)
-                    elif "aubiplus" in st: value = tr("results.source.aubiplus", self._language)
-                    elif "azubiyo" in st: value = "AZUBIYO.DE"
-                    elif "dasoertliche" in st or "oertliche" in st: value = "DAS OERTLICHE"
-                    else: value = tr("results.source.jobsuche", self._language)
-                elif field == "status":
-                    if record.email:
-                        value = tr("results.status.verified", self._language)
-                    elif record.website:
-                        value = tr("results.status.partial", self._language)
-                    else:
-                        value = tr("results.status.cold", self._language)
-                elif field == "job_title":
-                    value = getattr(record, "job_title", "") or getattr(record, "category", "") or "—"
-                else:
-                    value = getattr(record, field, "") or "—"
-
-                item = QStandardItem(str(value))
-                item.setEditable(False)
-                row_items.append(item)
-            except Exception:
-                row_items.append(QStandardItem("—"))
-        return row_items
+    def _display_value(self, record: LeadRecord, field: str) -> str:
+        try:
+            if field == "source_type":
+                st = str(record.source_type).lower() if record.source_type else ""
+                if "maps" in st: return tr("results.source.maps", self._language)
+                if "ausbildung" in st: return tr("results.source.ausbildung", self._language)
+                if "aubiplus" in st: return tr("results.source.aubiplus", self._language)
+                if "azubiyo" in st: return "AZUBIYO.DE"
+                if "dasoertliche" in st or "oertliche" in st: return "DAS OERTLICHE"
+                if "pflegelando" in st: return "PFLEGELANDO"
+                if "file" in st: return "FILE IMPORT"
+                if "manual" in st: return "MANUAL"
+                return tr("results.source.jobsuche", self._language)
+            if field == "status":
+                return tr("results.status.verified", self._language) if record.email else (tr("results.status.partial", self._language) if record.website else tr("results.status.cold", self._language))
+            if field == "job_title":
+                return str(record.job_title or record.category or "—")
+            return str(getattr(record, field, "") or "—")
+        except Exception:
+            return "—"
 
 class FilterMenuItem(QWidget):
     """Custom menu item with right-aligned checkmark."""
@@ -1637,18 +1671,40 @@ class ResultsPage(QWidget):
         self._parse_and_import_text(text)
 
     def _import_from_file(self):
+        from src.ui.toast_system import ToastNotification
         path, _ = QFileDialog.getOpenFileName(self, "Import Data", "", "Data Files (*.txt *.csv *.xlsx *.docx)")
         if not path:
             return
         text = ""
         ext = Path(path).suffix.lower()
         try:
-            if ext == ".xlsx":
-                self._parse_and_import_excel(path)
-                return
-            elif ext in (".txt", ".csv"):
-                with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                    text = f.read()
+            if ext in (".xlsx", ".xls", ".csv"):
+                from src.services.export_service import ExportService
+                from ..core.config import get_memory_db_path
+                from ..core.events import EventBus, event_bus
+
+                service = ExportService()
+                records = service.import_spreadsheet(path)
+                if records:
+                    db_path = str(get_memory_db_path())
+                    service.save_records_to_db(records, db_path)
+
+                    self._table.setUpdatesEnabled(False)
+                    self._proxy.setDynamicSortFilter(False)
+                    try:
+                        self._model.add_records(records)
+                    finally:
+                        self._proxy.setDynamicSortFilter(True)
+                        self._proxy.invalidate()
+                        self._table.setUpdatesEnabled(True)
+
+                    self._update_count_label()
+                    event_bus.emit(EventBus.DB_UPDATED, records=[])
+                    ToastNotification.success("Import Successful", f"Imported {len(records)} leads instantly.", duration=3000, parent=self)
+                    return
+                else:
+                    ToastNotification.warning("No Data", "No valid records found in spreadsheet.", duration=3000, parent=self)
+                    return
             elif ext == ".docx":
                 import zipfile
                 import xml.etree.ElementTree as ET
@@ -1662,7 +1718,8 @@ class ResultsPage(QWidget):
                             text += "\n"
             self._parse_and_import_text(text)
         except Exception as e:
-            from src.ui.toast_system import ToastNotification as InfoBar
+            from ..core.logger import get_logger
+            get_logger(__name__).error(f"Import failed: {e}", exc_info=True)
             ToastNotification.error("Import Failed", str(e), duration=4000, parent=self)
 
     def _parse_and_import_excel(self, path: str):
@@ -1748,7 +1805,12 @@ class ResultsPage(QWidget):
             
             if "|" in line: parts = [p.strip() for p in line.split("|")]
             elif "\t" in line: parts = [p.strip() for p in line.split("\t")]
-            elif "," in line and '"' not in line: parts = [p.strip() for p in line.split(",")]
+            elif "," in line:
+                import csv as _csv
+                try:
+                    parts = [p.strip() for p in next(_csv.reader([line]))]
+                except Exception:
+                    parts = [p.strip() for p in line.split(",")]
             else: parts = [line]
 
             email = ""
@@ -1834,9 +1896,9 @@ class ResultsPage(QWidget):
         from ..core.logger import get_logger
         log = get_logger(__name__)
 
-        # Drain up to 15 records into a local list first (no Qt calls yet)
+        # Drain up to 250 records into a local list first (no Qt calls yet)
         batch: list[LeadRecord] = []
-        while not self._record_queue.empty() and len(batch) < 15:
+        while not self._record_queue.empty() and len(batch) < 250:
             try:
                 record = self._record_queue.get_nowait()
                 if isinstance(record, dict):
@@ -1877,10 +1939,8 @@ class ResultsPage(QWidget):
                 self._update_count_label()
                 self._last_count_update = now
             
-            # Heavy column resizing only when nearly empty
-            if not self._columns_auto_resized and self._model.rowCount() >= 3:
-                self._columns_auto_resized = True
-                self._table.resizeColumnsToContents()
+            # Column widths are fixed above.  Avoid resizeColumnsToContents(),
+            # which scans every row and becomes expensive with large imports.
 
         while not self._ui_event_queue.empty():
             try:
@@ -2255,9 +2315,14 @@ class ResultsPage(QWidget):
         return []
 
     def load_records(self, records: list[LeadRecord]) -> None:
-        self._model.clear_records()
-        for record in records:
-            self._model.add_record(record)
+        self._table.setUpdatesEnabled(False)
+        self._proxy.setDynamicSortFilter(False)
+        try:
+            self._model.set_records(records)
+        finally:
+            self._proxy.setDynamicSortFilter(True)
+            self._proxy.invalidate()
+            self._table.setUpdatesEnabled(True)
         self._update_count_label()
         if self._model.rowCount() > 0:
             self._columns_auto_resized = True

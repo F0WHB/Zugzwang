@@ -27,10 +27,51 @@ from ..core.config import config_manager, get_memory_db_path, get_exports_dir
 from ..core.models import LeadRecord
 
 
+def _render_local_personal_letter(
+    text: str,
+    sender_name: str,
+    signature_image_path: str,
+    record: LeadRecord | None,
+) -> bytes | None:
+    """Use a machine-local renderer when the owner has configured one.
+
+    The module lives in an ignored directory, so public builds always fall
+    through to the generic renderer below.
+    """
+    try:
+        from ..local_overrides.personal_letter_renderer import render_personal_letter
+    except ImportError:
+        return None
+
+    try:
+        return render_personal_letter(
+            text=text,
+            record=record,
+            sender_name=sender_name,
+            signature_image_path=signature_image_path,
+        )
+    except Exception:
+        # Personal material must never prevent the public app from exporting
+        # a standard cover letter.
+        return None
+
+
 def _clean_unicode(s: str) -> str:
     if not s:
         return ""
     return str(s).replace('\xa0', ' ').replace('\u200b', '').replace('\ufeff', '').strip()
+
+
+def clean_street_address(address: str, postal_code: str = "", city: str = "") -> str:
+    """Return a recipient street line without a duplicated city or postal code."""
+    value = _clean_unicode(address)
+    if not value:
+        return ""
+    location = " ".join(part for part in (_clean_unicode(postal_code), _clean_unicode(city)) if part)
+    for suffix in (location, _clean_unicode(city), _clean_unicode(postal_code)):
+        if suffix and value.lower().endswith(suffix.lower()):
+            value = value[:-len(suffix)].rstrip(", -")
+    return value
 
 
 def _sanitize(v: str) -> str:
@@ -151,8 +192,18 @@ def render_letter_as_pdf_page(
     sender_name: str = "",
     signature_image_path: str = "",
     pdf_settings: dict | None = None,
+    record: LeadRecord | None = None,
 ) -> bytes:
     """Render cover letter text into a single PDF page byte stream using ReportLab."""
+    personalized = _render_local_personal_letter(
+        text=text,
+        sender_name=sender_name,
+        signature_image_path=signature_image_path,
+        record=record,
+    )
+    if personalized:
+        return personalized
+
     buffer = io.BytesIO()
 
     doc = SimpleDocTemplate(
@@ -383,6 +434,7 @@ def export_bewerbungsmappe(
             sender_name=sender,
             signature_image_path=signature_image_path,
             pdf_settings=pdf_settings,
+            record=record,
         )
         if has_letter
         else None

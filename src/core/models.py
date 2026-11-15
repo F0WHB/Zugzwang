@@ -21,6 +21,7 @@ class SourceType(str, Enum):
     AUBIPLUS_DE = "aubiplus"
     AZUBIYO = "azubiyo"
     DAS_OERTLICHE = "dasoertliche"
+    PFLEGELANDO = "pflegelando"
     MANUAL = "manual"
     FILE = "file"
 
@@ -265,12 +266,15 @@ class LeadRecord:
     def from_dict(cls, d: dict) -> "LeadRecord":
         d = d.copy()
         if "source_type" in d and d["source_type"]:
-            val = d["source_type"]
+            val = str(d["source_type"]).strip().lower()
             # Backwards compatibility for old db records
             if val == "google_maps": val = "maps"
             elif val == "ausbildung_de": val = "ausbildung"
             elif val == "aubiplus_de": val = "aubiplus"
-            d["source_type"] = SourceType(val)
+            try:
+                d["source_type"] = SourceType(val)
+            except ValueError:
+                d["source_type"] = SourceType.FILE
         if "email_source_type" in d and d["email_source_type"]:
             d["email_source_type"] = EmailSource(d["email_source_type"])
         return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})

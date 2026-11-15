@@ -101,3 +101,7 @@ outreach_history.txt
 # --- Python Virtual Environments ---
 .venv/
 .virtualenv/
+
+# Private, machine-local letter renderer and personal application material.
+# These files must never be committed to the public repository.
+src/local_overrides/
