@@ -479,8 +479,8 @@ class AppSettings:
     auto_backup: bool = True
     backup_dir: str = ""
 
-    app_version: str = "1.5.2"
-    app_build: int = 2
+    app_version: str = "1.5.3"
+    app_build: int = 3
 
 
     # Free Trial Tracking
@@ -491,4 +491,4 @@ class AppSettings:
     trial_email_count: int = 0
     trial_email_last_reset_date: str = ""
 
-# 1.5.2
+# 1.5.3

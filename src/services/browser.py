@@ -117,15 +117,13 @@ class BrowserSession:
             logger.warning(f"[{self.job_id}] Invalid browser engine '{engine}'. Falling back to chromium.")
             engine = "chromium"
         
-        # Validation
-        if engine in ["chromium", "chrome", "msedge", "brave", "arc"] and not self.settings.browser_channel:
-             # If using bundled chromium, check if installed
-             if engine == "chromium" and not is_chromium_installed():
-                raise BrowserError(
-                    "Chromium browser is not installed.\n\n"
-                    "Go to the Dashboard and click 'Install Browser', or run:\n"
-                    "  playwright install chromium"
-                )
+        # Validation: check bundled Chromium when engine is "chromium"
+        if engine == "chromium" and not is_chromium_installed():
+            raise BrowserError(
+                "Chromium browser is not installed.\n\n"
+                "Please run:\n"
+                "  playwright install chromium"
+            )
 
         logger.info(f"[{self.job_id}] Starting browser session (engine={engine}, headless={self.settings.default_headless})")
         try:
@@ -405,4 +403,4 @@ class BrowserSession:
         domain = urlparse(url).netloc.lower().lstrip("www.")
         return domain in [d.lower().lstrip("www.") for d in self.settings.whitelisted_domains]
 
-# 1.5.2
+# 1.5.3

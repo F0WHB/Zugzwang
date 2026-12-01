@@ -204,13 +204,13 @@ class ToastNotification(QFrame):
         root_layout.setSpacing(14)
 
         # Style based on notification type per specifications
-        glyph_color = "#FFFFFF"
-        badge_bg = "#0A84FF"  # default for info/progress
+        glyph_color = "#0D2012"
+        badge_bg = "#30D158"  # default for info/progress
         icon = FluentIcon.INFO
 
         if n_type == "success":
             icon = FluentIcon.COMPLETED
-            glyph_color = "#0A84FF"
+            glyph_color = "#30D158"
             badge_bg = "#3A3A3C"
         elif n_type == "error":
             icon = FluentIcon.CLOSE
@@ -286,7 +286,7 @@ class ToastNotification(QFrame):
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.setFixedHeight(28)
         is_destructive = text.lower() in ["cancel", "stop", "abort"]
-        action_color = "#E24B4A" if is_destructive else "#0A84FF"
+        action_color = "#E24B4A" if is_destructive else "#56C972"
         self.cancel_btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: transparent;
@@ -444,4 +444,4 @@ class ToastNotification(QFrame):
         toast.raise_()
         return toast
 
-# 1.5.2
+# 1.5.3

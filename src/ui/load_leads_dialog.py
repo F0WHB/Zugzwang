@@ -90,7 +90,7 @@ class LoadLeadsDialog(QDialog):
                 font-family: 'PT Root UI', sans-serif; font-size: 13px;
                 padding: 0 12px;
             }
-            QLineEdit:focus { border-color: #0A84FF; }
+            QLineEdit:focus { border-color: #30D158; }
         """)
         layout.addWidget(self._city_input)
         self._city_input.textChanged.connect(lambda _: QTimer.singleShot(300, self._update_count))
@@ -112,7 +112,7 @@ class LoadLeadsDialog(QDialog):
         # Count preview
         self._count_lbl = QLabel("Counting…")
         self._count_lbl.setStyleSheet(
-            "color: #0A84FF; font-family: 'PT Root UI', sans-serif; "
+            "color: #56C972; font-family: 'PT Root UI', sans-serif; "
             "font-size: 12px; font-weight: 600; background: transparent; border: none;"
         )
         layout.addWidget(self._count_lbl)
@@ -143,11 +143,11 @@ class LoadLeadsDialog(QDialog):
         self._load_btn.setCursor(Qt.PointingHandCursor)
         self._load_btn.setStyleSheet("""
             QPushButton {
-                background: #0A84FF; border: none; border-radius: 8px;
-                color: #FFFFFF; font-family: 'PT Root UI', sans-serif;
+                background: #30D158; border: none; border-radius: 8px;
+                color: #0D2012; font-family: 'PT Root UI', sans-serif;
                 font-size: 12px; font-weight: 700; letter-spacing: 1.2px;
             }
-            QPushButton:hover { background: #409CFF; }
+            QPushButton:hover { background: #57DE76; }
             QPushButton:disabled { background: #2C2C2E; color: #636366; }
         """)
         self._load_btn.clicked.connect(self._on_load)
@@ -181,7 +181,7 @@ class LoadLeadsDialog(QDialog):
                 padding: 0 12px;
             }
             QComboBox::drop-down { border: none; width: 24px; }
-            QComboBox:focus { border-color: #0A84FF; }
+            QComboBox:focus { border-color: #30D158; }
         """
 
     def _update_count(self) -> None:
@@ -277,4 +277,4 @@ class LoadLeadsDialog(QDialog):
             self.move(event.globalPos() - self._drag_pos)
             event.accept()
 
-# 1.5.2
+# 1.5.3

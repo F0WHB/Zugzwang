@@ -444,4 +444,4 @@ class AusbildungScraper:
             publication_date=start_date,
         )
 
-# 1.5.2
+# 1.5.3

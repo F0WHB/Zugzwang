@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QSortFilterProxyModel, QTimer, Signal, QSize, QPoint
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QSignalBlocker, QSortFilterProxyModel, QTimer, Signal, QSize, QPoint
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QColor, QBrush, QFont, QPainter, QCursor
 from PySide6.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget, QHeaderView, QFileDialog, QSplitter, QTableView, QFrame,
@@ -32,8 +32,12 @@ from ..core.config import config_manager, get_exports_dir, get_projects_dir
 from ..core.events import event_bus
 from ..core.i18n import get_language, tr
 from ..core.models import LeadRecord
+from ..core.logger import get_logger
 from .theme import Theme
 from ..services.export_service import ExportService
+
+
+logger = get_logger(__name__)
 
 
 def _table_columns(language: str):
@@ -54,6 +58,21 @@ def _table_columns(language: str):
 TABLE_COLUMNS = _table_columns(get_language(config_manager.settings.app_language))
 
 
+# Keep source names consistent in the table, inspector and filter menu.
+_SOURCE_LABELS = {
+    "maps": "results.source.maps", "jobsuche": "results.source.jobsuche",
+    "ausbildung": "results.source.ausbildung", "aubiplus": "results.source.aubiplus",
+    "dasoertliche": "Das Örtliche", "azubiyo": "results.source.azubiyo",
+    "pflegelando": "Pflegelando", "manual": "results.source.manual", "file": "results.source.file",
+}
+_SOURCE_KEYS = tuple(_SOURCE_LABELS)
+
+
+def _source_label(source, language):
+    label = _SOURCE_LABELS.get(source, "results.source.unknown")
+    return tr(label, language) if label.startswith("results.") else label
+
+
 class RowSelectionDelegate(QStyledItemDelegate):
     def paint(self, painter, option, index):
         opts = QStyleOptionViewItem(option)
@@ -67,10 +86,10 @@ class RowSelectionDelegate(QStyledItemDelegate):
         rect = opts.rect
         
         if is_selected:
-            bg_color = QColor(10, 132, 255, 24) # #0A84FF18
+            bg_color = QColor(48, 209, 88, 22) # Emerald tint
             painter.fillRect(rect, bg_color)
             if index.column() == 0:
-                painter.setBrush(QColor("#0A84FF"))
+                painter.setBrush(QColor("#30D158"))
                 painter.setPen(Qt.NoPen)
                 painter.drawRect(rect.left(), rect.top(), 2, rect.height())
         elif is_hovered:
@@ -85,7 +104,7 @@ class RowSelectionDelegate(QStyledItemDelegate):
             font = QFont("PT Root UI", 11)
             painter.setFont(font)
             if text and text != "—":
-                painter.setPen(QColor("#0A84FF"))
+                painter.setPen(QColor("#56C972"))
             else:
                 painter.setPen(QColor("#48484A"))
             fm = painter.fontMetrics()
@@ -142,6 +161,8 @@ class ResultsTableModel(QAbstractTableModel):
         self._language = get_language(config_manager.settings.app_language)
         super().__init__()
         self._records: list[LeadRecord] = []
+        self.email_count = 0
+        self.phone_count = 0
         self._record_index_by_id: dict[str, int] = {}
 
     def rowCount(self, parent=QModelIndex()) -> int:
@@ -164,47 +185,45 @@ class ResultsTableModel(QAbstractTableModel):
         return self._display_value(record, TABLE_COLUMNS[index.column()][0])
 
     def add_record(self, record: LeadRecord) -> None:
-        record.id = record.stable_id()
-        existing_row = self._record_index_by_id.get(record.id)
-        if existing_row is not None:
-            merged = self._merge_records(self._records[existing_row], record)
-            self._records[existing_row] = merged
-            self.dataChanged.emit(self.index(existing_row, 0), self.index(existing_row, len(TABLE_COLUMNS) - 1))
-            return
-
-        self.beginInsertRows(QModelIndex(), len(self._records), len(self._records))
-        self._record_index_by_id[record.id] = len(self._records)
-        self._records.append(record)
-        self.endInsertRows()
+        self.add_records([record])
 
     def add_records(self, records: list[LeadRecord]) -> None:
-        """Insert records using the same logic as add_record, but without
-        emitting signals per-cell.  The caller is responsible for suspending
-        the proxy's dynamic sort/filter before calling this and invalidating
-        it afterwards.
-        """
-        if not records:
-            return
-        new_records: list[LeadRecord] = []
-        changed_rows: list[int] = []
+        """Merge repeats in arrival order and notify Qt once per changed range."""
+        pending: dict[str, LeadRecord] = {}
+        changed = set()
         for record in records:
             record.id = record.stable_id()
-            existing_row = self._record_index_by_id.get(record.id)
-            if existing_row is not None:
-                merged = self._merge_records(self._records[existing_row], record)
-                self._records[existing_row] = merged
-                changed_rows.append(existing_row)
+            row = self._record_index_by_id.get(record.id)
+            if row is not None:
+                old = self._records[row]
+                merged = self._merge_records(old, record)
+                self._records[row] = merged
+                self.email_count += bool(merged.email) - bool(old.email)
+                self.phone_count += bool(merged.phone) - bool(old.phone)
+                changed.add(row)
+            elif record.id in pending:
+                pending[record.id] = self._merge_records(pending[record.id], record)
             else:
-                new_records.append(record)
-        if new_records:
+                pending[record.id] = record
+
+        if pending:
             first = len(self._records)
-            self.beginInsertRows(QModelIndex(), first, first + len(new_records) - 1)
-            for record in new_records:
-                self._record_index_by_id[record.id] = len(self._records)
-                self._records.append(record)
+            self.beginInsertRows(QModelIndex(), first, first + len(pending) - 1)
+            self._record_index_by_id.update((key, i) for i, key in enumerate(pending, first))
+            self._records.extend(pending.values())
+            self.email_count += sum(1 for r in pending.values() if r.email)
+            self.phone_count += sum(1 for r in pending.values() if r.phone)
             self.endInsertRows()
-        for row in changed_rows:
-            self.dataChanged.emit(self.index(row, 0), self.index(row, len(TABLE_COLUMNS) - 1))
+
+        if changed:
+            rows = iter(sorted(changed))
+            first = last = next(rows)
+            for row in rows:
+                if row != last + 1:
+                    self.dataChanged.emit(self.index(first, 0), self.index(last, len(TABLE_COLUMNS) - 1))
+                    first = row
+                last = row
+            self.dataChanged.emit(self.index(first, 0), self.index(last, len(TABLE_COLUMNS) - 1))
 
     def set_records(self, records: list[LeadRecord]) -> None:
         self.beginResetModel()
@@ -218,6 +237,8 @@ class ResultsTableModel(QAbstractTableModel):
                 self._records.append(record)
             else:
                 self._records[existing_row] = self._merge_records(self._records[existing_row], record)
+        self.email_count = sum(1 for r in self._records if r.email)
+        self.phone_count = sum(1 for r in self._records if r.phone)
         self.endResetModel()
 
     def get_record(self, row: int) -> Optional[LeadRecord]:
@@ -230,18 +251,20 @@ class ResultsTableModel(QAbstractTableModel):
         if not self._records:
             return
         self.beginResetModel()
+        self.email_count = self.phone_count = 0
         self._records.clear()
         self._record_index_by_id.clear()
         self.endResetModel()
 
     def remove_records_by_indices(self, rows: list[int]) -> None:
-        rows = sorted({row for row in rows if 0 <= row < len(self._records)}, reverse=True)
+        rows = {row for row in rows if 0 <= row < len(self._records)}
         if not rows:
             return
         # Deletions are uncommon; a reset prevents one proxy re-filter per row.
         self.beginResetModel()
-        for row in rows:
-            self._records.pop(row)
+        self.email_count -= sum(1 for i in rows if self._records[i].email)
+        self.phone_count -= sum(1 for i in rows if self._records[i].phone)
+        self._records = [r for i, r in enumerate(self._records) if i not in rows]
         self._record_index_by_id = {rec.id: i for i, rec in enumerate(self._records)}
         self.endResetModel()
 
@@ -256,16 +279,7 @@ class ResultsTableModel(QAbstractTableModel):
     def _display_value(self, record: LeadRecord, field: str) -> str:
         try:
             if field == "source_type":
-                st = str(record.source_type).lower() if record.source_type else ""
-                if "maps" in st: return tr("results.source.maps", self._language)
-                if "ausbildung" in st: return tr("results.source.ausbildung", self._language)
-                if "aubiplus" in st: return tr("results.source.aubiplus", self._language)
-                if "azubiyo" in st: return "AZUBIYO.DE"
-                if "dasoertliche" in st or "oertliche" in st: return "DAS OERTLICHE"
-                if "pflegelando" in st: return "PFLEGELANDO"
-                if "file" in st: return "FILE IMPORT"
-                if "manual" in st: return "MANUAL"
-                return tr("results.source.jobsuche", self._language)
+                return _source_label(record.source_type, self._language)
             if field == "status":
                 return tr("results.status.verified", self._language) if record.email else (tr("results.status.partial", self._language) if record.website else tr("results.status.cold", self._language))
             if field == "job_title":
@@ -292,7 +306,7 @@ class FilterMenuItem(QWidget):
         
         self.label = QLabel(text)
         weight = "600" if is_selected else "400"
-        color = "#0A84FF" if is_selected else "#AEAEB2"
+        color = "#30D158" if is_selected else "#AEAEB2"
         self.label.setStyleSheet(f"color: {color}; font-family: 'PT Root UI'; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
         layout.addWidget(self.label)
         
@@ -302,15 +316,15 @@ class FilterMenuItem(QWidget):
             from .icons import load_icon
             check = IconWidget(FluentIcon.COMPLETED)
             check.setFixedSize(12, 12)
-            check.setStyleSheet("color: #0A84FF; background: transparent; border: none;")
+            check.setStyleSheet("color: #30D158; background: transparent; border: none;")
             layout.addWidget(check)
 
         self.setAttribute(Qt.WA_Hover)
         self._update_style(False)
 
     def _update_style(self, hovering: bool):
-        text_color = "white" if hovering else ("#0A84FF" if self.is_selected else "#AEAEB2")
-        self.label.setStyleSheet(self.label.styleSheet().replace("#AEAEB2", text_color).replace("#0A84FF", text_color).replace("white", text_color))
+        text_color = "white" if hovering else ("#30D158" if self.is_selected else "#AEAEB2")
+        self.label.setStyleSheet(self.label.styleSheet().replace("#AEAEB2", text_color).replace("#30D158", text_color).replace("white", text_color))
         self.setStyleSheet(f"background: transparent; border: none; margin: 2px 4px;")
 
     def enterEvent(self, event):
@@ -491,9 +505,10 @@ class FilterChip(QPushButton):
     """
     Premium macOS-style filter button with rotating chevron.
     """
-    def __init__(self, text: str, parent=None):
+    def __init__(self, text: str, parent=None, *, embedded: bool = False):
         super().__init__(text, parent)
-        self.setFixedHeight(34)
+        self._embedded = embedded
+        self.setFixedHeight(28 if embedded else 36)
         self.setCursor(Qt.PointingHandCursor)
         self._is_active = False
         self._is_open = False
@@ -509,36 +524,63 @@ class FilterChip(QPushButton):
 
     def _update_style(self):
         # Spec override: Open state takes priority
-        is_blue = self._is_open or self._is_active
-        color = "#0A84FF" if is_blue else "#FFFFFF"
-        border_color = "#0A84FF" if is_blue else "#3A3A3C"
-        chevron_color = "#0A84FF" if is_blue else "#8E8E93"
-        
-        self.setStyleSheet(f"""
-            QPushButton {{
-                background: #2C2C2E;
-                border: 1px solid {border_color};
-                border-radius: 8px;
-                color: {color};
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 12px;
-                font-weight: 500;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                padding: 0 12px;
-                text-align: left;
-                qproperty-iconSize: 10px 10px;
-                spacing: 6px;
-            }}
-            QPushButton:hover {{
-                background: #3A3A3C;
-            }}
-        """)
+        is_active = self._is_open or self._is_active
+        color = "#30D158" if is_active else ("#E5E5EA" if self._embedded else "#FFFFFF")
+        chevron_color = "#30D158" if is_active else "#8E8E93"
+
+        if self._embedded:
+            bg = "rgba(48, 209, 88, 0.13)" if is_active else "transparent"
+            border_color = "rgba(48, 209, 88, 0.38)" if is_active else "transparent"
+            hover_bg = "rgba(48, 209, 88, 0.18)" if is_active else "rgba(255, 255, 255, 0.07)"
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    background: {bg};
+                    border: 1px solid {border_color};
+                    border-radius: 7px;
+                    color: {color};
+                    font-family: 'PT Root UI', sans-serif;
+                    font-size: 11px;
+                    font-weight: 600;
+                    text-transform: uppercase;
+                    letter-spacing: 0.2px;
+                    padding: 0 7px;
+                    text-align: left;
+                    qproperty-iconSize: 9px 9px;
+                    spacing: 3px;
+                }}
+                QPushButton:hover {{
+                    background: {hover_bg};
+                    color: {"#30D158" if is_active else "#FFFFFF"};
+                }}
+            """)
+        else:
+            border_color = "#30D158" if is_active else "#3A3A3C"
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    background: #2C2C2E;
+                    border: 1px solid {border_color};
+                    border-radius: 9px;
+                    color: {color};
+                    font-family: 'PT Root UI', sans-serif;
+                    font-size: 11.5px;
+                    font-weight: 500;
+                    text-transform: uppercase;
+                    letter-spacing: 0.6px;
+                    padding: 0 11px;
+                    text-align: left;
+                    qproperty-iconSize: 10px 10px;
+                    spacing: 5px;
+                }}
+                QPushButton:hover {{
+                    background: #3A3A3C;
+                }}
+            """)
         
         from .icons import load_icon
+        icon_px = 9 if self._embedded else 10
         chevron = FluentIcon.CHEVRON_DOWN_MED.icon(color=chevron_color)
         self.setIcon(chevron)
-        self.setIconSize(QSize(10, 10))
+        self.setIconSize(QSize(icon_px, icon_px))
         self.setLayoutDirection(Qt.RightToLeft) 
         
         # Rotation logic (handled by QIcon in standard Qt, but we rotate the arrow manually if needed)
@@ -554,7 +596,8 @@ class LeadFilterProxy(QSortFilterProxyModel):
         self._language = get_language(config_manager.settings.app_language)
         self._source_filter = 0
         self._status_filter = 0
-        self._city_filter = tr("results.filter.all_cities", self._language)
+        self._all_cities = tr("results.filter.all_cities", self._language)
+        self._city_filter = self._all_cities
         self._postal_code_filter = "" # Prefix filter
         self._date_filter = 0  
         self._cached_search_text = ""
@@ -563,14 +606,23 @@ class LeadFilterProxy(QSortFilterProxyModel):
 
     def setFilterRegularExpression(self, pattern) -> None:
         if isinstance(pattern, str):
-            self._cached_search_text = pattern
+            self._cached_search_text = pattern.lower()
         else:
-            self._cached_search_text = pattern.pattern()
+            self._cached_search_text = pattern.pattern().lower()
         super().setFilterRegularExpression(pattern)
 
     def setFilterFixedString(self, pattern: str) -> None:
-        self._cached_search_text = pattern
+        self._cached_search_text = pattern.lower()
         super().setFilterFixedString(pattern)
+
+    def reset_filters(self):
+        self._source_filter = self._status_filter = self._date_filter = 0
+        self._city_filter = self._all_cities
+        self._postal_code_filter = ""
+        if self._cached_search_text:
+            self.setFilterFixedString("")
+        else:
+            self.invalidateFilter()
 
     def set_source_filter(self, index: int):
         self._source_filter = index
@@ -591,6 +643,16 @@ class LeadFilterProxy(QSortFilterProxyModel):
     def set_date_filter(self, index: int):
         self._date_filter = index
         self.invalidateFilter()
+
+    def lessThan(self, left: QModelIndex, right: QModelIndex) -> bool:
+        # The hidden timestamp is the default sort for live results. Its display
+        # value is an ISO string (older imports may contain numeric timestamps).
+        if TABLE_COLUMNS[left.column()][0] == "scraped_at":
+            model = self.sourceModel()
+            a = model.get_record(left.row()).scraped_at
+            b = model.get_record(right.row()).scraped_at
+            return str(a or "—") < str(b or "—")
+        return super().lessThan(left, right)
 
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
         model = self.sourceModel()
@@ -614,17 +676,11 @@ class LeadFilterProxy(QSortFilterProxyModel):
                     record.address or "",
                 ]
             ).lower()
-            if filter_text.lower() not in searchable:
+            if filter_text not in searchable:
                 return False
 
-        if self._source_filter != 0:
-            source_val = (record.source_type or "").lower()
-            if self._source_filter == 1 and "maps" not in source_val: return False
-            if self._source_filter == 2 and "jobsuche" not in source_val: return False
-            if self._source_filter == 3 and "ausbildung" not in source_val: return False
-            if self._source_filter == 4 and "aubiplus" not in source_val: return False
-            if self._source_filter == 5 and "oertliche" not in source_val: return False
-            if self._source_filter == 6 and "azubiyo" not in source_val: return False
+        if self._source_filter and record.source_type != _SOURCE_KEYS[self._source_filter - 1]:
+            return False
 
         if self._status_filter != 0:
             has_email = bool(record.email)
@@ -636,7 +692,7 @@ class LeadFilterProxy(QSortFilterProxyModel):
             if self._status_filter == 3 and (has_email or has_website): # Cold
                 return False
 
-        if self._city_filter != tr("results.filter.all_cities", self._language):
+        if self._city_filter != self._all_cities:
             if (record.city or "").lower() != self._city_filter.lower():
                 return False
 
@@ -705,11 +761,20 @@ class DetailPanel(QFrame):
 
     def __init__(self):
         super().__init__()
-        self.setFixedWidth(300)
+        self._language = get_language(config_manager.settings.app_language)
+        self.setMinimumWidth(260)
+        self.setMaximumWidth(480)
         self.setObjectName("DetailPanel")
-        self.setStyleSheet("QFrame#DetailPanel { background: #1C1C1E; border: none; }")
+        self.setStyleSheet("""
+            QFrame#DetailPanel {
+                background: rgba(255, 255, 255, 0.015);
+                border: 1px solid #2C2C2E;
+                border-radius: 14px;
+            }
+        """)
         self._current_record: Optional[LeadRecord] = None
         self._current_website: Optional[str] = None
+        self._current_email: Optional[str] = None
         self._build_ui()
 
     def _build_ui(self):
@@ -717,156 +782,134 @@ class DetailPanel(QFrame):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        # ── HERO SECTION ────────────────────────────────────────────────────
+        # ── HEADER ──────────────────────────────────────────────────────────
         self._hero_card = QFrame()
         self._hero_card.setObjectName("HeroCard")
         self._hero_card.setStyleSheet("""
             QFrame#HeroCard {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 #242426,
-                    stop:1 #1C1C1E);
+                background: transparent;
                 border: none;
-                border-bottom: 1px solid rgba(255,255,255,0.06);
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
             }
         """)
         hero_l = QVBoxLayout(self._hero_card)
-        hero_l.setContentsMargins(20, 0, 20, 24)
-        hero_l.setSpacing(0)
-        hero_l.setAlignment(Qt.AlignHCenter)
+        hero_l.setContentsMargins(16, 16, 12, 14)
+        hero_l.setSpacing(8)
 
-        # Top-right icon bar
-        icon_bar = QHBoxLayout()
-        icon_bar.setContentsMargins(0, 14, 0, 0)
-        icon_bar.setSpacing(4)
-        icon_bar.addStretch(1)
+        # Top row: Company title + Close X
+        title_row = QHBoxLayout()
+        title_row.setContentsMargins(0, 0, 0, 0)
+        title_row.setSpacing(10)
 
-        _btn_css = (
-            "QPushButton { border: none; background: transparent; color: #48484A; padding: 0; border-radius: 8px; }"
-            "QPushButton:hover { color: #FFFFFF; background: rgba(255,255,255,0.07); }"
-        )
-        self._star_btn = QPushButton()
-        self._star_btn.setIcon(FluentIcon.HEART.qicon())
-        self._star_btn.setIconSize(QSize(16, 16))
-        self._star_btn.setFixedSize(30, 30)
-        self._star_btn.setStyleSheet(_btn_css)
-        icon_bar.addWidget(self._star_btn)
-
-        self._close_btn = QPushButton()
-        self._close_btn.setIcon(FluentIcon.CLOSE.qicon())
-        self._close_btn.setIconSize(QSize(16, 16))
-        self._close_btn.setFixedSize(30, 30)
-        self._close_btn.setStyleSheet(_btn_css)
-        self._close_btn.clicked.connect(self.close_requested.emit)
-        icon_bar.addWidget(self._close_btn)
-        hero_l.addLayout(icon_bar)
-
-        # Avatar — large circular with vivid gradient
-        hero_l.addSpacing(10)
-        self._avatar = QFrame()
-        self._avatar.setFixedSize(76, 76)
-        self._avatar.setStyleSheet("""
-            QFrame {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 #0A84FF, stop:0.6 #3D7EFF, stop:1 #5E5CE6);
-                border-radius: 38px;
-                border: 2.5px solid rgba(255,255,255,0.12);
-            }
-        """)
-        av_l = QVBoxLayout(self._avatar)
-        av_l.setContentsMargins(0, 0, 0, 0)
-        self._avatar_lbl = QLabel("?")
-        self._avatar_lbl.setAlignment(Qt.AlignCenter)
-        self._avatar_lbl.setStyleSheet(
-            f"color: #FFFFFF; font-family: {self._FONT_DISPLAY}; font-size: 28px; font-weight: 700; "
-            "background: transparent; border: none;"
-        )
-        av_l.addWidget(self._avatar_lbl)
-        av_wrapper = QHBoxLayout()
-        av_wrapper.setContentsMargins(0, 0, 0, 0)
-        av_wrapper.addStretch(1)
-        av_wrapper.addWidget(self._avatar)
-        av_wrapper.addStretch(1)
-        hero_l.addLayout(av_wrapper)
-
-        hero_l.addSpacing(14)
-
-        # Company name
         self._company = QLabel("Company Name")
-        self._company.setAlignment(Qt.AlignCenter)
+        self._company.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         self._company.setWordWrap(True)
         self._company.setStyleSheet(
             f"color: #FFFFFF; font-family: {self._FONT_DISPLAY}; font-size: 16px; font-weight: 700; "
-            "line-height: 1.3; letter-spacing: -0.3px; background: transparent; border: none;"
+            "line-height: 1.25; letter-spacing: -0.2px; background: transparent; border: none;"
         )
-        hero_l.addWidget(self._company)
+        title_row.addWidget(self._company, 1)
 
-        hero_l.addSpacing(6)
+        self._close_btn = QPushButton()
+        self._close_btn.setIcon(FluentIcon.CLOSE.icon(color="#8E8E93"))
+        self._close_btn.setIconSize(QSize(13, 13))
+        self._close_btn.setFixedSize(26, 26)
+        self._close_btn.setCursor(Qt.PointingHandCursor)
+        self._close_btn.setAccessibleName(tr("results.close_details", self._language))
+        self._close_btn.setToolTip(self._close_btn.accessibleName())
+        self._close_btn.setStyleSheet("""
+            QPushButton { border: none; background: transparent; border-radius: 7px; padding: 0; }
+            QPushButton:hover { background: rgba(255, 255, 255, 0.08); }
+            QPushButton:pressed { background: rgba(255, 255, 255, 0.14); }
+        """)
+        self._close_btn.clicked.connect(self.close_requested.emit)
+        title_row.addWidget(self._close_btn, 0, Qt.AlignTop)
+        hero_l.addLayout(title_row)
 
-        # Role subtitle
+        # Subtitle + quiet metadata
         self._job = QLabel("Role")
-        self._job.setAlignment(Qt.AlignCenter)
+        self._job.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self._job.setWordWrap(True)
         self._job.setStyleSheet(
-            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 12px; font-weight: 500; "
+            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 12.5px; font-weight: 500; "
             "background: transparent; border: none;"
         )
         hero_l.addWidget(self._job)
 
-        hero_l.addSpacing(12)
+        meta_row = QHBoxLayout()
+        meta_row.setContentsMargins(0, 2, 0, 0)
+        meta_row.setSpacing(6)
 
-        # Source badge — pill style
-        self._language = get_language(config_manager.settings.app_language)
         self._source_badge = QLabel(tr("results.source.jobsuche", self._language))
-        self._source_badge.setAlignment(Qt.AlignCenter)
-        self._source_badge.setFixedHeight(22)
         self._source_badge.setStyleSheet(
-            f"color: #0A84FF; background: rgba(10,132,255,0.12); border-radius: 11px; "
-            f"padding: 2px 12px; font-family: {self._FONT_TEXT}; font-size: 9px; font-weight: 700; "
-            "letter-spacing: 1.4px; border: none;"
+            f"color: #D1D1D6; background: #242426; border: 1px solid #323236; border-radius: 6px; "
+            f"padding: 2px 8px; font-family: {self._FONT_TEXT}; font-size: 10px; font-weight: 600; "
+            "letter-spacing: 0.6px; text-transform: uppercase;"
         )
-        badge_wrapper = QHBoxLayout()
-        badge_wrapper.setContentsMargins(0, 0, 0, 0)
-        badge_wrapper.addStretch(1)
-        badge_wrapper.addWidget(self._source_badge)
-        badge_wrapper.addStretch(1)
-        hero_l.addLayout(badge_wrapper)
+        meta_row.addWidget(self._source_badge)
+
+        self._city_badge = QLabel("")
+        self._city_badge.setStyleSheet(
+            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 12px; font-weight: 500; "
+            "background: transparent; border: none;"
+        )
+        self._city_badge.hide()
+        meta_row.addWidget(self._city_badge)
+        meta_row.addStretch(1)
+        hero_l.addLayout(meta_row)
 
         layout.addWidget(self._hero_card)
 
-        # ── ACTIONS ─────────────────────────────────────────────────────────
+        # ── QUICK ACTIONS ───────────────────────────────────────────────────
         self._action_strip = QWidget()
-        self._action_strip.setStyleSheet("QWidget { background: #1C1C1E; border: none; }")
+        self._action_strip.setStyleSheet("QWidget { background: transparent; border: none; }")
         act_l = QHBoxLayout(self._action_strip)
-        act_l.setContentsMargins(16, 14, 16, 4)
+        act_l.setContentsMargins(16, 12, 16, 4)
         act_l.setSpacing(8)
 
-        self._btn_site = QPushButton(f"  {tr('results.detail.visit_website', self._language)}")
-        self._btn_site.setIcon(FluentIcon.GLOBE.qicon())
-        self._btn_site.setIconSize(QSize(13, 13))
-        self._btn_site.setFixedHeight(38)
-        self._btn_site.setCursor(Qt.PointingHandCursor)
-        self._btn_site.setStyleSheet(f"""
+        _action_css = f"""
             QPushButton {{
-                background: #0A84FF;
-                border: none;
-                border-radius: 10px;
-                color: #FFFFFF;
+                background: #242426;
+                border: 1px solid #3A3A3C;
+                border-radius: 9px;
+                color: #E5E5EA;
                 font-family: {self._FONT_DISPLAY};
                 font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 1.4px;
-                text-transform: uppercase;
-                padding: 0 16px;
+                font-weight: 600;
+                letter-spacing: 0.5px;
+                padding: 0 10px;
             }}
-            QPushButton:hover {{ background: #409CFF; }}
-            QPushButton:pressed {{ background: #005CC8; }}
+            QPushButton:hover {{
+                background: #2E2E30;
+                border-color: #525256;
+                color: #FFFFFF;
+            }}
+            QPushButton:pressed {{ background: #1E1E20; }}
             QPushButton:disabled {{
-                background: rgba(10,132,255,0.10);
-                color: #3A3A3C;
+                background: transparent;
+                border-color: #2A2A2D;
+                color: #525256;
             }}
-        """)
+        """
+
+        self._btn_site = QPushButton(f" {tr('results.detail.visit_website', self._language)}")
+        self._btn_site.setIcon(FluentIcon.GLOBE.icon(color="#E5E5EA"))
+        self._btn_site.setIconSize(QSize(12, 12))
+        self._btn_site.setFixedHeight(34)
+        self._btn_site.setCursor(Qt.PointingHandCursor)
+        self._btn_site.setStyleSheet(_action_css)
         self._btn_site.clicked.connect(self._on_site_clicked)
-        act_l.addWidget(self._btn_site)
+        act_l.addWidget(self._btn_site, 1)
+
+        self._btn_copy_email = QPushButton(" COPY EMAIL")
+        self._btn_copy_email.setIcon(FluentIcon.COPY.icon(color="#E5E5EA"))
+        self._btn_copy_email.setIconSize(QSize(12, 12))
+        self._btn_copy_email.setFixedHeight(34)
+        self._btn_copy_email.setCursor(Qt.PointingHandCursor)
+        self._btn_copy_email.setStyleSheet(_action_css)
+        self._btn_copy_email.clicked.connect(self._on_copy_email_clicked)
+        act_l.addWidget(self._btn_copy_email, 1)
+
         layout.addWidget(self._action_strip)
 
         # ── CONTACT ROWS ─────────────────────────────────────────────────────
@@ -876,38 +919,36 @@ class DetailPanel(QFrame):
         self._scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
 
         scroll_content = QWidget()
-        scroll_content.setStyleSheet("background: #1C1C1E; border: none;")
+        scroll_content.setStyleSheet("background: transparent; border: none;")
         sc_l = QVBoxLayout(scroll_content)
-        sc_l.setContentsMargins(16, 12, 16, 24)
-        sc_l.setSpacing(8)
+        sc_l.setContentsMargins(16, 12, 16, 16)
+        sc_l.setSpacing(4)
 
-        # Section label
         contacts_lbl = QLabel(tr("results.detail.contact_info", self._language))
         contacts_lbl.setStyleSheet(
-            f"color: #48484A; font-family: {self._FONT_TEXT}; font-size: 9px; font-weight: 700; "
-            "letter-spacing: 1.8px; background: transparent; border: none; padding: 4px 2px 6px 2px;"
+            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 10px; font-weight: 700; "
+            "letter-spacing: 1.2px; background: transparent; border: none; padding: 0 0 6px 0;"
         )
         sc_l.addWidget(contacts_lbl)
 
-        # All 4 rows in one rounded container
         self._contacts_box = QFrame()
         self._contacts_box.setObjectName("ContactsBox")
         self._contacts_box.setStyleSheet("""
             QFrame#ContactsBox {
-                background: #242426;
-                border-radius: 12px;
+                background: transparent;
                 border: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.06);
             }
         """)
         self._contacts_layout = QVBoxLayout(self._contacts_box)
         self._contacts_layout.setContentsMargins(0, 0, 0, 0)
         self._contacts_layout.setSpacing(0)
 
-        self.email_row    = self._create_row("EMAIL",   FluentIcon.MAIL,  is_last=False)
-        self.phone_row    = self._create_row("PHONE",   FluentIcon.PHONE, is_last=False)
-        self.contact_row  = self._create_row("CONTACT PERSON", FluentIcon.PEOPLE, is_last=False)
-        self.website_row  = self._create_row("WEBSITE", FluentIcon.GLOBE, is_last=False)
-        self.address_row  = self._create_row("ADDRESS", FluentIcon.HOME,  is_last=True)
+        self.email_row    = self._create_row("Email",          FluentIcon.MAIL,   is_last=False)
+        self.phone_row    = self._create_row("Phone",          FluentIcon.PHONE,  is_last=False)
+        self.contact_row  = self._create_row("Contact Person", FluentIcon.PEOPLE, is_last=False)
+        self.website_row  = self._create_row("Website",        FluentIcon.GLOBE,  is_last=False)
+        self.address_row  = self._create_row("Address",        FluentIcon.HOME,   is_last=True)
 
         for row in [self.email_row, self.phone_row, self.contact_row, self.website_row, self.address_row]:
             self._contacts_layout.addWidget(row)
@@ -918,20 +959,19 @@ class DetailPanel(QFrame):
         # Social section label
         self._social_label = QLabel("SOCIAL")
         self._social_label.setStyleSheet(
-            f"color: #48484A; font-family: {self._FONT_TEXT}; font-size: 9px; font-weight: 700; "
-            "letter-spacing: 1.8px; background: transparent; border: none; padding: 4px 2px 6px 2px;"
+            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 10px; font-weight: 700; "
+            "letter-spacing: 1.2px; background: transparent; border: none; padding: 4px 0 6px 0;"
         )
         self._social_label.hide()
         sc_l.addWidget(self._social_label)
 
-        # Social rows
         self._social_box = QFrame()
         self._social_box.setObjectName("SocialBox")
         self._social_box.setStyleSheet("""
             QFrame#SocialBox {
-                background: #242426;
-                border-radius: 12px;
+                background: transparent;
                 border: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.06);
             }
         """)
         social_l = QVBoxLayout(self._social_box)
@@ -951,6 +991,28 @@ class DetailPanel(QFrame):
         self._scroll.setWidget(scroll_content)
         layout.addWidget(self._scroll, 1)
 
+        # ── Anchored Footer Metadata ────────────────────────────────────────
+        self._footer_bar = QFrame()
+        self._footer_bar.setObjectName("DetailFooter")
+        self._footer_bar.setStyleSheet("""
+            QFrame#DetailFooter {
+                background: transparent;
+                border: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.06);
+            }
+        """)
+        fb_l = QHBoxLayout(self._footer_bar)
+        fb_l.setContentsMargins(16, 10, 16, 12)
+        self._meta_footer = QLabel("")
+        self._meta_footer.setStyleSheet(
+            f"color: #636368; font-family: {self._FONT_TEXT}; font-size: 11px; "
+            "background: transparent; border: none;"
+        )
+        fb_l.addWidget(self._meta_footer)
+        fb_l.addStretch(1)
+        self._footer_bar.hide()
+        layout.addWidget(self._footer_bar)
+
         # ── Placeholder ──────────────────────────────────────────────────────
         from .components import EmptyStateWidget
         self._placeholder = EmptyStateWidget(
@@ -962,55 +1024,52 @@ class DetailPanel(QFrame):
 
     def _create_row(self, label_text: str, icon, is_last: bool = False):
         container = QFrame()
-        divider_css = "" if is_last else "border-bottom: 1px solid rgba(255,255,255,0.04);"
+        container.setObjectName("DetailRow")
+        divider_css = "" if is_last else "border-bottom: 1px solid rgba(255, 255, 255, 0.06);"
         container.setStyleSheet(f"""
-            QFrame {{
+            QFrame#DetailRow {{
                 background: transparent;
                 border: none;
                 {divider_css}
             }}
-            QFrame:hover {{ background: rgba(255,255,255,0.03); }}
+            QFrame#DetailRow:hover {{ background: rgba(255, 255, 255, 0.025); }}
         """)
         row_l = QHBoxLayout(container)
-        row_l.setContentsMargins(14, 10, 10, 10)
-        row_l.setSpacing(12)
+        row_l.setContentsMargins(2, 9, 0, 9)
+        row_l.setSpacing(8)
 
-        # Icon
-        icon_w = IconWidget(icon)
-        icon_w.setFixedSize(16, 16)
-        icon_w.setStyleSheet("color: #48484A; background: transparent; border: none;")
-        row_l.addWidget(icon_w, 0, Qt.AlignTop)
-
-        # Label + value stacked
         text_col = QVBoxLayout()
         text_col.setContentsMargins(0, 0, 0, 0)
         text_col.setSpacing(2)
 
         lbl = QLabel(label_text)
         lbl.setStyleSheet(
-            f"color: #48484A; font-family: {self._FONT_TEXT}; font-size: 9px; "
-            "font-weight: 700; letter-spacing: 1.2px; background: transparent; border: none;"
+            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 11px; "
+            "font-weight: 500; background: transparent; border: none;"
         )
         text_col.addWidget(lbl)
 
         val_label = QLabel("—")
         val_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         val_label.setWordWrap(True)
+        val_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         val_label.setStyleSheet(
-            f"color: #48484A; font-family: {self._FONT_TEXT}; font-size: 13px; "
+            f"color: #525258; font-family: {self._FONT_TEXT}; font-size: 13px; "
             "font-weight: 400; background: transparent; border: none;"
         )
         text_col.addWidget(val_label)
         row_l.addLayout(text_col, 1)
 
         copy_btn = QPushButton()
-        copy_btn.setIcon(FluentIcon.COPY.qicon())
+        copy_btn.setIcon(FluentIcon.COPY.icon(color="#7D7D84"))
         copy_btn.setIconSize(QSize(13, 13))
-        copy_btn.setFixedSize(28, 28)
+        copy_btn.setFixedSize(26, 26)
+        copy_btn.setAccessibleName(tr("results.copy_field", self._language).format(field=label_text))
+        copy_btn.setToolTip(copy_btn.accessibleName())
         copy_btn.setCursor(Qt.PointingHandCursor)
         copy_btn.setStyleSheet("""
-            QPushButton { border: none; background: transparent; color: #3A3A3C; border-radius: 6px; }
-            QPushButton:hover { color: #0A84FF; background: rgba(10,132,255,0.10); }
+            QPushButton { border: none; background: transparent; border-radius: 6px; padding: 0; }
+            QPushButton:hover { background: rgba(255, 255, 255, 0.08); }
         """)
         copy_btn.clicked.connect(lambda: self._copy_to_clipboard(val_label.text()))
         row_l.addWidget(copy_btn, 0, Qt.AlignVCenter)
@@ -1023,10 +1082,26 @@ class DetailPanel(QFrame):
         if text and text != "—":
             QGuiApplication.clipboard().setText(text)
 
+    def _on_copy_email_clicked(self):
+        if not self._current_email:
+            return
+        QGuiApplication.clipboard().setText(self._current_email)
+        self._btn_copy_email.setText(" COPIED")
+        self._btn_copy_email.setIcon(FluentIcon.COMPLETED.icon(color="#30D158"))
+        QTimer.singleShot(1400, self._restore_copy_email_btn)
+
+    def _restore_copy_email_btn(self):
+        if not hasattr(self, "_btn_copy_email"):
+            return
+        self._btn_copy_email.setText(" COPY EMAIL")
+        color = "#E5E5EA" if self._current_email else "#525256"
+        self._btn_copy_email.setIcon(FluentIcon.COPY.icon(color=color))
+
     def show_placeholder(self):
         self._hero_card.hide()
         self._action_strip.hide()
         self._scroll.hide()
+        self._footer_bar.hide()
         self._placeholder.show()
 
     def show_record(self, record: LeadRecord):
@@ -1037,45 +1112,45 @@ class DetailPanel(QFrame):
 
         name = record.company_name or "Unknown Company"
         self._company.setText(name)
-        self._avatar_lbl.setText(name[0].upper() if name else "?")
 
         job = record.job_title or record.category or "No description provided"
         self._job.setText(job)
 
-        src = (record.source_type or "").lower()
-        if "maps" in src:
-            self._source_badge.setText("GOOGLE MAPS")
-        elif "ausbildung" in src:
-            self._source_badge.setText("AUSBILDUNG.DE")
-        elif "aubiplus" in src:
-            self._source_badge.setText("AUBI-PLUS.DE")
-        elif "azubiyo" in src:
-            self._source_badge.setText("AZUBIYO.DE")
-        elif "dasoertliche" in src or "oertliche" in src:
-            self._source_badge.setText("DAS OERTLICHE")
+        self._source_badge.setText(_source_label(record.source_type, self._language))
+        city = getattr(record, "city", None) or ""
+        if city:
+            self._city_badge.setText(f"·  {city}")
+            self._city_badge.show()
         else:
-            self._source_badge.setText(tr("results.source.jobsuche", self._language))
+            self._city_badge.hide()
 
-        # Website button
+        # Quick action buttons
         self._current_website = record.website
         self._btn_site.setEnabled(bool(self._current_website))
+        self._btn_site.setIcon(FluentIcon.GLOBE.icon(color="#E5E5EA" if self._current_website else "#525256"))
 
-        # Contact rows — white text for real values, #48484A for em-dash
-        def _set(row, value):
+        self._current_email = record.email
+        self._btn_copy_email.setEnabled(bool(self._current_email))
+        self._restore_copy_email_btn()
+
+        # Contact rows — clean legible values, #30D158 emerald on valid email
+        def _set(row, value, *, accent: bool = False):
+            row.copy_btn.setVisible(bool(value))
             if value:
                 row.val_label.setText(value)
+                val_color = "#30D158" if accent else "#FFFFFF"
                 row.val_label.setStyleSheet(
-                    f"color: #FFFFFF; font-family: {self._FONT_TEXT}; font-size: 13px; "
-                    "font-weight: 400; background: transparent; border: none;"
+                    f"color: {val_color}; font-family: {self._FONT_TEXT}; font-size: 13px; "
+                    "font-weight: 500; background: transparent; border: none;"
                 )
             else:
                 row.val_label.setText("\u2014")
                 row.val_label.setStyleSheet(
-                    f"color: #48484A; font-family: {self._FONT_TEXT}; font-size: 13px; "
+                    f"color: #525258; font-family: {self._FONT_TEXT}; font-size: 13px; "
                     "font-weight: 400; background: transparent; border: none;"
                 )
 
-        _set(self.email_row,   record.email)
+        _set(self.email_row,   record.email, accent=True)
         _set(self.phone_row,   record.phone)
         _set(self.contact_row, record.contact_person)
         _set(self.website_row, record.website)
@@ -1088,6 +1163,13 @@ class DetailPanel(QFrame):
         has_social = any([record.linkedin, record.twitter, record.instagram])
         self._social_box.setVisible(has_social)
         self._social_label.setVisible(has_social)
+
+        scraped = getattr(record, "scraped_at", None)
+        if scraped:
+            self._meta_footer.setText(f"Added {str(scraped)[:16].replace('T', ' ')}")
+            self._footer_bar.show()
+        else:
+            self._footer_bar.hide()
 
 
     def _on_site_clicked(self):
@@ -1113,214 +1195,224 @@ class ResultsPage(QWidget):
         self._columns_auto_resized = False
 
         self._drain_timer = QTimer(self)
-        self._drain_timer.setInterval(250) # Increased interval
+        self._drain_timer.setSingleShot(True)
+        self._drain_timer.setInterval(40)
         self._drain_timer.timeout.connect(self._drain_queue)
-        self._drain_timer.start()
-        
-        self._last_count_update: float = 0
 
         self._build_ui()
         self._connect_events()
-        self._setup_shortcuts()
         self._update_count_label()
         self._show_placeholder_state()
 
     def _build_ui(self):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.mainLayout = QVBoxLayout(self)
-        self.mainLayout.setContentsMargins(20, 16, 20, 16)
+        self.mainLayout.setContentsMargins(16, 14, 16, 14)
         self.mainLayout.setSpacing(12)
 
-        # ── Command Bar ──────────────────────────────────────────────────────
-        topRow = QHBoxLayout()
-        topRow.setSpacing(8)
-        
-        # Filter combos (Pill styled)
-        # We don't use subtitle / title per user request (no page title)
-        
-        # Search field
-        self._search_box = SearchLineEdit()
-        self._search_box.setPlaceholderText(tr("results.search.placeholder", self._language))
-        self._search_box.textChanged.connect(self._apply_text_filter)
-        self._search_box.setFixedWidth(180)
-        self._search_box.setFixedHeight(34)
-        topRow.addWidget(self._search_box)
+        # ── Single Top Command Bar: [Stats] ── [Unified Filter Bar] ── [Actions] ──
+        actions = QHBoxLayout()
+        actions.setSpacing(8)
 
-        self._btn_clear_all = QPushButton(tr("results.button.clear", self._language).upper())
-        self._btn_clear_all.setFixedHeight(34)
-        self._btn_clear_all.setCursor(Qt.PointingHandCursor)
-        self._btn_clear_all.setStyleSheet("""
-            QPushButton {
-                background: rgba(255, 69, 58, 0.08);
-                border: 1px solid rgba(255, 69, 58, 0.4);
-                border-radius: 8px;
-                color: #FF453A;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 12px;
-                font-weight: 500;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                padding: 0 12px;
-            }
-            QPushButton:hover { background: rgba(255, 69, 58, 0.15); border: 1px solid rgba(255, 69, 58, 0.6); }
-            QPushButton:pressed { background: rgba(255, 69, 58, 0.25); }
-        """)
-        self._btn_clear_all.clicked.connect(self._confirm_clear_list)
-        topRow.addWidget(self._btn_clear_all)
+        # ── 1. Unified calm counters strip ──
+        stats_bar = QFrame()
+        stats_bar.setObjectName("ResultsStatsBar")
+        stats_bar.setFixedHeight(36)
+        stats_bar.setStyleSheet(
+            "QFrame#ResultsStatsBar { background: #1B1B1D; "
+            "border: 1px solid #2E2E32; border-radius: 10px; }"
+        )
+        sb_lay = QHBoxLayout(stats_bar)
+        sb_lay.setContentsMargins(11, 0, 11, 0)
+        sb_lay.setSpacing(8)
 
-        # Filter Chips
-        self._source_chip = FilterChip("ALL SOURCES")
-        self._source_chip.clicked.connect(self._show_source_menu)
-        topRow.addWidget(self._source_chip)
-
-        self._status_chip = FilterChip(tr("results.filter.all_statuses", self._language).upper())
-        self._status_chip.clicked.connect(self._show_status_menu)
-        topRow.addWidget(self._status_chip)
-
-        self._city_chip = FilterChip(tr("results.filter.all_cities", self._language).upper())
-        self._city_chip.clicked.connect(self._show_city_menu)
-        topRow.addWidget(self._city_chip)
-
-        self._date_chip = FilterChip(tr("results.filter.all_time", self._language).upper())
-        self._date_chip.clicked.connect(self._show_date_menu)
-        topRow.addWidget(self._date_chip)
-
-        self._columns_chip = FilterChip("COLUMNS")
-        self._columns_chip.clicked.connect(self._show_columns_menu)
-        topRow.addWidget(self._columns_chip)
-
-        topRow.addStretch(1)
-
-        # ── Stats pills — exact match of reference ─────────────────────────────
-        def _make_stat_pill(fluent_icon, icon_color: str, label_text: str, count_color: str):
-            """Bordered pill: [colored icon] [grey label] [bold colored count]"""
-            pill = QFrame()
-            pill.setStyleSheet(
-                "QFrame { background: rgba(255,255,255,0.04); "
-                "border: 1px solid rgba(255,255,255,0.10); border-radius: 9px; }"
-            )
-            pill.setFixedHeight(32)
-            lay = QHBoxLayout(pill)
-            lay.setContentsMargins(10, 0, 12, 0)
-            lay.setSpacing(6)
+        def _make_stat_segment(fluent_icon, icon_color: str, label_text: str, count_color: str):
+            seg = QWidget()
+            seg.setStyleSheet("background: transparent; border: none;")
+            lay = QHBoxLayout(seg)
+            lay.setContentsMargins(0, 0, 0, 0)
+            lay.setSpacing(4)
 
             ico = IconWidget(fluent_icon)
-            ico.setFixedSize(14, 14)
-            ico.setStyleSheet(f"color: {icon_color};")
-
-            lbl = QLabel(label_text)
-            lbl.setStyleSheet(
-                "color: #636366;"
-                "font-family: 'PT Root UI', sans-serif;"
-                "font-size: 10px; font-weight: 600;"
-                "letter-spacing: 1px;"
-                "background: transparent; border: none;"
-            )
+            ico.setFixedSize(12, 12)
+            ico.setStyleSheet(f"color: {icon_color}; background: transparent; border: none;")
 
             cnt = QLabel("0")
             cnt.setStyleSheet(
                 f"color: {count_color};"
                 "font-family: 'PT Root UI', sans-serif;"
-                "font-size: 12px; font-weight: 700;"
+                "font-size: 12.5px; font-weight: 700;"
                 "background: transparent; border: none;"
             )
 
-            lay.addWidget(ico)
-            lay.addWidget(lbl)
-            lay.addWidget(cnt)
-            return pill, cnt
+            lbl = QLabel(label_text)
+            lbl.setStyleSheet(
+                "color: #8E8E93;"
+                "font-family: 'PT Root UI', sans-serif;"
+                "font-size: 11px; font-weight: 500;"
+                "background: transparent; border: none;"
+            )
 
-        self._stat_leads_w, self._stat_leads = _make_stat_pill(
-            FluentIcon.PEOPLE, "#9B6DFF", "LEADS", "#9B6DFF")
-        self._stat_emails_w, self._stat_emails = _make_stat_pill(
-            FluentIcon.MAIL, "#30D158", "EMAIL", "#30D158")
-        self._stat_phones_w, self._stat_phones = _make_stat_pill(
-            FluentIcon.PHONE, "#FF375F", "PHONES", "#FF9F0A")
+            lay.addWidget(ico, 0, Qt.AlignVCenter)
+            lay.addWidget(cnt, 0, Qt.AlignVCenter)
+            lay.addWidget(lbl, 0, Qt.AlignVCenter)
+            return seg, cnt
 
-        topRow.addWidget(self._stat_leads_w)
-        topRow.addWidget(self._stat_emails_w)
-        topRow.addWidget(self._stat_phones_w)
-        topRow.addSpacing(4)
+        def _bar_sep(height: int = 16) -> QFrame:
+            sep = QFrame()
+            sep.setFixedWidth(1)
+            sep.setFixedHeight(height)
+            sep.setStyleSheet("background: rgba(255, 255, 255, 0.08); border: none;")
+            return sep
 
-        # ── Square icon-only action buttons ────────────────────────────────────
-        _sq = (
-            "QPushButton {{"
-            "  background: rgba(255,255,255,0.05);"
-            "  border: 1px solid rgba(255,255,255,0.10);"
-            "  border-radius: 9px;"
-            "  color: {fg}; font-size: 15px; font-weight: 600;"
-            "}}"
-            "QPushButton:hover {{"
-            "  background: rgba(255,255,255,0.11);"
-            "  border-color: rgba(255,255,255,0.20);"
-            "}}"
-            "QPushButton:pressed {{ background: rgba(255,255,255,0.18); }}"
+        self._stat_leads_w, self._stat_leads = _make_stat_segment(
+            FluentIcon.PEOPLE, "#AEAEB2", "Leads", "#FFFFFF")
+        self._stat_emails_w, self._stat_emails = _make_stat_segment(
+            FluentIcon.MAIL, "#30D158", "Emails", "#30D158")
+        self._stat_phones_w, self._stat_phones = _make_stat_segment(
+            FluentIcon.PHONE, "#AEAEB2", "Phones", "#E5E5EA")
+
+        sb_lay.addWidget(self._stat_leads_w)
+        sb_lay.addWidget(_bar_sep(14), 0, Qt.AlignVCenter)
+        sb_lay.addWidget(self._stat_emails_w)
+        sb_lay.addWidget(_bar_sep(14), 0, Qt.AlignVCenter)
+        sb_lay.addWidget(self._stat_phones_w)
+
+        actions.addWidget(stats_bar)
+        actions.addStretch(1)
+
+        # ── 2. Centered Unified Filter Toolbar ──
+        filter_bar = QFrame()
+        filter_bar.setObjectName("ResultsFilterBar")
+        filter_bar.setFixedHeight(36)
+        filter_bar.setStyleSheet(
+            "QFrame#ResultsFilterBar { background: #1B1B1D; "
+            "border: 1px solid #2E2E32; border-radius: 10px; }"
         )
+        filters_lay = QHBoxLayout(filter_bar)
+        filters_lay.setContentsMargins(4, 3, 4, 3)
+        filters_lay.setSpacing(2)
 
-        self._btn_import = QPushButton()
-        self._btn_import.setFixedSize(38, 38)
-        self._btn_import.setToolTip("Import leads from file or clipboard")
-        self._btn_import.setCursor(Qt.PointingHandCursor)
-        import_ico = IconWidget(FluentIcon.ADD, self._btn_import)
-        import_ico.setFixedSize(18, 18)
-        import_ico.move(10, 10)
-        import_ico.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self._btn_import.setStyleSheet("""
-            QPushButton {
-                background: #6E3FBF;
-                border: none;
-                border-radius: 10px;
+        self._search_box = SearchLineEdit()
+        self._search_box.setPlaceholderText(tr("results.search.placeholder", self._language))
+        self._search_box.textChanged.connect(self._apply_text_filter)
+        self._search_box.setFixedWidth(168)
+        self._search_box.setFixedHeight(28)
+        if hasattr(self._search_box, "setCustomFocusedBorderColor"):
+            self._search_box.setCustomFocusedBorderColor(QColor(0, 0, 0, 0), QColor(0, 0, 0, 0))
+        self._search_box.setStyleSheet("""
+            SearchLineEdit {
+                background: #232326;
+                border: 1px solid #2D2D31;
+                border-radius: 7px;
+                color: #FFFFFF;
+                font-family: 'PT Root UI', sans-serif;
+                font-size: 11.5px;
+                font-weight: 500;
+                padding: 0 4px 0 9px;
             }
-            QPushButton:hover { background: #8B55D4; }
-            QPushButton:pressed { background: #532E94; }
-        """)
-        self._btn_import.clicked.connect(self._handle_import)
-
-        self._btn_export = QPushButton()
-        self._btn_export.setFixedSize(38, 38)
-        self._btn_export.setToolTip("Export")
-        self._btn_export.setCursor(Qt.PointingHandCursor)
-        export_ico = IconWidget(FluentIcon.SAVE, self._btn_export)
-        export_ico.setFixedSize(18, 18)
-        export_ico.move(10, 10)
-        export_ico.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self._btn_export.setStyleSheet("""
-            QPushButton {
-                background: #0A84FF;
-                border: none;
-                border-radius: 10px;
+            SearchLineEdit:hover {
+                background: #28282C;
+                border-color: #3A3A3F;
             }
-            QPushButton:hover { background: #409CFF; }
-            QPushButton:pressed { background: #005CC8; }
-        """)
-        self._btn_export.clicked.connect(self._show_export_menu)
-
-        self._btn_send_emails = QPushButton()
-        self._btn_send_emails.setFixedSize(38, 38)
-        self._btn_send_emails.setToolTip("Send Messages")
-        self._btn_send_emails.setCursor(Qt.PointingHandCursor)
-        send_ico = IconWidget(FluentIcon.SEND, self._btn_send_emails)
-        send_ico.setFixedSize(18, 18)
-        send_ico.move(10, 10)
-        send_ico.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self._btn_send_emails.setStyleSheet("""
-            QPushButton {
-                background: #1A3A23;
-                border: 1px solid rgba(48,209,88,0.35);
-                border-radius: 10px;
+            SearchLineEdit:focus {
+                background: #252A26;
+                border: 1px solid rgba(48, 209, 88, 0.55);
             }
-            QPushButton:hover { background: #1F4A2A; border-color: rgba(48,209,88,0.6); }
-            QPushButton:pressed { background: #0F2A15; }
         """)
-        self._btn_send_emails.clicked.connect(self._push_emails_to_sender)
+        filters_lay.addWidget(self._search_box)
+        filters_lay.addWidget(_bar_sep(16), 0, Qt.AlignVCenter)
 
-        topRow.addWidget(self._btn_import)
-        topRow.addWidget(self._btn_export)
-        topRow.addWidget(self._btn_send_emails)
+        self._source_chip = FilterChip(tr("results.all_sources", self._language), embedded=True)
+        self._source_chip.clicked.connect(self._show_source_menu)
+        filters_lay.addWidget(self._source_chip)
 
+        self._status_chip = FilterChip(tr("results.filter.all_statuses", self._language).upper(), embedded=True)
+        self._status_chip.clicked.connect(self._show_status_menu)
+        filters_lay.addWidget(self._status_chip)
 
+        self._city_chip = FilterChip(tr("results.filter.all_cities", self._language).upper(), embedded=True)
+        self._city_chip.clicked.connect(self._show_city_menu)
+        filters_lay.addWidget(self._city_chip)
 
-        self.mainLayout.addLayout(topRow)
+        self._date_chip = FilterChip(tr("results.filter.all_time", self._language).upper(), embedded=True)
+        self._date_chip.clicked.connect(self._show_date_menu)
+        filters_lay.addWidget(self._date_chip)
+
+        self._columns_chip = FilterChip(tr("results.columns", self._language), embedded=True)
+        self._columns_chip.clicked.connect(self._show_columns_menu)
+        filters_lay.addWidget(self._columns_chip)
+
+        filters_lay.addWidget(_bar_sep(16), 0, Qt.AlignVCenter)
+
+        self._reset_filters_btn = QPushButton()
+        self._reset_filters_btn.setIcon(FluentIcon.SYNC.icon(color="#AEAEB2"))
+        self._reset_filters_btn.setIconSize(QSize(13, 13))
+        self._reset_filters_btn.setFixedSize(28, 28)
+        self._reset_filters_btn.setToolTip(tr("results.reset_filters", self._language))
+        self._reset_filters_btn.setAccessibleName(tr("results.reset_filters", self._language))
+        self._reset_filters_btn.setCursor(Qt.PointingHandCursor)
+        self._reset_filters_btn.setStyleSheet("""
+            QPushButton {
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 7px;
+                padding: 0;
+            }
+            QPushButton:hover {
+                background: rgba(48, 209, 88, 0.14);
+                border-color: rgba(48, 209, 88, 0.35);
+            }
+            QPushButton:pressed { background: rgba(48, 209, 88, 0.22); }
+            QPushButton:disabled { background: transparent; border-color: transparent; }
+        """)
+        self._reset_filters_btn.clicked.connect(self._reset_filters)
+        filters_lay.addWidget(self._reset_filters_btn)
+
+        actions.addWidget(filter_bar)
+        actions.addStretch(1)
+
+        # ── 3. Action Buttons ──
+        btns_lay = QHBoxLayout()
+        btns_lay.setContentsMargins(0, 0, 0, 0)
+        btns_lay.setSpacing(5)
+
+        def action_button(key, icon, callback, *, primary: bool = False, tooltip: str = ""):
+            label = tr(key, self._language).upper()
+            icon_color = "#0D2012" if primary else "#E5E5EA"
+            button = QPushButton(icon.icon(color=icon_color), f" {label}")
+            button.setIconSize(QSize(12, 12))
+            button.setCursor(Qt.PointingHandCursor)
+            button.setFixedHeight(36)
+            if tooltip:
+                button.setToolTip(tooltip)
+            if primary:
+                button.setStyleSheet(
+                    "QPushButton { background: #30D158; border: 1px solid #30D158; border-radius: 10px; "
+                    "color: #0D2012; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
+                    "font-weight: 700; letter-spacing: 0.5px; padding: 0 11px; }"
+                    "QPushButton:hover { background: #57DE76; border-color: #57DE76; }"
+                    "QPushButton:pressed { background: #26B349; border-color: #26B349; }"
+                    "QPushButton:disabled { background: #30342F; color: #8A8D88; border-color: #414440; }"
+                )
+            else:
+                button.setStyleSheet(
+                    "QPushButton { background: #242426; border: 1px solid #3A3A3C; border-radius: 10px; "
+                    "color: #E5E5EA; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
+                    "font-weight: 600; letter-spacing: 0.5px; padding: 0 10px; }"
+                    "QPushButton:hover { background: #2E2E30; border-color: #525256; color: #FFFFFF; }"
+                    "QPushButton:pressed { background: #1E1E20; }"
+                    "QPushButton:disabled { color: #525256; background: #1F1F21; border-color: #2C2C2E; }"
+                )
+            button.clicked.connect(callback)
+            btns_lay.addWidget(button)
+            return button
+
+        self._btn_import = action_button("results.import_action", FluentIcon.ADD, self._handle_import, tooltip="Import leads from Excel, CSV, SQLite, or clipboard")
+        self._btn_export = action_button("results.export_action", FluentIcon.DOWNLOAD, self._show_export_menu, tooltip="Export visible leads (Excel, Word, SQLite, TXT)")
+        self._btn_send_emails = action_button("results.queue_action", FluentIcon.SEND, self._push_emails_to_sender, primary=True, tooltip="Send leads with email addresses to the Broadcast Queue")
+        actions.addLayout(btns_lay)
+        self.mainLayout.addLayout(actions)
 
         # ── Progress Strip ──
         self._progress_strip = QFrame()
@@ -1356,7 +1448,7 @@ class ResultsPage(QWidget):
         self._table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self._table.setSortingEnabled(True)
         self._table.verticalHeader().hide()
-        self._table.verticalHeader().setDefaultSectionSize(24)
+        self._table.verticalHeader().setDefaultSectionSize(30)
         self._table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         self._table.horizontalHeader().setStretchLastSection(True)
         self._table.horizontalHeader().setMinimumHeight(32)
@@ -1395,7 +1487,7 @@ class ResultsPage(QWidget):
             }}
             QHeaderView::section {{
                 background-color: transparent;
-                color: #636366;
+                color: #A0A7B3;
                 font-family: 'PT Root UI', sans-serif;
                 font-weight: 600;
                 font-size: 12px;
@@ -1439,6 +1531,8 @@ class ResultsPage(QWidget):
         self._detail_panel = DetailPanel()
         self._detail_panel.close_requested.connect(self._clear_selection)
         self._splitter.addWidget(self._detail_panel)
+        self._splitter.setStretchFactor(0, 1)
+        self._splitter.setSizes([940, 320])
         
         self.mainLayout.addWidget(self._splitter, 1)
 
@@ -1509,15 +1603,11 @@ class ResultsPage(QWidget):
 
     def _show_source_menu(self):
         menu = FilterMenu(self)
-        menu.add_item("All Sources", 0, self._proxy._source_filter == 0)
+        menu.add_item(tr("results.all_sources", self._language), 0, self._proxy._source_filter == 0)
         menu.add_divider()
-        menu.add_item("Google Maps", 1, self._proxy._source_filter == 1)
-        menu.add_item(tr("results.source.jobsuche", self._language), 2, self._proxy._source_filter == 2)
-        menu.add_item(tr("results.source.ausbildung", self._language), 3, self._proxy._source_filter == 3)
-        menu.add_item(tr("results.source.aubiplus", self._language), 4, self._proxy._source_filter == 4)
-        menu.add_item("Das Oertliche", 5, self._proxy._source_filter == 5)
-        menu.add_item(tr("results.source.azubiyo", self._language), 6, self._proxy._source_filter == 6)
-        
+        for index, source in enumerate(_SOURCE_KEYS, 1):
+            menu.add_item(_source_label(source, self._language), index, self._proxy._source_filter == index)
+
         menu.itemSelected.connect(lambda t, i: self._apply_source_filter(i, t))
         self._source_chip.set_open(True)
         menu.closed.connect(lambda: self._source_chip.set_open(False))
@@ -1609,47 +1699,41 @@ class ResultsPage(QWidget):
         menu.move(pos)
         menu.show()
 
-    def _setup_shortcuts(self):
-        shortcut_find = QShortcut(QKeySequence("Ctrl+F"), self)
-        shortcut_find.activated.connect(self._search_box.setFocus)
-        shortcut_export = QShortcut(QKeySequence("Ctrl+E"), self)
-        shortcut_export.activated.connect(self._show_export_menu)
-
     def _show_export_menu(self):
-        from src.ui.components import GlassMenu
-        menu = GlassMenu(parent=self._btn_export)
-        
-        a1 = Action(FluentIcon.DOCUMENT, tr("results.export.excel", self._language))
-        a1.triggered.connect(lambda: self._export_results("xlsx"))
-        menu.addAction(a1)
-        
-        a2 = Action(FluentIcon.DOCUMENT, tr("results.export.word", self._language))
-        a2.triggered.connect(lambda: self._export_results("docx"))
-        menu.addAction(a2)
-        
-        a3 = Action(FluentIcon.DOCUMENT, tr("results.export.txt", self._language))
-        a3.triggered.connect(lambda: self._export_results("txt"))
-        menu.addAction(a3)
-        
-        a4 = Action(FluentIcon.SAVE, tr("results.export.db", self._language))
-        a4.triggered.connect(lambda: self._export_results("sqlite"))
-        menu.addAction(a4)
-        
-        menu.addSeparator()
-        
-        a5 = Action(FluentIcon.COPY, tr("results.menu.copy_emails", self._language))
-        a5.triggered.connect(self._copy_all_emails_in_view)
-        menu.addAction(a5)
-        
-        menu.addSeparator()
-        
-        a6 = Action(FluentIcon.SEARCH, tr("results.export.no_email", self._language))
-        a6.triggered.connect(self._export_no_email_sites)
-        menu.addAction(a6)
-        
-        # Calculate position
-        pos = self._btn_export.mapToGlobal(self._btn_export.rect().bottomLeft())
-        menu.exec(pos)
+        menu = FilterMenu(self)
+        menu.setMinimumWidth(230)
+
+        handlers = [
+            lambda: self._export_results("xlsx"),
+            lambda: self._export_results("docx"),
+            lambda: self._export_results("txt"),
+            lambda: self._export_results("sqlite"),
+            self._copy_all_emails_in_view,
+            self._export_no_email_sites,
+        ]
+
+        menu.add_item(tr("results.export.excel", self._language), 0)
+        menu.add_item(tr("results.export.word", self._language), 1)
+        menu.add_item(tr("results.export.txt", self._language), 2)
+        menu.add_item(tr("results.export.db", self._language), 3)
+        menu.add_divider()
+        menu.add_item(tr("results.menu.copy_emails", self._language), 4)
+        menu.add_divider()
+        menu.add_item(tr("results.export.no_email", self._language), 5)
+
+        menu.itemSelected.connect(
+            lambda _text, idx: handlers[idx]() if 0 <= idx < len(handlers) else None
+        )
+
+        menu.adjustSize()
+        pos = self._btn_export.mapToGlobal(QPoint(0, self._btn_export.height() + 6))
+        win = self.window()
+        if win is not None:
+            max_x = win.frameGeometry().right() - menu.width() - 16
+            if pos.x() > max_x:
+                pos.setX(max(win.frameGeometry().left() + 16, max_x))
+        menu.move(pos)
+        menu.show()
 
     def _handle_import(self):
         from src.ui.components import GlassMenu
@@ -1668,136 +1752,63 @@ class ResultsPage(QWidget):
 
     def _import_from_clipboard(self):
         text = QGuiApplication.clipboard().text()
-        self._parse_and_import_text(text)
+        self._start_import(text=text)
 
     def _import_from_file(self):
-        from src.ui.toast_system import ToastNotification
         path, _ = QFileDialog.getOpenFileName(self, "Import Data", "", "Data Files (*.txt *.csv *.xlsx *.docx)")
-        if not path:
+        if path:
+            self._start_import(path=Path(path))
+
+    def _start_import(self, path: Optional[Path] = None, text: str = ""):
+        from ..core.config import get_memory_db_path
+        from ..utils.db_worker import run_in_thread
+
+        def read_and_save():
+            if path and path.suffix.lower() in {".xlsx", ".xls", ".csv"}:
+                records = self._export.import_spreadsheet(str(path))
+            else:
+                content = self._read_text_file(path) if path else text
+                records = self._parse_text_records(content)
+            self._export.save_records_to_db(records, str(get_memory_db_path()))
+            # Match the normalized rows stored in SQLite, including their stable IDs.
+            for record in records:
+                record.normalize()
+            return records
+
+        self._btn_import.setEnabled(False)
+        run_in_thread(read_and_save, on_result=self._on_imported,
+                      on_error=self._on_import_error,
+                      on_finished=lambda: self._btn_import.setEnabled(True))
+
+    @staticmethod
+    def _read_text_file(path: Path) -> str:
+        if path.suffix.lower() != ".docx":
+            return path.read_text(encoding="utf-8-sig", errors="replace")
+        import zipfile
+        import xml.etree.ElementTree as ET
+        with zipfile.ZipFile(path) as document:
+            root = ET.fromstring(document.read("word/document.xml"))
+        ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        return "\n".join(" ".join(t.text or "" for t in paragraph.iter(ns + "t"))
+                         for paragraph in root.iter(ns + "p"))
+
+    def _on_imported(self, records: list[LeadRecord]):
+        if not records:
+            ToastNotification.warning("No Data", "No valid records found.", duration=3000, parent=self)
             return
-        text = ""
-        ext = Path(path).suffix.lower()
-        try:
-            if ext in (".xlsx", ".xls", ".csv"):
-                from src.services.export_service import ExportService
-                from ..core.config import get_memory_db_path
-                from ..core.events import EventBus, event_bus
+        self._model.add_records(records)
+        self._update_count_label()
+        event_bus.emit(event_bus.DB_UPDATED, records=[])
+        ToastNotification.success("Import Successful", f"Imported {len(records)} leads.", duration=3000, parent=self)
 
-                service = ExportService()
-                records = service.import_spreadsheet(path)
-                if records:
-                    db_path = str(get_memory_db_path())
-                    service.save_records_to_db(records, db_path)
+    def _on_import_error(self, traceback: str):
+        logger.error("Import failed: %s", traceback)
+        ToastNotification.error("Import Failed", traceback.splitlines()[-1], duration=4000, parent=self)
 
-                    self._table.setUpdatesEnabled(False)
-                    self._proxy.setDynamicSortFilter(False)
-                    try:
-                        self._model.add_records(records)
-                    finally:
-                        self._proxy.setDynamicSortFilter(True)
-                        self._proxy.invalidate()
-                        self._table.setUpdatesEnabled(True)
-
-                    self._update_count_label()
-                    event_bus.emit(EventBus.DB_UPDATED, records=[])
-                    ToastNotification.success("Import Successful", f"Imported {len(records)} leads instantly.", duration=3000, parent=self)
-                    return
-                else:
-                    ToastNotification.warning("No Data", "No valid records found in spreadsheet.", duration=3000, parent=self)
-                    return
-            elif ext == ".docx":
-                import zipfile
-                import xml.etree.ElementTree as ET
-                with zipfile.ZipFile(path) as d:
-                    xml_content = d.read('word/document.xml')
-                    tree = ET.fromstring(xml_content)
-                    for node in tree.iter():
-                        if node.tag.endswith('}t') and node.text:
-                            text += node.text + " "
-                        elif node.tag.endswith('}p'):
-                            text += "\n"
-            self._parse_and_import_text(text)
-        except Exception as e:
-            from ..core.logger import get_logger
-            get_logger(__name__).error(f"Import failed: {e}", exc_info=True)
-            ToastNotification.error("Import Failed", str(e), duration=4000, parent=self)
-
-    def _parse_and_import_excel(self, path: str):
-        import openpyxl
-        import time
-        from ..core.models import LeadRecord, SourceType
-        from ..services.export_service import EXPORT_COLUMNS
-
-        wb = openpyxl.load_workbook(path, data_only=True)
-        sheet = wb.active
-        
-        # Read headers from first row
-        headers = []
-        for cell in sheet[1]:
-            val = str(cell.value).strip().lower().replace(" ", "_") if cell.value else ""
-            headers.append(val)
-            
-        # Check if it looks like an exported Excel file (has our EXPORT_COLUMNS)
-        is_structured = any(col in headers for col in ["company_name", "email", "job_title"])
-        
-        added = 0
-        new_records = []
-        if is_structured:
-            # Parse structured data
-            for row in sheet.iter_rows(min_row=2, values_only=True):
-                row_data = {}
-                for idx, val in enumerate(row):
-                    if idx < len(headers) and headers[idx]:
-                        row_data[headers[idx]] = str(val).strip() if val is not None else ""
-                
-                email = row_data.get("email", "")
-                phone = row_data.get("phone", "")
-                if email or phone:
-                    record_dict = {k: row_data.get(k) for k in EXPORT_COLUMNS if k in row_data}
-                    from ..core.config import config_manager
-                    settings = config_manager.settings
-                    record_dict["source_type"] = SourceType.MANUAL.value
-                    record_dict["search_query"] = settings.last_search_city if settings.last_search_city else "Excel Import"
-                    record_dict["country"] = settings.last_search_country if settings.last_search_country else "Import"
-                    record_dict["scraped_at"] = time.time()
-                    
-                    if "company_name" not in record_dict or not record_dict["company_name"]:
-                        record_dict["company_name"] = "Imported Lead"
-                        
-                    record = LeadRecord.from_dict(record_dict)
-                    new_records.append(record)
-                    self._record_queue.put(record)
-                    added += 1
-        else:
-            # Fallback to unstructured text extraction
-            text = ""
-            for sheet in wb.worksheets:
-                for row in sheet.iter_rows(values_only=True):
-                    row_strs = [str(cell) for cell in row if cell is not None]
-                    text += " ".join(row_strs) + "\n"
-            self._parse_and_import_text(text)
-            return
-
-        if new_records:
-            from ..core.config import get_memory_db_path
-            from src.services.export_service import ExportService
-            from ..core.events import EventBus, event_bus
-            ExportService().save_records_to_db(new_records, str(get_memory_db_path()))
-            event_bus.emit(EventBus.DB_UPDATED, records=[])
-
-        if added > 0:
-            from src.ui.toast_system import ToastNotification as InfoBar
-            ToastNotification.success("Excel Import Successful", f"Imported {added} structured leads.", duration=3000, parent=self)
-            self._drain_queue()
-        else:
-            from src.ui.toast_system import ToastNotification as InfoBar
-            ToastNotification.warning("No Data", "Could not find valid records in the Excel file.", duration=3000, parent=self)
-
-    def _parse_and_import_text(self, text: str):
-        import re, time
-        from ..core.models import LeadRecord, SourceType
+    @staticmethod
+    def _parse_text_records(text: str) -> list[LeadRecord]:
+        from ..core.models import SourceType
         lines = text.splitlines()
-        added = 0
         new_records = []
         for line in lines:
             line = line.strip()
@@ -1844,23 +1855,7 @@ class ResultsPage(QWidget):
                     scraped_at=time.time()
                 )
                 new_records.append(record)
-                self._record_queue.put(record)
-                added += 1
-
-        if new_records:
-            from ..core.config import get_memory_db_path
-            from src.services.export_service import ExportService
-            from ..core.events import EventBus, event_bus
-            ExportService().save_records_to_db(new_records, str(get_memory_db_path()))
-            event_bus.emit(EventBus.DB_UPDATED, records=[])
-
-        if added > 0:
-            from src.ui.toast_system import ToastNotification as InfoBar
-            ToastNotification.success("Import Successful", f"Imported {added} leads.", duration=3000, parent=self)
-            self._drain_queue()
-        else:
-            from src.ui.toast_system import ToastNotification as InfoBar
-            ToastNotification.warning("No Data", "Could not find any emails or phone numbers.", duration=3000, parent=self)
+        return new_records
 
     def _clear_selection(self) -> None:
         self._table.clearSelection()
@@ -1881,66 +1876,26 @@ class ResultsPage(QWidget):
     def _on_job_result(self, record=None, count=0, **kw):
         if record is not None:
             self._record_queue.put(record)
-
-    def load_records(self, records: list[LeadRecord]):
-        """Persistently loads records into the table model (from database)."""
-        if not records:
-            return
-        for r in records:
-            self._model.add_record(r)
-        self._update_count_label()
-        self._refresh_city_list()
+            self._schedule_drain()
 
     def _drain_queue(self):
-        added = 0
-        from ..core.logger import get_logger
-        log = get_logger(__name__)
-
-        # Drain up to 250 records into a local list first (no Qt calls yet)
-        batch: list[LeadRecord] = []
-        while not self._record_queue.empty() and len(batch) < 250:
+        batch = []
+        while len(batch) < 250:
             try:
                 record = self._record_queue.get_nowait()
-                if isinstance(record, dict):
-                    record = LeadRecord.from_dict(record)
-                batch.append(record)
             except queue.Empty:
                 break
-            except Exception as e:
-                log.error(f"Failed to read LeadRecord from queue: {e}", exc_info=True)
+            if isinstance(record, dict):
+                try:
+                    record = LeadRecord.from_dict(record)
+                except (ValueError, TypeError):
+                    logger.exception("Invalid queued result")
+                    continue
+            batch.append(record)
 
         if batch:
-            # blockSignals on the SOURCE model is the definitive fix:
-            # no dataChanged / rowsInserted reaches the proxy during the batch,
-            # so filterAcceptsRow is NEVER triggered per-row.
-            # After all inserts, emit layoutChanged once → one O(n) filter pass.
-            self.mainLayout.parentWidget().setUpdatesEnabled(False)
-            self._model.blockSignals(True)
-            try:
-                self._model.add_records(batch)
-                added = len(batch)
-            except Exception as e:
-                log.error(f"Failed to render batch in drain_queue: {e}", exc_info=True)
-            finally:
-                self._model.blockSignals(False)
-                self.mainLayout.parentWidget().setUpdatesEnabled(True)
-                
-                # Throttled invalidation: Only invalidate the proxy if it's been > 1s
-                # since the last pass, or if we just finished the whole queue.
-                now = time.monotonic()
-                if now - getattr(self, "_last_proxy_invalidation", 0) > 1.0 or self._record_queue.empty():
-                    self._proxy.invalidate()
-                    self._last_proxy_invalidation = now
-
-        if added:
-            now = time.monotonic()
-            # Only update stats every 2 seconds to keep UI fluid
-            if now - self._last_count_update > 2.0:
-                self._update_count_label()
-                self._last_count_update = now
-            
-            # Column widths are fixed above.  Avoid resizeColumnsToContents(),
-            # which scans every row and becomes expensive with large imports.
+            self._model.add_records(batch)
+            self._update_count_label()
 
         while not self._ui_event_queue.empty():
             try:
@@ -1948,6 +1903,17 @@ class ResultsPage(QWidget):
             except queue.Empty:
                 break
             self._dispatch_ui_event(event_name, payload)
+
+        if not self._record_queue.empty():
+            self._schedule_drain()
+
+    def _schedule_drain(self):
+        if not self._drain_timer.isActive():
+            self._drain_timer.start()
+
+    def _queue_ui_event(self, name, payload=()):
+        self._ui_event_queue.put((name, payload))
+        self._schedule_drain()
 
     def _dispatch_ui_event(self, event_name: str, payload: tuple):
         if event_name == "job_started":
@@ -1989,7 +1955,7 @@ class ResultsPage(QWidget):
     def _apply_city_filter(self, city: str):
         self._proxy.set_city_filter(city)
         self._city_chip.setText(city.upper())
-        self._city_chip.set_active(city != tr("results.filter.all_cities", self._language).upper())
+        self._city_chip.set_active(city != self._proxy._all_cities)
         self._update_count_label()
 
     def _apply_date_filter(self, index: int, name: str):
@@ -1998,11 +1964,29 @@ class ResultsPage(QWidget):
         self._date_chip.set_active(index > 0)
         self._update_count_label()
 
+    def _reset_filters(self):
+        with QSignalBlocker(self._search_box):
+            self._search_box.clear()
+        self._proxy.reset_filters()
+        for chip, key in ((self._source_chip, "results.all_sources"),
+                         (self._status_chip, "results.filter.all_statuses"),
+                         (self._city_chip, "results.filter.all_cities"),
+                         (self._date_chip, "results.filter.all_time")):
+            chip.setText(tr(key, self._language).upper())
+            chip.set_active(False)
+        self._update_count_label()
+        self._search_box.setFocus()
+
     def _update_count_label(self):
-        records = self._model.get_all_records()
-        self._stat_leads.setText(str(len(records)))
-        self._stat_emails.setText(str(sum(1 for r in records if r.email)))
-        self._stat_phones.setText(str(sum(1 for r in records if r.phone)))
+        filtered = bool(self._search_box.text().strip() or self._proxy._source_filter or
+                        self._proxy._status_filter or self._proxy._date_filter or
+                        self._proxy._postal_code_filter or self._proxy._city_filter != self._proxy._all_cities)
+        total = self._model.rowCount()
+        self._stat_leads.setText(f"{self._proxy.rowCount():,} / {total:,}" if filtered else f"{total:,}")
+        self._reset_filters_btn.setEnabled(filtered)
+        self._reset_filters_btn.setIcon(FluentIcon.SYNC.icon(color="#30D158" if filtered else "#6E6E73"))
+        self._stat_emails.setText(f"{self._model.email_count:,}")
+        self._stat_phones.setText(f"{self._model.phone_count:,}")
 
     def _on_row_selected(self, current, previous):
         if not current.isValid():
@@ -2052,7 +2036,7 @@ class ResultsPage(QWidget):
         # Remove All
         if self._model.rowCount() > 0:
             remove_all_action = Action(FluentIcon.DELETE, tr("results.menu.remove_all", self._language), self)
-            remove_all_action.triggered.connect(self._remove_all_records)
+            remove_all_action.triggered.connect(self._confirm_clear_list)
             menu.addAction(remove_all_action)
             
         menu.addSeparator()
@@ -2148,36 +2132,31 @@ class ResultsPage(QWidget):
             ToastNotification.success(tr("results.copied", self._language), tr("results.copied.body", self._language).format(count=len(emails)), duration=3000, parent=self)
 
     def _on_job_started(self, *args, **kw):
-        self._ui_event_queue.put(("job_started", ()))
+        self._queue_ui_event("job_started")
 
     def _on_job_progress(self, data: dict):
         total_found = data.get("total_found", 0)
         total_emails = data.get("total_emails", 0)
         completion = data.get("completion", 0.0)
-        self._ui_event_queue.put(("job_progress", (int(total_found), int(total_emails), int(completion * 100))))
+        self._queue_ui_event("job_progress", (int(total_found), int(total_emails), int(completion * 100)))
 
     def _on_job_completed(self, *args, **kw):
-        self._ui_event_queue.put(("job_completed", ()))
+        self._queue_ui_event("job_completed")
 
     def _on_job_failed(self, *args, **kw):
-        self._ui_event_queue.put(("job_failed", ()))
+        self._queue_ui_event("job_failed")
 
     def _on_job_cancelled(self, *args, **kw):
-        self._ui_event_queue.put(("job_cancelled", ()))
+        self._queue_ui_event("job_cancelled")
 
     def _on_export_completed(self, format="", path="", count=0, **kw):
-        self._ui_event_queue.put(("export_done", (str(format), str(path), int(count))))
+        self._queue_ui_event("export_done", (str(format), str(path), int(count)))
 
     def _on_export_failed(self, format="", error="", **kw):
-        self._ui_event_queue.put(("export_failed", (str(format), str(error))))
+        self._queue_ui_event("export_failed", (str(format), str(error)))
 
     def _ui_job_started(self):
         self._job_start_time = time.monotonic()
-        while not self._record_queue.empty():
-            try:
-                self._record_queue.get_nowait()
-            except queue.Empty:
-                break
         self._progress_strip.show()
         self._update_badge("RUNNING", "#38BDF8", "#0EA5E9")
         self._progress_label.setText(tr("results.progress.searching", self._language))
@@ -2315,14 +2294,7 @@ class ResultsPage(QWidget):
         return []
 
     def load_records(self, records: list[LeadRecord]) -> None:
-        self._table.setUpdatesEnabled(False)
-        self._proxy.setDynamicSortFilter(False)
-        try:
-            self._model.set_records(records)
-        finally:
-            self._proxy.setDynamicSortFilter(True)
-            self._proxy.invalidate()
-            self._table.setUpdatesEnabled(True)
+        self._model.set_records(records)
         self._update_count_label()
         if self._model.rowCount() > 0:
             self._columns_auto_resized = True
@@ -2330,10 +2302,10 @@ class ResultsPage(QWidget):
 
     def _show_placeholder_state(self) -> None:
         self._detail_panel.show_placeholder()
-        self._splitter.setSizes([1000, 380])
+        self._detail_panel.hide()
 
     def _show_record_state(self, record: LeadRecord) -> None:
-        self._splitter.setSizes([1000, 380])
+        self._detail_panel.show()
         self._detail_panel.show_record(record)
 
     def _push_emails_to_sender(self):
@@ -2354,4 +2326,4 @@ class ResultsPage(QWidget):
         if msg.exec():
             self._remove_all_records()
 
-# 1.5.2
+# 1.5.3

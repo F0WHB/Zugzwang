@@ -1,14 +1,46 @@
 # ZUGZWANG Changelog Definitions
 # Contains version history and changes for the "What's New" dialog.
 
-APP_VERSION = "1.5.2"
+APP_VERSION = "1.5.3"
 
 CHANGELOG = [
     {
-        "version": "1.5.2",
-        "date": "November 11, 2026",
+        "version": "1.5.3",
+        "date": "December 1, 2026",
         "label": "LATEST",
         "label_color": "#30D158",
+        "changes": [
+            {
+                "type": "new",
+                "text": "Facility Facts Extraction (FacilityFactsService) — Crawls company home/Impressum subpages, classifies care facility types, extracts formal Herr/Frau contacts, and caches clean site text in SQLite."
+            },
+            {
+                "type": "new",
+                "text": "Pflegelando Source & Lead Inspector Copy Email — Added Pflegelando source support in models and Excel/CSV import/export alongside 1-click Copy Email in the redesigned Lead Inspector drawer."
+            },
+            {
+                "type": "improved",
+                "text": "Unified Obsidian + Emerald UI Redesign — Rolled out a calm dark & emerald aesthetic across all workspaces, balanced Settings 3-column alignment with live Database Size, and moved Broadcast Monitor controls into the Step 3 header."
+            },
+            {
+                "type": "improved",
+                "text": "Results Command Bar, Export Menu & Lead Inspector — United stats counters, centered inline filters with icon reset, and action buttons into one row, switched Export to FilterMenu, and redesigned the Inspector into a clean tabular panel matching the app background."
+            },
+            {
+                "type": "improved",
+                "text": "Edit Workspace & DIN 5008 Letters — Added debounced paginated lead search, clean street address trimming for cover letters, and legacy template format handling."
+            },
+            {
+                "type": "fixed",
+                "text": "Search Memory, History Reload & Playwright Launch — Fixed Ctrl+R 7-tuple unpack, search history deduplication and form state persistence, SQLite-seeded domain crawl memory, and argv-based Playwright invocation."
+            },
+        ]
+    },
+    {
+        "version": "1.5.2",
+        "date": "November 11, 2026",
+        "label": None,
+        "label_color": None,
         "changes": [
             {
                 "type": "new",
@@ -992,10 +1024,48 @@ CHANGELOG = [
 
 CHANGELOG_AR = [
     {
-        "version": "1.5.2",
-        "date": "11 نوفمبر 2026",
+        "version": "1.5.3",
+        "date": "1 ديسمبر 2026",
         "label": "الأحدث",
         "label_color": "#30D158",
+        "type_labels": {
+            "new": "جديد",
+            "improved": "مُحسَّن",
+            "fixed": "مُصلَّح",
+            "removed": "مُزال"
+        },
+        "changes": [
+            {
+                "type": "new",
+                "text": "خدمة استخراج بيانات المنشآت (FacilityFactsService) — استخراج النصوص النظيفة من المواقع وصفحات Impressum، وتصنيف نوع المنشأة، واستخراج جهة الاتصال الرسمية (Herr/Frau) مع حفظها في SQLite."
+            },
+            {
+                "type": "new",
+                "text": "دعم مصدر Pflegelando ونسخ البريد الفوري — إضافة دعم Pflegelando في النماذج والاستيراد والتصدير مع زر نسخ البريد السريع داخل لوحة تفاصيل العميل المعاد تصميمها."
+            },
+            {
+                "type": "improved",
+                "text": "توحيد التصميم الداكن والأخضر الزمردي — تعميم التصميم الهادئ المتناسق عبر جميع الصفحات، وموازنة أعمدة الإعدادات مع عرض حجم قاعدة البيانات، ودمج أزرار مراقب الإرسال في رأس الخطوة 3."
+            },
+            {
+                "type": "improved",
+                "text": "شريط النتائج الموحد وقائمة التصدير ولوحة التفاصيل — دمج العدادات والفلاتر المركزية والأزرار في صف واحد، وتوحيد قائمة التصدير بنمط FilterMenu، وتبسيط لوحة التفاصيل لتطابق خلفية التطبيق."
+            },
+            {
+                "type": "improved",
+                "text": "تحسينات محرر الخطابات وملفات PDF — بحث متدرج ومؤقت لقائمة العملاء، وتنظيف عنوان الشارع في خطابات التقديم DIN 5008، ومعالجة القوالب القديمة."
+            },
+            {
+                "type": "fixed",
+                "text": "إصلاح ذاكرة البحث وإعادة التحميل وتشغيل المتصفح — إصلاح اختصار Ctrl+R، وحفظ حالة نموذج البحث، وتهيئة ذاكرة النطاقات من SQLite، وتشغيل Playwright بأمان عبر قائمة المعاملات."
+            },
+        ]
+    },
+    {
+        "version": "1.5.2",
+        "date": "11 نوفمبر 2026",
+        "label": None,
+        "label_color": None,
         "type_labels": {
             "new": "جديد",
             "improved": "مُحسَّن",
@@ -2037,4 +2107,4 @@ CHANGELOG_AR = [
     }
 ]
 
-# 1.5.2
+# 1.5.3

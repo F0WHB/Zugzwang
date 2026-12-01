@@ -101,7 +101,7 @@ class ProfileNameDialog(QDialog):
                 padding: 0 10px;
             }
             QLineEdit:focus {
-                border: 1px solid #0A84FF;
+                border: 1px solid #30D158;
             }
         """)
         self.input.textChanged.connect(self._clear_error)
@@ -129,7 +129,7 @@ class ProfileNameDialog(QDialog):
                 padding: 0 10px;
             }
             QLineEdit:focus {
-                border: 1px solid #0A84FF;
+                border: 1px solid #30D158;
             }
         """)
         self.beruf_input.returnPressed.connect(self._on_confirm)
@@ -173,16 +173,16 @@ class ProfileNameDialog(QDialog):
         self.btn_confirm.setCursor(Qt.PointingHandCursor)
         self.btn_confirm.setStyleSheet("""
             QPushButton {
-                background: #0A84FF;
+                background: #30D158;
                 border: none;
                 border-radius: 7px;
-                color: #FFFFFF;
+                color: #0D2012;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
-                font-weight: 600;
+                font-weight: 700;
             }
             QPushButton:hover {
-                background: #0071E3;
+                background: #57DE76;
             }
         """)
         self.btn_confirm.clicked.connect(self._on_confirm)
@@ -360,17 +360,17 @@ class ProfilePill(QPushButton):
         if self.is_active:
             self.setStyleSheet("""
                 QPushButton {
-                    background-color: #0A84FF;
+                    background-color: #30D158;
                     border: none;
                     border-radius: 6px;
-                    color: #FFFFFF;
+                    color: #0D2012;
                     font-family: system-ui, -apple-system, sans-serif;
                     font-size: 12px;
-                    font-weight: 600;
+                    font-weight: 700;
                     padding: 0 12px;
                 }
                 QPushButton:hover {
-                    background-color: #0071E3;
+                    background-color: #57DE76;
                 }
             """)
         else:
@@ -429,7 +429,7 @@ class ProfileAddButton(QPushButton):
         self.setToolTip(tr("profiles.tooltip_add", lang))
 
         self._icon_normal = _create_add_icon("#D1D1D6")
-        self._icon_hover = _create_add_icon("#0A84FF")
+        self._icon_hover = _create_add_icon("#30D158")
 
         self.setIcon(self._icon_normal)
         self.setIconSize(QSize(13, 13))
@@ -578,7 +578,7 @@ class ProfileBar(QFrame):
         self.track_layout.addWidget(self.btn_add)
 
     def switch_to_index(self, index: int):
-        """Switch to profile by index (0-indexed). Used for Cmd+1..9 shortcuts."""
+        """Switch to profile by index (0-indexed). Used for Alt+1..9 shortcuts."""
         if 0 <= index < len(self._profiles):
             target = self._profiles[index]
             self._on_pill_clicked(target.id)
@@ -655,4 +655,4 @@ class ProfileBar(QFrame):
             except Exception as e:
                 logger.error(f"Failed to delete profile: {e}")
 
-# 1.5.2
+# 1.5.3

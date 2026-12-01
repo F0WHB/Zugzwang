@@ -136,7 +136,7 @@ class WhatsNewDialog(QDialog):
         self.sparkle_label = QLabel("✦")
         self.sparkle_label.setFixedSize(32, 32)
         self.sparkle_label.setAlignment(Qt.AlignCenter)
-        self.sparkle_label.setStyleSheet("color: #0A84FF; font-size: 32px; background: transparent; border: none;")
+        self.sparkle_label.setStyleSheet("color: #30D158; font-size: 32px; background: transparent; border: none;")
 
         title_col = QVBoxLayout()
         title_col.setContentsMargins(0, 0, 0, 0)
@@ -235,7 +235,7 @@ class WhatsNewDialog(QDialog):
 
         # ── Option 3: The What's New Supporter Footer ──────────────────────
         support_box = QFrame()
-        support_box.setStyleSheet("background: rgba(10, 132, 255, 0.08); border-radius: 8px;")
+        support_box.setStyleSheet("background: rgba(48, 209, 88, 0.08); border-radius: 8px;")
         sb_layout = QHBoxLayout(support_box)
         sb_layout.setContentsMargins(12, 10, 12, 10)
         sb_layout.setSpacing(10)
@@ -252,16 +252,16 @@ class WhatsNewDialog(QDialog):
         sb_btn.setCursor(Qt.PointingHandCursor)
         sb_btn.setStyleSheet("""
             QPushButton {
-                background: rgba(10, 132, 255, 0.15);
-                color: #0A84FF;
-                border: 1px solid rgba(10, 132, 255, 0.3);
+                background: rgba(48, 209, 88, 0.14);
+                color: #56C972;
+                border: 1px solid rgba(48, 209, 88, 0.3);
                 border-radius: 6px;
                 padding: 4px 10px;
                 font-family: 'PT Root UI', sans-serif;
                 font-weight: 600;
                 font-size: 10px;
             }
-            QPushButton:hover { background: rgba(10, 132, 255, 0.25); border: 1px solid rgba(10, 132, 255, 0.5); }
+            QPushButton:hover { background: rgba(48, 209, 88, 0.24); border: 1px solid rgba(48, 209, 88, 0.5); }
         """)
         sb_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://wa.me/212663007212?text=slm%20khoya%20khdmt%20b%20app%20dylk%20w%20bghit%20n%20supportik,")))
         sb_layout.addWidget(sb_btn)
@@ -295,18 +295,18 @@ class WhatsNewDialog(QDialog):
         self.got_it_btn.setFixedHeight(34)
         self.got_it_btn.setStyleSheet("""
             QPushButton {
-                background: #0A84FF;
-                color: white;
+                background: #30D158;
+                color: #0D2012;
                 border: none;
                 border-radius: 8px;
                 font-family: 'Zariantz', '-apple-system', 'SF Pro Semibold', sans-serif;
                 font-size: 12px;
-                font-weight: 600;
+                font-weight: 700;
                 letter-spacing: 1.2px;
                 text-transform: uppercase;
                 padding: 0 20px;
             }
-            QPushButton:hover { background: #409CFF; }
+            QPushButton:hover { background: #57DE76; }
         """)
         self.got_it_btn.clicked.connect(self.close_animated)
         
@@ -480,4 +480,4 @@ class WhatsNewDialog(QDialog):
         self.fade_out.finished.connect(self.accept)
         self.fade_out.start()
 
-# 1.5.2
+# 1.5.3

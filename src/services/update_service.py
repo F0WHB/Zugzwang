@@ -297,4 +297,4 @@ class UpdateService(QObject):
             
         sys.exit(0)
 
-# 1.5.2
+# 1.5.3

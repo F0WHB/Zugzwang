@@ -6,24 +6,15 @@ Target Generation workflow using Obsidian Core design language.
 from __future__ import annotations
 from src.ui.toast_system import ToastNotification
 
-from PySide6.QtCore import Qt, Signal, QPropertyAnimation, Property, QEasingCurve, QEvent, QTimer
-from PySide6.QtGui import QDoubleValidator, QIntValidator, QColor
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget, QGraphicsDropShadowEffect, QSizePolicy, QScrollArea, QLineEdit, QStackedLayout
-
-from qfluentwidgets import (
-    ComboBox,
-    FluentIcon,
-    IconWidget,
-    LineEdit,
-    PrimaryPushButton,
-    PushButton,
-    TextEdit,
-    Action,
-    ToolTipFilter,
-    ToolTipPosition
+from PySide6.QtCore import QEvent, QLocale, QRegularExpression, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QCursor, QIntValidator, QPalette, QRegularExpressionValidator
+from PySide6.QtWidgets import (
+    QButtonGroup, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QScrollArea, QSizePolicy, QStackedLayout, QVBoxLayout, QWidget,
 )
-from .components import StatCard, SectionCard, MacSwitch, FlowLayout, MacComboBox, MacEditableComboBox
-from .coverage_panel import CoverageTrackerPanel
+from qfluentwidgets import Action, FluentIcon, IconWidget, LineEdit
+from .components import MacComboBox, MacSwitch
+from .coverage_panel import CoverageTrackerPanel, city_keys
 
 from ..core.config import config_manager
 from ..core.i18n import get_language, tr
@@ -31,140 +22,26 @@ from ..core.models import SearchConfig, SourceType
 from .theme import Theme
 
 
-class SearchSourceCard(QFrame):
-    activated = Signal(str)
+SOURCE_ICONS = {
+    "maps": FluentIcon.GLOBE, "jobsuche": FluentIcon.SEARCH,
+    "ausbildung": FluentIcon.EDUCATION, "aubiplus": FluentIcon.CERTIFICATE,
+    "dasoertliche": FluentIcon.DICTIONARY, "azubiyo": FluentIcon.PEOPLE,
+}
 
-    def __init__(self, key: str, icon_name: FluentIcon, title: str, body: str, selected_label: str, parent=None):
-        super().__init__(parent)
-        self._key = key
-        self._active = False
-        self._hover_opacity = 0.0
-        self.setCursor(Qt.PointingHandCursor)
-        self.setFixedHeight(124)
-        self.setMinimumWidth(120)
-        self.setMaximumWidth(240)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(6)
-
-        header = QHBoxLayout()
-        self._icon = IconWidget(icon_name)
-        self._icon.setFixedSize(20, 20)
-        self._icon.setStyleSheet(f"color: #8E8E93;")
-        header.addWidget(self._icon)
-        header.addStretch(1)
-        
-        # Checkmark Status Badge 
-        self._status_badge = QFrame()
-        self._status_badge.setObjectName("StatusBadge")
-        self._status_badge.setFixedSize(18, 18)
-        self._status_badge.setStyleSheet("QFrame#StatusBadge { background: #0A84FF; border-radius: 9px; border: none; }")
-        badge_layout = QVBoxLayout(self._status_badge)
-        badge_layout.setContentsMargins(0, 0, 0, 0)
-        badge_layout.setSpacing(0)
-        badge_layout.setAlignment(Qt.AlignCenter)
-        
-        self._status_icon = IconWidget(FluentIcon.ACCEPT)
-        self._status_icon.setFixedSize(10, 10)
-        self._status_icon.setStyleSheet("color: white; background: transparent; border: none;")
-        badge_layout.addWidget(self._status_icon, 0, Qt.AlignCenter)
-        self._status_badge.setVisible(False)
-        header.addWidget(self._status_badge)
-        
-        layout.addLayout(header)
-        layout.addStretch(1)
-
-        self._title = QLabel(title.upper())
-        self._title.setStyleSheet(f"color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 18px; font-weight: 700; background: transparent; border: none;")
-        layout.addWidget(self._title)
-
-        self._body = QLabel(body)
-        self._body.setWordWrap(True)
-        self._body.setStyleSheet(f"color: #8E8E93; font-family: 'Menlo', 'Menlo', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; background: transparent; border: none;")
-        layout.addWidget(self._body)
-
-        # Shadow removed based on user feedback
-
-        self._apply_style()
-
-    def set_active(self, active: bool) -> None:
-        self._active = active
-        self._apply_style()
-
-    def _apply_style(self, hovered: bool = False) -> None:
-        if self._active:
-            self.setObjectName("GlassCardActive")
-            border = f"1.5px solid #0A84FF"
-            bg = f"rgba(10, 132, 255, 0.06)"
-            self._icon.setStyleSheet(f"color: #0A84FF;")
-            self._status_badge.setVisible(True)
-        else:
-            self.setObjectName("GlassCard")
-            bg = "#3A3A3C" if hovered else "#2C2C2E"
-            border = "none"
-            self._icon.setStyleSheet(f"color: #8E8E93;")
-            self._status_badge.setVisible(False)
-
-        self.setStyleSheet(f"""
-            QFrame#GlassCard, QFrame#GlassCardActive {{
-                background: {bg};
-                border: {border};
-                border-radius: 12px;
-            }}
-        """)
-        
-        # Add tooltips for better UX
-        tooltips = {
-            "maps": "Search businesses and services globally via Google Maps",
-            "jobsuche": "Search official German Federal Employment Agency listings",
-            "ausbildung": "Find apprenticeship positions across Germany",
-            "aubiplus": "High-quality vocational training and study positions",
-            "dasoertliche": "Search German business directory Das Örtliche",
-            "azubiyo": "Find apprenticeships and dual study programs on Azubiyo.de"
-        }
-        self.setToolTip(tooltips.get(self._key, ""))
-
-    def enterEvent(self, event):
-        if not self.isEnabled():
-            super().enterEvent(event)
-            return
-        self._apply_style(hovered=True)
-        super().enterEvent(event)
-
-    def leaveEvent(self, event):
-        if not self.isEnabled():
-            super().leaveEvent(event)
-            return
-        self._apply_style(hovered=False)
-        super().leaveEvent(event)
-
-    def _select(self) -> None:
-        self._active = True
-        self._apply_style()
-        self.activated.emit(self._key)
-
-    def _deselect(self) -> None:
-        self._active = False
-        self._apply_style()
-
-    def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.LeftButton:
-            self._select()
-        super().mousePressEvent(event)
+OFFER_VALUES = ("Arbeit", "Ausbildung/Duales Studium", "Praktikum/Trainee/Werkstudent", "Selbstständigkeit")
 
 
+class SourceButton(QPushButton):
+    """Let all source cards share the height needed by the longest description."""
 
+    def heightForWidth(self, width):
+        return max(self.minimumHeight(), self.layout().totalHeightForWidth(width))
 
 
 class SearchHistoryDropdown(QFrame):
     """Floating history dropdown anchored to the job title input."""
     item_selected = Signal(dict)  # dict with job_title, city, source, offer_type
     closed = Signal()
-
-    # Internal key strings for source cards
-    _SOURCE_KEYS = ("maps", "jobsuche", "ausbildung", "aubiplus", "dasoertliche", "azubiyo")
 
     def __init__(self, language: str, parent=None):
         super().__init__(parent, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus)
@@ -182,7 +59,6 @@ class SearchHistoryDropdown(QFrame):
         QCoreApplication.instance().installEventFilter(self)
 
         # Container to hold styles and shadow
-        from PySide6.QtWidgets import QGraphicsDropShadowEffect
         self.container = QFrame(self)
         self.container.setObjectName("HistoryContainer")
         self.container.setStyleSheet("""
@@ -202,10 +78,19 @@ class SearchHistoryDropdown(QFrame):
         self.content_layout.setContentsMargins(0, 6, 0, 6)
         self.content_layout.setSpacing(0)
 
-        self._list_layout = QVBoxLayout()
+        self._history_scroll = QScrollArea()
+        self._history_scroll.setWidgetResizable(True)
+        self._history_scroll.setFrameShape(QFrame.NoFrame)
+        self._history_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._history_scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        rows = QWidget()
+        rows.setStyleSheet("background: transparent;")
+        self._history_scroll.setWidget(rows)
+        self._list_layout = QVBoxLayout(rows)
         self._list_layout.setContentsMargins(0, 0, 0, 0)
         self._list_layout.setSpacing(0)
-        self.content_layout.addLayout(self._list_layout)
+        self.content_layout.addWidget(self._history_scroll)
+        config_manager.history_updated.connect(self._sync_visible_history)
 
         # Divider + Clear button
         div = QFrame()
@@ -248,6 +133,14 @@ class SearchHistoryDropdown(QFrame):
                     self.hide()
         return super().eventFilter(obj, event)
 
+    def _sync_visible_history(self):
+        if self.isVisible():
+            self.refresh()
+            if self._entries:
+                self.adjustSize()
+            else:
+                self.hide()
+
     def refresh(self) -> None:
         """Reload from DB and rebuild rows if changed."""
         new_entries = config_manager.get_search_history()
@@ -256,6 +149,7 @@ class SearchHistoryDropdown(QFrame):
             return
             
         self._entries = new_entries
+        self._history_scroll.setFixedHeight(min(216, max(32, 36 * len(new_entries))))
         # clear old rows
         while self._list_layout.count():
             item = self._list_layout.takeAt(0)
@@ -297,9 +191,7 @@ class SearchHistoryDropdown(QFrame):
             }}
             QPushButton:hover {{ color: #FF9F0A; }}
         """)
-        star.setProperty("_hid", rid)
-        star.setProperty("_saved", bool(is_saved))
-        star.clicked.connect(lambda _, s=star, r=row: self._toggle_star(s, r))
+        star.clicked.connect(lambda: config_manager.toggle_saved(rid))
         hl.addWidget(star, 0, Qt.AlignVCenter)
 
         # Label
@@ -326,19 +218,6 @@ class SearchHistoryDropdown(QFrame):
         item.leaveEvent = on_leave
         return item
 
-    def _toggle_star(self, star_btn: QPushButton, row) -> None:
-        rid = row[0]
-        new_saved = config_manager.toggle_saved(rid)
-        star_btn.setText("★" if new_saved else "☆")
-        color = "#FF9F0A" if new_saved else "#636366"
-        star_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; border: none;
-                color: {color}; font-size: 14px;
-            }}
-            QPushButton:hover {{ color: #FF9F0A; }}
-        """)
-
     def _on_select(self, row) -> None:
         _, job_title, city, source, offer_type, radius, _ = row
         self.item_selected.emit({
@@ -346,7 +225,7 @@ class SearchHistoryDropdown(QFrame):
             "city": city or "",
             "source": source or "maps",
             "offer_type": offer_type or "",
-            "radius": radius or 25,
+            "radius": radius if radius is not None else 25,
         })
         self.hide()
         self.closed.emit()
@@ -359,20 +238,28 @@ class SearchHistoryDropdown(QFrame):
         """Position the dropdown below anchor_widget and show."""
         self._anchor_widget = anchor_widget
         self.refresh()
+        if not self._entries:
+            self.hide()
+            return
         pos = anchor_widget.mapToGlobal(anchor_widget.rect().bottomLeft())
         self.setFixedWidth(max(anchor_widget.width(), 360))
         self.adjustSize()
+        screen = anchor_widget.screen().availableGeometry()
+        if pos.y() + self.height() > screen.bottom():
+            pos.setY(max(screen.top(), anchor_widget.mapToGlobal(anchor_widget.rect().topLeft()).y() - self.height()))
         self.move(pos)
         self.show()
         self.raise_()
 
 
-from PySide6.QtWidgets import QPushButton as QPushButton
 
 
 class SearchToggleTile(QWidget):
     def __init__(self, title: str, switch: MacSwitch):
         super().__init__()
+        self._switch = switch
+        switch.setAccessibleName(title)
+        self.setCursor(Qt.PointingHandCursor)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
@@ -380,9 +267,19 @@ class SearchToggleTile(QWidget):
         layout.addWidget(switch, 0, Qt.AlignVCenter)
 
         label = QLabel(title)
-        label.setStyleSheet(f"color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none;")
+        label.setAttribute(Qt.WA_TransparentForMouseEvents)
+        label.setStyleSheet("QLabel { color: #ECEEF2; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none; } QLabel:disabled { color: #81868F; }")
         layout.addWidget(label, 0, Qt.AlignVCenter)
         layout.addStretch(1)
+
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton and self._switch.isEnabled() and self.rect().contains(event.position().toPoint()) and not self._switch.geometry().contains(event.position().toPoint()):
+            self._switch.setChecked(not self._switch.isChecked())
+            self._switch.toggled.emit(self._switch.isChecked())
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
 
 
 class SearchPage(QWidget):
@@ -391,26 +288,43 @@ class SearchPage(QWidget):
     def eventFilter(self, obj, event: QEvent):
         if obj == self._job_title:
             if event.type() in [QEvent.FocusIn, QEvent.MouseButtonPress]:
-                # Snappy 20ms delay instead of 100ms
-                QTimer.singleShot(20, lambda: self._history_dropdown.show_below(self._job_title))
-            elif event.type() == QEvent.FocusOut:
-                # Hide dropdown when field loses focus
+                QTimer.singleShot(0, self._open_history_if_focused)
+            elif event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
                 self._history_dropdown.hide()
+                return True
+            elif event.type() == QEvent.FocusOut:
+                # Hide dropdown when field loses focus unless clicking inside the dropdown itself
+                if self._history_dropdown.isVisible() and not self._history_dropdown.geometry().contains(QCursor.pos()):
+                    self._history_dropdown.hide()
         return super().eventFilter(obj, event)
+
+    def _open_history_if_focused(self):
+        if self.isVisible() and self._job_title.hasFocus():
+            self._history_dropdown.show_below(self._job_title)
 
     def __init__(self):
         super().__init__()
         self._language = get_language(config_manager.settings.app_language)
         self._source = "maps"
+        self._coverage_request = 0
+        self._restoring = True
         self._interactive_widgets: list[QWidget] = []
+        self._save_draft_timer = QTimer(self)
+        self._save_draft_timer.setSingleShot(True)
+        self._save_draft_timer.setInterval(350)
+        self._save_draft_timer.timeout.connect(self._save_last_search)
+
         self._build_ui()
         self._load_last_search()
-        self._load_covered_cities()
+        self._restoring = False
+        self._connect_draft_memory()
 
         from .event_bridge import event_bridge
         event_bridge.job_completed.connect(lambda j, f, e: self._on_job_done())
+        event_bridge.job_cancelled.connect(lambda j: self._on_job_done())
         event_bridge.job_failed.connect(lambda j, err: self._on_job_done())
         event_bridge.job_started.connect(self._on_job_started_coverage)
+        event_bridge.db_updated.connect(lambda _records=None: self._load_covered_cities())
 
     def header_action_widgets(self) -> list[QWidget]:
         return []
@@ -421,6 +335,10 @@ class SearchPage(QWidget):
 
     def _build_ui(self) -> None:
         self.setObjectName("searchPage")
+        palette = self.palette()
+        palette.setColor(QPalette.Highlight, QColor("#36583D"))
+        palette.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
+        self.setPalette(palette)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setFocusPolicy(Qt.ClickFocus)
         self.setStyleSheet(f"QWidget#searchPage {{ background: {Theme.BG_OBSIDIAN}; }}")
@@ -433,24 +351,30 @@ class SearchPage(QWidget):
         body.setSpacing(14)
         root.addLayout(body)
 
-        self._clear_btn = PushButton(tr("search.clear", self._language))
-        self._clear_btn.setFixedSize(120, 44)
-        self._clear_btn.setStyleSheet(Theme.danger_button())
+        self._clear_btn = QPushButton(tr("search.clear", self._language))
+        self._clear_btn.setFixedHeight(42)
+        self._clear_btn.setStyleSheet("""
+            QPushButton { color: #D4D4D2; background: #242424; padding: 0 22px;
+                          border: 1px solid #474745; border-radius: 7px; font-size: 13px; }
+            QPushButton:hover { background: #333332; }
+            QPushButton:focus { border-color: #DADAD7; }
+            QPushButton:disabled { color: #878784; }
+        """)
         self._clear_btn.setCursor(Qt.PointingHandCursor)
         self._clear_btn.clicked.connect(self._clear_form)
         self._interactive_widgets.append(self._clear_btn)
-        # Step 1: Intelligence Source
-        body.addWidget(self._step_card("1", tr("search.step.source", self._language), self._build_source_section(), compact=True))
+        # Source selection
+        body.addWidget(self._section(1, tr("search.step.source", self._language), self._build_source_section()))
 
         # Main Area: Parameters and Advanced Controls side-by-side
         main_layout = QHBoxLayout()
         main_layout.setSpacing(24)
         
-        self._target_card = self._step_card("2", tr("search.step.target", self._language), self._build_target_section())
-        self._advanced_card = self._step_card("3", tr("search.step.advanced", self._language), self._build_advanced_section())
+        self._target_card = self._section(2, tr("search.step.target", self._language), self._build_target_section())
+        self._advanced_card = self._section(3, tr("search.step.advanced", self._language), self._build_advanced_section())
         
-        main_layout.addWidget(self._target_card, 55, Qt.AlignTop)
-        main_layout.addWidget(self._advanced_card, 45, Qt.AlignTop)
+        main_layout.addWidget(self._target_card, 55)
+        main_layout.addWidget(self._advanced_card, 45)
         body.addLayout(main_layout)
 
         # Coverage Tracker Panel Container
@@ -465,8 +389,9 @@ class SearchPage(QWidget):
         # Pro Overlay
         self._pro_overlay = QFrame()
         self._pro_overlay.setObjectName("ProOverlay")
-        self._pro_overlay.setStyleSheet("QFrame#ProOverlay { background: rgba(28, 28, 30, 0.65); border-radius: 12px; }")
+        self._pro_overlay.setStyleSheet("QFrame#ProOverlay { background: rgba(16, 16, 18, 195); border-radius: 12px; }")
         self._pro_overlay.setCursor(Qt.PointingHandCursor)
+        self._pro_overlay.mousePressEvent = self._show_pro_warning
         
         overlay_vbox = QVBoxLayout(self._pro_overlay)
         overlay_vbox.setAlignment(Qt.AlignCenter)
@@ -487,30 +412,25 @@ class SearchPage(QWidget):
         
         coverage_layout.addWidget(self._pro_overlay)
         
-        # Check pro status
         from ..core.security import LicenseManager
-        is_pro = LicenseManager.is_active()
-        
-        if not is_pro:
-            self._coverage_panel._is_preview_mode = True
-            self._coverage_panel.setEnabled(False)
-            self._pro_overlay.mousePressEvent = self._show_pro_warning
-            coverage_layout.setCurrentIndex(1)
-        else:
-            self._pro_overlay.setVisible(False)
-
-        body.addWidget(self._coverage_container)
+        self._set_coverage_access(LicenseManager.is_active())
 
         # Launch Button
-        from PySide6.QtWidgets import QPushButton as _QPB
-        self._launch_btn = _QPB(tr("search.launch", self._language))
+        self._launch_btn = QPushButton(tr("search.launch", self._language))
         self._launch_btn.setObjectName("SearchLaunchBtn")
-        self._launch_btn.setMinimumSize(320, 44)
+        self._launch_btn.setMinimumWidth(248)
+        self._launch_btn.setFixedHeight(42)
         self._launch_btn.setCursor(Qt.PointingHandCursor)
-        self._launch_btn.setStyleSheet(Theme.zugzwang_primary_button())
+        self._launch_btn.setStyleSheet("""
+            QPushButton { color: #0D2012; background: #30D158; padding: 0 24px; border: 1px solid #30D158;
+                          border-radius: 9px; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+            QPushButton:hover { background: #57DE76; }
+            QPushButton:focus { border: 2px solid #FFFFFF; }
+            QPushButton:disabled { background: #30342F; color: #ADAFAB; border-color: #414440; }
+        """)
         self._launch_btn.setToolTip("Initiate the scraping job with the configured parameters")
         self._launch_btn.clicked.connect(self._launch)
-        self._interactive_widgets.append(self._launch_btn)
+        self._interactive_widgets.extend([self._launch_btn, self._target_card, self._advanced_card])
         
 
         
@@ -520,116 +440,109 @@ class SearchPage(QWidget):
         action_layout.addWidget(self._clear_btn)
         action_layout.addWidget(self._launch_btn)
         action_layout.addStretch()
+        body.addWidget(self._coverage_container, 1)
+        spare = QWidget()
+        body.addWidget(spare)
+        spare.hide()
         body.addLayout(action_layout)
 
-    def _step_card(self, num: str, title: str, content: QWidget, compact: bool = False) -> QFrame:
-        card = QFrame()
-        card.setObjectName(f"StepCard{num}")
-        card.setStyleSheet(f"QFrame#StepCard{num} {{ background: transparent; border: none; }}")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(0, 4, 0, 4)
-        layout.setSpacing(10)
+        def size_coverage():
+            german_cities = self._country.currentText() == "Germany"
+            self._coverage_container.setVisible(german_cities)
+            expanded = not self._coverage_panel.isEnabled() or self._coverage_panel.is_expanded()
+            self._coverage_container.setMaximumHeight(16777215 if expanded else self._coverage_panel.sizeHint().height())
+            spare.setVisible(not german_cities or not expanded)
+            body.setStretchFactor(spare, 1 if not german_cities or not expanded else 0)
 
+        self._coverage_panel.expanded_changed.connect(size_coverage)
+        self._country.currentTextChanged.connect(size_coverage)
+        self._coverage_container.layout().setContentsMargins(0, 0, 0, 0)
+        self._size_coverage = size_coverage
+
+    def _section(self, step: int, title: str, content: QWidget) -> QFrame:
+        section = QFrame()
+        layout = QVBoxLayout(section)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(9)
         header = QHBoxLayout()
-        header.setSpacing(8)
-        badge = QFrame()
-        badge.setObjectName(f"StepBadge{num}")
-        badge.setFixedSize(24, 24)
-        badge.setStyleSheet(f"QFrame#StepBadge{num} {{ background: #0A84FF; border-radius: 12px; border: none; }}")
-        badge_layout = QHBoxLayout(badge)
-        badge_layout.setContentsMargins(0, 0, 0, 0)
-        badge_label = QLabel(num)
-        badge_label.setAlignment(Qt.AlignCenter)
-        badge_label.setStyleSheet("color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 800; background: transparent; border: none;")
-        badge_layout.addWidget(badge_label)
-        header.addWidget(badge)
-
-        title_label = QLabel(title.upper())
-        title_label.setStyleSheet(
-            f"color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 1.8px; "
-            "background: transparent; border: none;"
-        )
-        header.addWidget(title_label)
-        header.addStretch(1)
+        number = QLabel(str(step))
+        number.setFixedSize(22, 22)
+        number.setAlignment(Qt.AlignCenter)
+        number.setStyleSheet("background: #323230; color: #F1F1ED; border-radius: 11px; font-weight: 700;")
+        heading = QLabel(title.upper())
+        heading.setStyleSheet("background: transparent; color: #B4B4B0; font-size: 11px; font-weight: 700; letter-spacing: 1.4px;")
+        header.addWidget(number)
+        header.addWidget(heading)
+        header.addStretch()
         layout.addLayout(header)
-
-        if not compact:
+        if step > 1:
             divider = QFrame()
-            divider.setObjectName(f"StepDivider{num}")
             divider.setFixedHeight(1)
-            divider.setStyleSheet(f"QFrame#StepDivider{num} {{ background: {Theme.BORDER_LIGHT}; border: none; }}")
+            divider.setStyleSheet("background: #383837;")
             layout.addWidget(divider)
-
         layout.addWidget(content)
-        return card
+        layout.addStretch()
+        return section
 
     def _build_source_section(self) -> QWidget:
         container = QWidget()
-        layout = QHBoxLayout(container)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(16)
-
-        self._card_maps = SearchSourceCard(
-            "maps",
-            FluentIcon.GLOBE,
-            tr("search.source.maps.title", self._language),
-            tr("search.source.maps.body", self._language),
-            tr("search.selected", self._language),
-        )
-        self._card_jobsuche = SearchSourceCard(
-            "jobsuche",
-            FluentIcon.SEARCH,
-            tr("search.source.jobsuche.title", self._language),
-            tr("search.source.jobsuche.body", self._language),
-            tr("search.selected", self._language),
-        )
-        self._card_ausbildung = SearchSourceCard(
-            "ausbildung",
-            FluentIcon.EDUCATION,
-            tr("search.source.ausbildung.title", self._language),
-            tr("search.source.ausbildung.body", self._language),
-            tr("search.selected", self._language),
-        )
-        self._card_aubiplus = SearchSourceCard(
-            "aubiplus",
-            FluentIcon.CERTIFICATE,
-            tr("search.source.aubiplus.title", self._language),
-            tr("search.source.aubiplus.body", self._language),
-            tr("search.selected", self._language),
-        )
-        self._card_dasoertliche = SearchSourceCard(
-            "dasoertliche",
-            FluentIcon.DICTIONARY,
-            "Das Örtliche",
-            "Scrape German business directory",
-            tr("search.selected", self._language),
-        )
-        self._card_azubiyo = SearchSourceCard(
-            "azubiyo",
-            FluentIcon.PEOPLE,
-            tr("search.source.azubiyo.title", self._language),
-            tr("search.source.azubiyo.body", self._language),
-            tr("search.selected", self._language),
-        )
-
-        self._card_maps.activated.connect(self._select_source)
-        self._card_jobsuche.activated.connect(self._select_source)
-        self._card_ausbildung.activated.connect(self._select_source)
-        self._card_aubiplus.activated.connect(self._select_source)
-        self._card_dasoertliche.activated.connect(self._select_source)
-        self._card_azubiyo.activated.connect(self._select_source)
-        
-        self._interactive_widgets.extend([
-            self._card_maps, self._card_jobsuche, self._card_ausbildung,
-            self._card_aubiplus, self._card_dasoertliche, self._card_azubiyo
-        ])
-
-        layout.addWidget(self._card_maps, 1)
-        layout.addWidget(self._card_jobsuche, 1)
-        layout.addWidget(self._card_ausbildung, 1)
-        layout.addWidget(self._card_aubiplus, 1)
-        layout.addWidget(self._card_dasoertliche, 1)
-        layout.addWidget(self._card_azubiyo, 1)
+        choices = QHBoxLayout(container)
+        choices.setContentsMargins(0, 0, 0, 0)
+        choices.setSpacing(10)
+        self._source_buttons = {}
+        self._source_group = QButtonGroup(container)
+        for key, icon in SOURCE_ICONS.items():
+            title = tr(f"search.source.{key}.title", self._language)
+            description = tr(f"search.source.{key}.body", self._language)
+            button = SourceButton()
+            policy = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+            policy.setHeightForWidth(True)
+            button.setSizePolicy(policy)
+            button.setCheckable(True)
+            button.setAccessibleName(title)
+            button.setAccessibleDescription(description)
+            button.setToolTip(description)
+            button.setFocusPolicy(Qt.StrongFocus)
+            button.setCursor(Qt.PointingHandCursor)
+            button.setMinimumHeight(108)
+            button.setStyleSheet("""
+                QPushButton { background: #282827; border: 1px solid #363635; border-radius: 11px; }
+                QPushButton:hover { background: #30302F; border-color: #60605C; }
+                QPushButton:checked { background: #242824; border-color: #56C972; }
+                QPushButton:focus { border: 2px solid #D4D4CD; }
+                QPushButton:checked:focus { border-color: #8CE7A1; }
+            """)
+            layout = QVBoxLayout(button)
+            layout.setContentsMargins(12, 9, 12, 9)
+            layout.setSpacing(3)
+            top = QHBoxLayout()
+            symbol = IconWidget(icon)
+            symbol.setFixedSize(18, 18)
+            top.addWidget(symbol)
+            top.addStretch()
+            mark = QLabel("✓")
+            mark.setAlignment(Qt.AlignCenter)
+            mark.setFixedSize(16, 16)
+            mark.setStyleSheet("background: #30D158; color: #102413; border-radius: 8px; font-size: 11px; font-weight: 700;")
+            mark.hide()
+            button.toggled.connect(mark.setVisible)
+            top.addWidget(mark)
+            layout.addLayout(top)
+            name = QLabel(title.upper())
+            name.setStyleSheet("background: transparent; color: #FAFAF8; font-size: 15px; font-weight: 700;")
+            detail = QLabel(description)
+            detail.setWordWrap(True)
+            detail.setAlignment(Qt.AlignLeading | Qt.AlignTop)
+            detail.setStyleSheet("background: transparent; color: #B9B9B5; font-size: 12px;")
+            layout.addWidget(name)
+            layout.addWidget(detail, 1)
+            for child in (symbol, mark, name, detail):
+                child.setAttribute(Qt.WA_TransparentForMouseEvents)
+            self._source_group.addButton(button)
+            self._source_buttons[key] = button
+            button.clicked.connect(lambda checked=False, source=key: self._select_source(source))
+            choices.addWidget(button, 1)
+        self._interactive_widgets.extend(self._source_buttons.values())
         return container
 
     def _build_target_section(self) -> QWidget:
@@ -657,6 +570,7 @@ class SearchPage(QWidget):
         # ── Search History Dropdown ───────────────────────────────────────────
         self._history_dropdown = SearchHistoryDropdown(language=self._language, parent=self)
         self._history_dropdown.item_selected.connect(self._apply_history)
+        self._job_title.textEdited.connect(self._history_dropdown.hide)
 
         self._job_title.installEventFilter(self)
 
@@ -665,7 +579,7 @@ class SearchPage(QWidget):
         loc_row.setContentsMargins(0, 0, 0, 0)
         loc_row.setSpacing(12)
 
-        self._country = MacComboBox()
+        self._country = MacComboBox(accent=Theme.SUCCESS)
         self._country.setFixedHeight(34)
         self._country.addItems(["Germany", "United States", "United Kingdom", "France", "Netherlands", "Switzerland", "Austria"])
         self._style_combo(self._country)
@@ -680,7 +594,7 @@ class SearchPage(QWidget):
         self._city.setToolTip("Target a specific city or region (e.g. 'Berlin', 'New York')")
         loc_row.addLayout(self._make_field(tr("search.field.city", self._language), self._city), 1)
         
-        self._radius = MacComboBox()
+        self._radius = MacComboBox(accent=Theme.SUCCESS)
         self._radius.setFixedHeight(34)
         self._radius.addItems(["0 km", "10 km", "20 km", "25 km", "50 km", "100 km", "200 km"])
         self._radius.setCurrentText("25 km")
@@ -697,7 +611,7 @@ class SearchPage(QWidget):
         offer_vbox.setContentsMargins(0, 0, 0, 0)
         offer_vbox.setSpacing(6)
         
-        self._offer_type = MacComboBox()
+        self._offer_type = MacComboBox(accent=Theme.SUCCESS)
         self._offer_type.setFixedHeight(34)
         self._offer_type.addItems([
             tr("search.offer.arbeit", self._language),
@@ -734,20 +648,23 @@ class SearchPage(QWidget):
         limits_row.setSpacing(12)
 
         self._max_results_input = LineEdit()
-        self._max_results_input.setValidator(QIntValidator(10, 10000, self))
+        limit_validator = QIntValidator(10, 10000, self)
+        locale = QLocale.c()
+        locale.setNumberOptions(QLocale.RejectGroupSeparator)
+        limit_validator.setLocale(locale)
+        self._max_results_input.setValidator(limit_validator)
         self._max_results_input.setText("100")
-        self._max_results_input.setFixedSize(130, 34)
+        self._max_results_input.setFixedHeight(34)
         self._style_input(self._max_results_input)
         self._max_results_input.setToolTip("Maximum number of leads to extract in this session")
         limits_row.addLayout(self._make_field(tr("search.field.max_depth", self._language), self._max_results_input))
 
-        delay_validator = QDoubleValidator(0.5, 60.0, 1, self)
-        delay_validator.setNotation(QDoubleValidator.StandardNotation)
+        delay_validator = QRegularExpressionValidator(QRegularExpression(r"[0-9]{1,2}([.,][0-9])?"), self)
 
         self._delay_min = LineEdit()
         self._delay_min.setValidator(delay_validator)
         self._delay_min.setText("0.5")
-        self._delay_min.setFixedSize(100, 34)
+        self._delay_min.setFixedHeight(34)
         self._style_input(self._delay_min)
         self._delay_min.setToolTip("Minimum seconds to wait between actions (prevents bans)")
         limits_row.addLayout(self._make_field(tr("search.field.min_delay", self._language), self._delay_min))
@@ -755,14 +672,20 @@ class SearchPage(QWidget):
         self._delay_max = LineEdit()
         self._delay_max.setValidator(delay_validator)
         self._delay_max.setText("0.5")
-        self._delay_max.setFixedSize(100, 34)
+        self._delay_max.setFixedHeight(34)
         self._style_input(self._delay_max)
         self._delay_max.setToolTip("Maximum seconds to wait (randomized for human-like behavior)")
         limits_row.addLayout(self._make_field(tr("search.field.max_delay", self._language), self._delay_max))
         
-        limits_row.addStretch(1)
         
         layout.addLayout(limits_row)
+        self._limits_error = QLabel()
+        self._limits_error.setStyleSheet("color: #FFA49C; background: transparent; font-size: 12px;")
+        self._limits_error.setWordWrap(True)
+        self._limits_error.hide()
+        layout.addWidget(self._limits_error)
+        for field in (self._delay_min, self._delay_max, self._max_results_input):
+            field.textChanged.connect(self._limits_error.hide)
 
         divider = QFrame()
         divider.setObjectName("AdvDivider")
@@ -782,6 +705,7 @@ class SearchPage(QWidget):
         self._chk_social = MacSwitch()
         
         for switch in [self._chk_emails, self._chk_headless, self._chk_latest, self._chk_robots, self._chk_refresh, self._chk_social]:
+            switch.setOnColor(Theme.SUCCESS)
             self._interactive_widgets.append(switch)
         
         self._chk_emails.setToolTip("Extract email addresses from the websites found")
@@ -793,7 +717,8 @@ class SearchPage(QWidget):
 
         toggles.addWidget(SearchToggleTile(tr("search.toggle.emails", self._language), self._chk_emails), 0, 0)
         toggles.addWidget(SearchToggleTile(tr("search.toggle.headless", self._language), self._chk_headless), 0, 1)
-        toggles.addWidget(SearchToggleTile(tr("search.toggle.latest", self._language), self._chk_latest), 1, 0)
+        self._latest_tile = SearchToggleTile(tr("search.toggle.latest", self._language), self._chk_latest)
+        toggles.addWidget(self._latest_tile, 1, 0)
         toggles.addWidget(SearchToggleTile(tr("search.toggle.robots", self._language), self._chk_robots), 1, 1)
         toggles.addWidget(SearchToggleTile(tr("search.toggle.refresh", self._language), self._chk_refresh), 2, 0)
         toggles.addWidget(SearchToggleTile(tr("search.toggle.social", self._language), self._chk_social), 2, 1)
@@ -804,7 +729,7 @@ class SearchPage(QWidget):
     def _field_label(self, text: str) -> QLabel:
         label = QLabel(text.upper())
         label.setStyleSheet(
-            f"color: {Theme.TEXT_TERTIARY}; font-size: 10px; font-weight: 600; "
+            "color: #AAAAA6; font-size: 10px; font-weight: 600; "
             "letter-spacing: 0.6px; background: transparent; border: none;"
         )
         return label
@@ -830,7 +755,8 @@ class SearchPage(QWidget):
                 font-size: 13px;
                 font-weight: 500;
             }
-            QComboBox:hover, QComboBox:focus {
+            QComboBox:focus { border: 1px solid #C3C3BB; }
+            QComboBox:hover {
                 background-color: #2C2C2E;
                 border: 1px solid #3A3A3C;
             }
@@ -861,7 +787,8 @@ class SearchPage(QWidget):
             SearchLineEdit {
                 padding-left: 32px;
             }
-            LineEdit:hover, LineEdit:focus {
+            LineEdit:focus { border: 1px solid #C3C3BB; }
+            LineEdit:hover {
                 background-color: #2C2C2E;
                 border: 1px solid #3A3A3C;
             }
@@ -885,21 +812,17 @@ class SearchPage(QWidget):
         return max(0.1, value)
 
     def _select_source(self, source: str, preserve_values: bool = False) -> None:
+        if source == self._source and not preserve_values:
+            return
         self._source = source
-        is_maps = source == "maps"
-        self._card_maps.set_active(source == "maps")
-        self._card_jobsuche.set_active(source == "jobsuche")
-        self._card_ausbildung.set_active(source == "ausbildung")
-        self._card_aubiplus.set_active(source == "aubiplus")
-        self._card_dasoertliche.set_active(source == "dasoertliche")
-        self._card_azubiyo.set_active(source == "azubiyo")
+        self._source_buttons[source].setChecked(True)
+        has_offers = source not in ("maps", "dasoertliche")
+        self._offer_type_container.setVisible(has_offers)
+        self._latest_tile.setEnabled(has_offers)
+        if not has_offers:
+            self._chk_latest.setChecked(False)
 
-        settings = config_manager.settings
-        self._offer_type_container.setEnabled(source not in ("maps", "dasoertliche"))
-        self._offer_type.setEnabled(source not in ("maps", "dasoertliche"))
-        self._chk_latest.setEnabled(source not in ("maps", "dasoertliche"))
-        
-        if not preserve_values and source not in ("maps", "dasoertliche"):
+        if not preserve_values and has_offers:
             ausbildung_text = tr("search.offer.ausbildung", self._language)
             idx = self._offer_type.findText(ausbildung_text)
             self._offer_type.setCurrentIndex(max(idx, 0))
@@ -927,21 +850,45 @@ class SearchPage(QWidget):
         else:
             self._radius.setCurrentText("25 km")
 
-        if is_maps:
-            self._chk_latest.setChecked(False)
-        elif not preserve_values:
-            self._chk_headless.setChecked(settings.default_headless)
+        self._schedule_draft_save()
+
+    def _connect_draft_memory(self) -> None:
+        for line in (self._job_title, self._city, self._max_results_input, self._delay_min, self._delay_max):
+            line.textChanged.connect(self._schedule_draft_save)
+        for combo in (self._country, self._radius, self._offer_type):
+            combo.currentTextChanged.connect(self._schedule_draft_save)
+        for sw in (self._chk_emails, self._chk_headless, self._chk_latest, self._chk_robots, self._chk_refresh, self._chk_social):
+            sw.toggled.connect(self._schedule_draft_save)
+
+    def _schedule_draft_save(self, *args) -> None:
+        if not getattr(self, "_restoring", False):
+            self._save_draft_timer.start()
 
     from src.diagnostics import monitor_slot
     @monitor_slot
     def _launch(self) -> None:
-        # Check for License Activation (Trial logic)
+        job_title = self._job_title.text().strip()
+        if not job_title:
+            self._title_error.setVisible(True)
+            self._job_title.setFocus()
+            return
+
+        if not self._max_results_input.hasAcceptableInput():
+            self._limits_error.setText(tr("search.error.limit", self._language))
+            self._limits_error.show()
+            self._max_results_input.setFocus()
+            return
+        min_delay = self._delay_value(self._delay_min, 0.5)
+        max_delay = self._delay_value(self._delay_max, 0.5)
+        for field, delay in ((self._delay_min, min_delay), (self._delay_max, max_delay)):
+            if not field.hasAcceptableInput() or not 0.5 <= delay <= 60 or (field is self._delay_max and max_delay < min_delay):
+                self._limits_error.setText(tr("search.error.delays", self._language))
+                self._limits_error.show()
+                field.setFocus()
+                return
         from ..core.security import LicenseManager
         is_active = LicenseManager.is_active()
-        
-        # Get and validate max_results early for trial users
-        max_results = self._int_value(self._max_results_input, 100)
-        
+        max_results = int(self._max_results_input.text())
         if not is_active:
             status = LicenseManager.get_trial_status()
             if status["remaining"] <= 0:
@@ -949,7 +896,7 @@ class SearchPage(QWidget):
                     return
             
             # Enforce strict 20-scrap limit for trial users silently
-            if max_results > 20:
+            if max_results > 20 and not LicenseManager.is_active():
                 max_results = 20
                 self._max_results_input.setText("20")
                 from src.ui.toast_system import ToastNotification as InfoBar
@@ -960,21 +907,7 @@ class SearchPage(QWidget):
                     parent=self.window()
                 )
         
-        job_title = self._job_title.text().strip()
-        if not job_title:
-            self._title_error.setVisible(True)
-            self._job_title.setFocus()
-            return
-
-        # Offer type mapping for backend (Jobsuche BA expects specific German strings)
-        offer_map = {
-            tr("search.offer.arbeit", self._language): "Arbeit",
-            tr("search.offer.ausbildung", self._language): "Ausbildung/Duales Studium",
-            tr("search.offer.praktikum", self._language): "Praktikum/Trainee/Werkstudent",
-            tr("search.offer.selbststaendigkeit", self._language): "Selbstständigkeit",
-        }
-        selected_offer = self._offer_type.currentText()
-        backend_offer = offer_map.get(selected_offer, "Arbeit")
+        backend_offer = OFFER_VALUES[self._offer_type.currentIndex()]
 
         config = SearchConfig(
             job_title=job_title,
@@ -987,8 +920,8 @@ class SearchPage(QWidget):
             scrape_emails=self._chk_emails.isChecked(),
             latest_offers_only=self._chk_latest.isChecked(),
             headless=self._chk_headless.isChecked(),
-            delay_min=self._delay_value(self._delay_min, 0.5),
-            delay_max=self._delay_value(self._delay_max, 0.5),
+            delay_min=min_delay,
+            delay_max=max_delay,
             respect_robots=self._chk_robots.isChecked(),
             bypass_cache=self._chk_refresh.isChecked(),
             extract_social_profiles=self._chk_social.isChecked(),
@@ -1004,23 +937,33 @@ class SearchPage(QWidget):
         )
         self.job_requested.emit(config)
 
+    def focus_query(self) -> None:
+        self._job_title.setFocus()
+        self._job_title.selectAll()
+
     def _clear_form(self) -> None:
         from .components import ZugzwangDialog
         msg = ZugzwangDialog(
-            "Clear Search Data",
-            "Are you sure you want to clear the search inputs and reset the city coverage history?",
+            tr("search.clear.title", self._language),
+            tr("search.clear.confirm", self._language),
             self.window(),
-            destructive=True
+            confirm_text=tr("search.clear", self._language),
+            confirm_color="#50504D",
         )
+        erase_history = QCheckBox(tr("search.clear.history", self._language))
+        msg.setMinimumWidth(max(msg.width(), erase_history.sizeHint().width() + 52))
+        msg.container.layout().insertWidget(2, erase_history)
         if not msg.exec():
             return
 
+        self._restoring = True
         settings = config_manager.settings
         self._job_title.clear()
         self._city.clear()
         self._country.setCurrentText("Germany")
         self._offer_type.setCurrentIndex(1)
         self._clear_validation_error()
+        self._limits_error.hide()
 
         from ..core.security import LicenseManager
         is_free = not LicenseManager.is_active()
@@ -1035,9 +978,14 @@ class SearchPage(QWidget):
         self._chk_latest.setChecked(False)
         self._chk_refresh.setChecked(settings.default_bypass_cache)
         self._chk_social.setChecked(settings.default_extract_social_profiles)
-        self._radius.setCurrentText(f"{settings.last_search_radius} km")
+        self._radius.setCurrentText("25 km")
         self._select_source(self._source, preserve_values=True)
-        
+        self._restoring = False
+
+        self._save_last_search()
+        if not erase_history.isChecked():
+            return
+
         # Clear city coverage history
         from ..core.config import get_memory_db_path
         import sqlite3
@@ -1067,66 +1015,56 @@ class SearchPage(QWidget):
 
         if is_free:
             current_max = min(20, current_max)
-        elif current_max <= 20 and (settings.last_search_max_results or 0) <= 20:
-            current_max = settings.default_max_results
 
         self._max_results_input.setText(str(max(10, min(10000, current_max))))
         
-        # Sync Coverage Tracker Panel state
-        if is_free:
-            self._pro_overlay.setVisible(True)
-            self._coverage_panel.setEnabled(False)
-            if not getattr(self._coverage_panel, '_is_preview_mode', False):
-                self._coverage_panel.reload_full_coverage(preview_mode=True)
-        else:
-            self._pro_overlay.setVisible(False)
-            self._coverage_panel.setEnabled(True)
-            if getattr(self._coverage_panel, '_is_preview_mode', False):
-                self._coverage_panel.reload_full_coverage(preview_mode=False)
+        self._set_coverage_access(not is_free)
+        self._size_coverage()
+
+    def _set_coverage_access(self, is_pro: bool) -> None:
+        panel = self._coverage_panel
+        preview = not is_pro
+        panel.setEnabled(is_pro)
+        if panel.model.preview != preview:
+            panel.reload_full_coverage(preview_mode=preview)
+            if is_pro:
                 self._load_covered_cities()
+        stack = self._coverage_container.layout()
+        stack.setCurrentWidget(panel if is_pro else self._pro_overlay)
+        self._pro_overlay.setVisible(preview)
 
     def _load_last_search(self) -> None:
-        settings = config_manager.settings
-        self._job_title.setText(settings.last_search_job_title or "")
-        self._city.setText(settings.last_search_city or "")
-        self._clear_validation_error()
+        self._restoring = True
+        try:
+            settings = config_manager.settings
+            self._job_title.setText(settings.last_search_job_title or "")
+            self._city.setText(settings.last_search_city or "")
+            self._clear_validation_error()
 
-        self._country.setCurrentText(settings.last_search_country or "Germany")
+            self._country.setCurrentText(settings.last_search_country or "Germany")
 
-        # Map back from backend value to localized index
-        backend_val = settings.last_search_offer_type or "Arbeit"
-        rev_map = {
-            "Arbeit": tr("search.offer.arbeit", self._language),
-            "Ausbildung/Duales Studium": tr("search.offer.ausbildung", self._language),
-            "Praktikum/Trainee/Werkstudent": tr("search.offer.praktikum", self._language),
-            "Selbstständigkeit": tr("search.offer.selbststaendigkeit", self._language),
-        }
-        localized_val = rev_map.get(backend_val, tr("search.offer.ausbildung", self._language))
-        offer_index = self._offer_type.findText(localized_val)
-        self._offer_type.setCurrentIndex(max(offer_index, 0))
+            self._restore_offer(settings.last_search_offer_type)
 
-        from ..core.security import LicenseManager
-        is_free = not LicenseManager.is_active()
-        last_max = settings.last_search_max_results or settings.default_max_results
-        if is_free:
-            last_max = min(20, last_max)
-        elif last_max <= 20:
-            last_max = settings.default_max_results
+            from ..core.security import LicenseManager
+            is_free = not LicenseManager.is_active()
+            last_max = settings.last_search_max_results or settings.default_max_results
+            if is_free:
+                last_max = min(20, last_max)
 
-        self._max_results_input.setText(str(max(10, min(10000, last_max))))
-        self._delay_min.setText(f"{(settings.last_search_delay_min or settings.default_delay_min):.1f}")
-        self._delay_max.setText(f"{(settings.last_search_delay_max or settings.default_delay_max):.1f}")
-        self._chk_emails.setChecked(bool(settings.last_search_scrape_emails))
-        self._chk_headless.setChecked(bool(settings.last_search_headless))
-        self._chk_latest.setChecked(bool(settings.last_search_latest_offers_only))
-        self._chk_refresh.setChecked(bool(settings.last_search_bypass_cache))
-        self._chk_social.setChecked(bool(settings.last_search_social_profiles))
-        self._chk_robots.setChecked(bool(settings.last_search_respect_robots))
-        self._chk_latest.setChecked(bool(settings.last_search_latest_offers_only))
-        self._radius.setCurrentText(f"{settings.last_search_radius} km")
-
-        source = settings.last_search_source if settings.last_search_source in ("maps", "jobsuche", "ausbildung", "aubiplus") else "maps"
-        self._select_source(source, preserve_values=True)
+            self._max_results_input.setText(str(max(10, min(10000, last_max))))
+            self._delay_min.setText(f"{(settings.last_search_delay_min or settings.default_delay_min):.1f}")
+            self._delay_max.setText(f"{(settings.last_search_delay_max or settings.default_delay_max):.1f}")
+            self._chk_emails.setChecked(bool(settings.last_search_scrape_emails))
+            self._chk_headless.setChecked(bool(settings.last_search_headless))
+            self._chk_latest.setChecked(bool(settings.last_search_latest_offers_only))
+            self._chk_refresh.setChecked(bool(settings.last_search_bypass_cache))
+            self._chk_social.setChecked(bool(settings.last_search_social_profiles))
+            self._chk_robots.setChecked(bool(settings.last_search_respect_robots))
+            source = settings.last_search_source if settings.last_search_source in SOURCE_ICONS else "maps"
+            self._select_source(source, preserve_values=True)
+            self._radius.setCurrentText(f"{settings.last_search_radius} km")
+        finally:
+            self._restoring = False
 
     def _save_last_search(self) -> None:
         config_manager.update(
@@ -1134,7 +1072,7 @@ class SearchPage(QWidget):
             last_search_country=self._country.currentText().strip() or "Germany",
             last_search_city=self._city.text().strip(),
             last_search_source=self._source,
-            last_search_offer_type=self._offer_type.currentText(),
+            last_search_offer_type=OFFER_VALUES[self._offer_type.currentIndex()],
             last_search_max_results=self._int_value(self._max_results_input, 100),
             last_search_delay_min=self._delay_value(self._delay_min, config_manager.settings.default_delay_min),
             last_search_delay_max=self._delay_value(self._delay_max, config_manager.settings.default_delay_max),
@@ -1147,37 +1085,31 @@ class SearchPage(QWidget):
             last_search_radius=int(self._radius.currentText().split()[0]),
         )
 
+    def _restore_offer(self, value):
+        if value in OFFER_VALUES:
+            self._offer_type.setCurrentIndex(OFFER_VALUES.index(value))
+        else:
+            index = self._offer_type.findText(value or "")
+            self._offer_type.setCurrentIndex(max(0, index))
+
     def _apply_history(self, item: dict) -> None:
         """Populate all form fields from a history item dict."""
-        self._job_title.setText(item.get("job_title", ""))
-        self._city.setText(item.get("city", ""))
-        source = item.get("source", "maps")
-        if source in ("maps", "jobsuche", "ausbildung", "aubiplus"):
-            self._select_source(source, preserve_values=True)
-        # Try to find the offer_type in localized combo
-        offer = item.get("offer_type", "")
-        if offer:
-            idx = self._offer_type.findText(offer)
-            if idx >= 0:
-                self._offer_type.setCurrentIndex(idx)
-            else:
-                # Try localized reverse mapping
-                rev_map = {
-                    "Arbeit": tr("search.offer.arbeit", self._language),
-                    "Ausbildung/Duales Studium": tr("search.offer.ausbildung", self._language),
-                    "Praktikum/Trainee/Werkstudent": tr("search.offer.praktikum", self._language),
-                    "Selbstständigkeit": tr("search.offer.selbststaendigkeit", self._language),
-                }
-                localized = rev_map.get(offer, "")
-                if localized:
-                    idx2 = self._offer_type.findText(localized)
-                    if idx2 >= 0:
-                        self._offer_type.setCurrentIndex(idx2)
-        
-        radius = item.get("radius", 25)
-        self._radius.setCurrentText(f"{radius} km")
-        
-        self._clear_validation_error()
+        self._restoring = True
+        try:
+            self._job_title.setText(item.get("job_title", ""))
+            self._city.setText(item.get("city", ""))
+            source = item.get("source", "maps")
+            if source in SOURCE_ICONS:
+                self._select_source(source, preserve_values=True)
+            self._restore_offer(item.get("offer_type"))
+
+            radius = item.get("radius", 25)
+            self._radius.setCurrentText(f"{radius} km")
+
+            self._clear_validation_error()
+        finally:
+            self._restoring = False
+        self._save_last_search()
 
     def mousePressEvent(self, event) -> None:
         if hasattr(self, '_job_title'):
@@ -1199,7 +1131,8 @@ class SearchPage(QWidget):
 
     def _on_coverage_city_clicked(self, city: str) -> None:
         """Fills the city field when a coverage chip is clicked."""
-        self._city.setText(city)
+        if self._city.isEnabled():
+            self._city.setText(city)
 
     def _on_job_started_coverage(self, job_id: str, config) -> None:
         """Highlight the city chip for the currently running scrape job."""
@@ -1224,13 +1157,8 @@ class SearchPage(QWidget):
         import json
         
         current_source = self._source
-
-        def _normalize(s: str) -> tuple[str, str]:
-            """Umlaut-safe lower-case — matches the normalization in CoverageTrackerPanel."""
-            s = s.lower().strip()
-            stripped = s.replace("ä", "a").replace("ö", "o").replace("ü", "u").replace("ß", "ss")
-            expanded = s.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
-            return (stripped, expanded)
+        self._coverage_request += 1
+        request = self._coverage_request
 
         def _fetch_cities():
             db_path = str(get_memory_db_path())
@@ -1242,7 +1170,8 @@ class SearchPage(QWidget):
             try:
                 conn.execute("PRAGMA journal_mode=WAL")
                 rows = conn.execute(
-                    "SELECT config_json FROM jobs WHERE status = 'completed'"
+                    "SELECT config_json FROM jobs "
+                    "WHERE status = 'completed' OR (status = 'cancelled' AND started_at IS NOT NULL)"
                 ).fetchall()
                 for row in rows:
                     if not row[0]:
@@ -1252,12 +1181,12 @@ class SearchPage(QWidget):
                         # Only mark as covered if the job was run for the currently selected source
                         # Enums are serialized as their value string, e.g. "maps", "jobsuche"
                         job_source = config_data.get("source_type")
-                        if job_source != current_source:
+                        if job_source != current_source or (config_data.get("country") or "Germany") != "Germany":
                             continue
                             
                         city = (config_data.get("city") or "").strip()
                         if city:
-                            norm_stripped, norm_expanded = _normalize(city)
+                            norm_stripped, norm_expanded = city_keys(city)
                             covered.add(norm_stripped)
                             covered.add(norm_expanded)
                     except Exception:
@@ -1269,9 +1198,9 @@ class SearchPage(QWidget):
                 conn.close()
 
         def _on_cities_fetched(covered_set: set[str]):
-            if hasattr(self, '_coverage_panel') and self._coverage_panel:
+            if request == self._coverage_request:
                 self._coverage_panel.set_covered_cities(covered_set)
 
         run_in_thread(_fetch_cities, on_result=_on_cities_fetched)
 
-# 1.5.2
+# 1.5.3

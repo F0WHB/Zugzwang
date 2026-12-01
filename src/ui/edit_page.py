@@ -47,6 +47,7 @@ Improvements over v1:
 
 import re
 import sqlite3
+from html import unescape
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -317,7 +318,7 @@ class LeadRowWidget(QFrame):
         self._is_last = is_last
         self.setObjectName("leadRow")
         self.setProperty("selected", False)
-        self.setFixedHeight(70)
+        self.setFixedHeight(56)
         self.setCursor(Qt.PointingHandCursor)
         self.setLayoutDirection(Qt.LeftToRight)
 
@@ -329,7 +330,8 @@ class LeadRowWidget(QFrame):
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(5)
 
-        company = ElidedLabel(record.company_name or "Unknown company")
+        name = unescape(record.company_name or "Unknown company")
+        company = ElidedLabel(name)
         company.setStyleSheet("""
             color: #FFFFFF;
             font-family: 'PT Root UI', sans-serif;
@@ -339,27 +341,9 @@ class LeadRowWidget(QFrame):
             border: none;
             padding: 0px;
         """)
-        company.setToolTip(record.company_name or "Unknown company")
+        company.setToolTip(name)
         company.installEventFilter(GlassToolTipFilter(company))
         top.addWidget(company, 1)
-
-        # Show GEN badge only when generated (not sent)
-        if state and state.generated_at and not state.sent_at:
-            badge = QLabel(tr("GEN", get_language(config_manager.settings.app_language)))
-            badge.setAlignment(Qt.AlignCenter)
-            badge.setFixedHeight(18)
-            badge.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-            badge.setStyleSheet("""
-                color: #a0a0a5;
-                background: rgba(255, 255, 255, 0.05);
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                border-radius: 4px;
-                font-family: 'Menlo', monospace;
-                font-size: 9px;
-                font-weight: 600;
-                padding: 2px 6px;
-            """)
-            top.addWidget(badge, 0, Qt.AlignVCenter)
 
         root.addLayout(top)
 
@@ -368,7 +352,7 @@ class LeadRowWidget(QFrame):
         sub_text = f"{job} · {city}" if city else job
         meta   = ElidedLabel(sub_text)
         meta.setStyleSheet("""
-            color: #6e6e73;
+            color: #AFB5BF;
             font-family: 'PT Root UI', sans-serif;
             font-size: 11px;
             font-weight: 400;
@@ -376,6 +360,7 @@ class LeadRowWidget(QFrame):
             border: none;
             padding: 0px;
         """)
+        meta.setToolTip(sub_text)
         root.addWidget(meta)
 
         self._apply_style()
@@ -390,8 +375,8 @@ class LeadRowWidget(QFrame):
         if self.property("selected"):
             self.setStyleSheet("""
                 QFrame#leadRow {
-                    background: rgba(10, 132, 255, 0.15);
-                    border: none;
+                    background: #242824;
+                    border: 1px solid #56C972;
                     border-radius: 6px;
                     margin: 0px;
                 }
@@ -614,7 +599,7 @@ class PDFDropZone(QFrame):
                 border-radius: 9px;
             }
             QFrame#pdfDropZone:hover {
-                border-color: #0A84FF;
+                border-color: #30D158;
             }
         """)
 
@@ -1248,20 +1233,20 @@ class ZeugisseManagerDialog(QDialog):
         done_btn.setCursor(Qt.PointingHandCursor)
         done_btn.setStyleSheet("""
             QPushButton {
-                background: #0A84FF;
+                background: #30D158;
                 border: none;
                 border-radius: 8px;
-                color: #FFFFFF;
+                color: #0D2012;
                 font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 700;
                 padding: 0 22px;
             }
             QPushButton:hover {
-                background: #409CFF;
+                background: #57DE76;
             }
             QPushButton:pressed {
-                background: #0071E3;
+                background: #26B349;
             }
         """)
         done_btn.clicked.connect(self.accept)
@@ -1335,7 +1320,7 @@ class ZeugisseManagerDialog(QDialog):
                 }
                 QFrame#EmptyZone:hover {
                     background: rgba(255, 255, 255, 0.04);
-                    border-color: rgba(10, 132, 255, 0.35);
+                    border-color: rgba(48, 209, 88, 0.35);
                 }
             """)
             empty_layout = QVBoxLayout(empty_frame)
@@ -1454,7 +1439,7 @@ DOC_CARD_NORMAL_STYLE = """
 DOC_CARD_DROP_STYLE = """
     QFrame#docRow {
         background: #2a2a2c;
-        border: 1px solid #0A84FF;
+        border: 1px solid #30D158;
         border-radius: 7px;
     }
 """
@@ -1775,13 +1760,13 @@ class EditPage(QWidget):
 
         btn_import = QPushButton()
         btn_import.setFixedSize(32, 32)
-        btn_import.setIcon(FluentIcon.ADD.icon(color="#0A84FF"))
+        btn_import.setIcon(FluentIcon.ADD.icon(color="#30D158"))
         btn_import.setIconSize(QSize(16, 16))
         btn_import.setToolTip("Import leads from Excel (.xlsx) or CSV spreadsheet")
         btn_import.setCursor(Qt.PointingHandCursor)
         btn_import.setStyleSheet("""
             QPushButton {
-                background: rgba(10, 132, 255, 0.15);
+                background: rgba(48, 209, 88, 0.14);
                 border: none;
                 border-radius: 7px;
                 outline: none;
@@ -1791,11 +1776,11 @@ class EditPage(QWidget):
                 outline: none;
             }
             QPushButton:hover {
-                background: rgba(10, 132, 255, 0.25);
+                background: rgba(48, 209, 88, 0.24);
                 border: none;
             }
             QPushButton:pressed {
-                background: rgba(10, 132, 255, 0.35);
+                background: rgba(48, 209, 88, 0.35);
             }
         """)
         btn_import.clicked.connect(self._on_import_spreadsheet)
@@ -2028,14 +2013,14 @@ class EditPage(QWidget):
                 letter-spacing: 0px;
                 border: none; 
                 background: transparent; 
-                color: #0A84FF; 
+                color: #8E8E93; 
                 font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
                 font-size: 13px;
                 font-weight: 500;
                 padding: 5px 8px; 
             } 
-            QPushButton:hover { color: #409CFF; }
-            QPushButton:pressed { color: #0071E3; }
+            QPushButton:hover { color: #FFFFFF; }
+            QPushButton:pressed { color: #AEAEB2; }
         """)
         cancel_tpl.clicked.connect(self._cancel_template_mode)
         ht_layout.addWidget(cancel_tpl)
@@ -2049,15 +2034,15 @@ class EditPage(QWidget):
                 letter-spacing: 0px;
                 border: none; 
                 border-radius: 6px; 
-                background: #0A84FF; 
-                color: white; 
+                background: #30D158; 
+                color: #0D2012; 
                 font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
                 font-size: 13px;
-                font-weight: 500;
+                font-weight: 700;
                 padding: 0 14px; 
             } 
-            QPushButton:hover { background: #409CFF; } 
-            QPushButton:pressed { background: #0071E3; }
+            QPushButton:hover { background: #57DE76; } 
+            QPushButton:pressed { background: #26B349; }
         """)
         save_tpl.clicked.connect(self._save_template_mode)
         ht_layout.addWidget(save_tpl)
@@ -2075,7 +2060,7 @@ class EditPage(QWidget):
                 background-color: #141416;
                 border-radius: 11px;
                 border: none;
-                color: #C7C7CC;
+                color: #E1E4EA;
                 font-family: 'PT Root UI', system-ui, -apple-system, sans-serif;
                 font-size: 13px;
                 font-weight: 400;
@@ -2279,8 +2264,8 @@ class EditPage(QWidget):
         def _update_mode_styles(active_mode: str):
             _active_style = """
                 QPushButton {
-                    background: #0A84FF; border: none; border-radius: 5px;
-                    color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600;
+                    background: #30D158; border: none; border-radius: 5px;
+                    color: #0D2012; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700;
                     padding: 0 4px;
                 }
             """
@@ -2396,8 +2381,8 @@ class EditPage(QWidget):
                 }}
             """)
 
-        _style_btn(self._btn_sync_leads, FluentIcon.DOWNLOAD, 10, 132, 255) # Blue
-        _style_btn(self._btn_export_and_send_left, FluentIcon.SEND, 48, 209, 88) # Green
+        _style_btn(self._btn_sync_leads, FluentIcon.DOWNLOAD, 212, 212, 210) # Neutral matte
+        _style_btn(self._btn_export_and_send_left, FluentIcon.SEND, 48, 209, 88) # Green (unchanged)
         _style_btn(self._btn_regen_all, FluentIcon.SYNC, 255, 159, 10) # Orange
         _style_btn(self._btn_delete_menu, FluentIcon.DELETE, 255, 69, 58) # Red
 
@@ -2458,13 +2443,13 @@ class EditPage(QWidget):
             row.setCursor(Qt.PointingHandCursor)
             row.setFlat(True)
             row.setFixedHeight(57)
-            row.setStyleSheet("QPushButton { text-transform: none; text-align: left; border: none; border-bottom: 1px solid rgba(255,255,255,.055); background: transparent; padding: 7px 0; } QPushButton:hover { background: rgba(10,132,255,.08); }")
+            row.setStyleSheet("QPushButton { text-transform: none; text-align: left; border: none; border-bottom: 1px solid rgba(255,255,255,.055); background: transparent; padding: 7px 0; } QPushButton:hover { background: rgba(48,209,88,.08); }")
             row_layout = QVBoxLayout(row)
             row_layout.setContentsMargins(0, 0, 0, 0)
             row_layout.setSpacing(2)
             token_label = QLabel(token)
             token_label.setAttribute(Qt.WA_TransparentForMouseEvents)
-            token_label.setStyleSheet("color: #0A84FF; font-family: 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 500; border: none; background: transparent;")
+            token_label.setStyleSheet("color: #56C972; font-family: 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 500; border: none; background: transparent;")
             description_label = QLabel(description)
             description_label.setAttribute(Qt.WA_TransparentForMouseEvents)
             description_label.setStyleSheet("color: #8E8E93; font: 12px '-apple-system, BlinkMacSystemFont, Arial, sans-serif'; border: none; background: transparent;")
@@ -2494,10 +2479,8 @@ class EditPage(QWidget):
         )
         for i in range(1, 10):
             idx = i - 1
-            sc_c = QShortcut(QKeySequence(f"Ctrl+{i}"), self)
-            sc_c.activated.connect(lambda target=idx: self._profile_bar.switch_to_index(target))
-            sc_m = QShortcut(QKeySequence(f"Meta+{i}"), self)
-            sc_m.activated.connect(lambda target=idx: self._profile_bar.switch_to_index(target))
+            shortcut = QShortcut(QKeySequence(f"Alt+{i}"), self, context=Qt.WidgetWithChildrenShortcut)
+            shortcut.activated.connect(lambda target=idx: self._profile_bar.switch_to_index(target))
 
     def _toggle_find_bar(self):
         if self._find_bar.isVisible():
@@ -2690,12 +2673,14 @@ class EditPage(QWidget):
             db_path = str(get_memory_db_path())
             service.save_records_to_db(new_records, db_path)
 
-            existing_emails = {r.email.lower(): r for r in self._records if r.email}
+            # A shared email address is common for groups of facilities. Keep
+            # each facility as its own lead and merge only an identical record.
+            existing_records = {r.id or r.stable_id(): r for r in self._records}
             all_imported_ids = []
             for r in new_records:
-                ek = (r.email or "").lower()
-                if ek and ek in existing_emails:
-                    old_r = existing_emails[ek]
+                record_id = r.id or r.stable_id()
+                if record_id in existing_records:
+                    old_r = existing_records[record_id]
                     if r.company_name:
                         old_r.company_name = r.company_name
                     if r.contact_person:
@@ -2708,8 +2693,7 @@ class EditPage(QWidget):
                 else:
                     self._states[r.id] = LetterState(is_discarded=0)
                     self._records.append(r)
-                    if ek:
-                        existing_emails[ek] = r
+                    existing_records[record_id] = r
                     all_imported_ids.append(r.id)
 
             import sqlite3
@@ -2775,15 +2759,18 @@ class EditPage(QWidget):
         if not db_path.exists():
             return [], {}
         _, records = ExportService().load_project(str(db_path))
-        seen_emails = set()
+        # Different facilities can intentionally share one HR/contact inbox.
+        # Only collapse records that are genuinely the same lead, not merely
+        # records with the same email address.
+        seen_ids = set()
         unique_records = []
         for r in records:
             if not r.email or not _is_valid_email(r.email):
                 continue
-            ekey = r.email.strip().lower()
-            if ekey in seen_emails:
+            record_id = r.id or r.stable_id()
+            if record_id in seen_ids:
                 continue
-            seen_emails.add(ekey)
+            seen_ids.add(record_id)
             unique_records.append(r)
         states     = self._load_letter_states(db_path)
         return unique_records, states
@@ -2903,7 +2890,7 @@ class EditPage(QWidget):
 
         item = QListWidgetItem()
         item.setData(Qt.UserRole, record.id)
-        item.setSizeHint(QSize(0, 74))
+        item.setSizeHint(QSize(0, 60))
         item.setToolTip(record.company_name or "Lead")
         self._lead_list.addItem(item)
         row_widget = LeadRowWidget(record, state)
@@ -3023,7 +3010,7 @@ class EditPage(QWidget):
             for i, record in enumerate(self._pending_lead_records[self._pending_lead_index:end]):
                 item = QListWidgetItem()
                 item.setData(Qt.UserRole, record.id)
-                item.setSizeHint(QSize(0, 74))
+                item.setSizeHint(QSize(0, 60))
                 self._lead_list.addItem(item)
                 is_last = (self._pending_lead_index + i == len(self._pending_lead_records) - 1)
                 row_widget = LeadRowWidget(record, self._states.get(record.id), is_last)
@@ -3485,7 +3472,7 @@ class EditPage(QWidget):
                     max-height: 38px;
                 }
                 QLineEdit:focus {
-                    border: 1px solid #0A84FF;
+                    border: 1px solid #30D158;
                     background: #1C1C1E;
                 }
             """)
@@ -3560,37 +3547,37 @@ class EditPage(QWidget):
             QPushButton#ProfileDialogCancel {
                 background: transparent;
                 border: none;
-                color: #0A84FF;
+                color: #8E8E93;
                 font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif;
                 font-size: 14px;
                 font-weight: 500;
                 padding: 0 12px;
             }
-            QPushButton#ProfileDialogCancel:hover { color: #409CFF; }
-            QPushButton#ProfileDialogCancel:pressed { color: #0071E3; }
+            QPushButton#ProfileDialogCancel:hover { color: #FFFFFF; }
+            QPushButton#ProfileDialogCancel:pressed { color: #AEAEB2; }
         """)
         btn_cancel.clicked.connect(dialog.reject)
 
-        # Save — filled #0A84FF, 10px radius (not pill)
+        # Save — filled #30D158 emerald, 10px radius
         btn_save = QPushButton(tr("Save information", get_language(config_manager.settings.app_language)))
         btn_save.setObjectName("ProfileDialogSave")
         btn_save.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_save.setFixedHeight(40)
         btn_save.setStyleSheet("""
             QPushButton#ProfileDialogSave {
-                background: #0A84FF;
+                background: #30D158;
                 border: none;
                 border-radius: 10px;
-                color: #FFFFFF;
+                color: #0D2012;
                 font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif;
                 font-size: 14px;
-                font-weight: 500;
+                font-weight: 600;
                 padding: 0 20px;
                 min-height: 38px;
                 max-height: 38px;
             }
-            QPushButton#ProfileDialogSave:hover { background: #409CFF; }
-            QPushButton#ProfileDialogSave:pressed { background: #0071E3; }
+            QPushButton#ProfileDialogSave:hover { background: #57DE76; }
+            QPushButton#ProfileDialogSave:pressed { background: #26B349; }
         """)
         btn_save.clicked.connect(dialog.accept)
 
@@ -4198,7 +4185,7 @@ class EditPage(QWidget):
             "Regenerate All",
             "Are you sure you want to regenerate all visible letters? Any manual edits will be overwritten.",
             confirm_text="Regenerate",
-            confirm_color="#0A84FF",
+            confirm_color="#30D158",
             parent=self
         )
         if w.exec() != QDialog.Accepted:
@@ -4549,7 +4536,7 @@ class EditPage(QWidget):
         chip = QLabel(text)
         chip.setAlignment(Qt.AlignCenter)
         chip.setFixedHeight(20)
-        bg = "rgba(48,209,88,0.18)" if color.lower() == "#30d158" else "rgba(10,132,255,0.18)"
+        bg = "rgba(48,209,88,0.18)" if color.lower() == "#30d158" else "rgba(255,255,255,0.08)"
         chip.setStyleSheet(
             f"color: {color}; background: {bg};"
             " border: none; border-radius: 5px;"
@@ -4560,7 +4547,7 @@ class EditPage(QWidget):
 
     def _pill_style(self, color: str) -> str:
         return (
-            f"color: {color}; background: rgba(10,132,255,0.10); "
+            f"color: {color}; background: rgba(48,209,88,0.10); "
             f"border: 1px solid {color}; border-radius: 7px; "
             "font-family: system-ui, -apple-system, sans-serif; font-size: 10px; "
             "font-weight: 500; padding: 3px 8px;"
@@ -4729,15 +4716,15 @@ class EditPage(QWidget):
         if active:
             return """
                 QPushButton {
-                    background: #0A84FF;
+                    background: #30D158;
                     border: none;
                     border-radius: 7px;
-                    color: #FFFFFF;
+                    color: #0D2012;
                     font-family: system-ui, -apple-system, sans-serif;
                     font-size: 12px;
-                    font-weight: 400;
+                    font-weight: 600;
                 }
-                QPushButton:hover { background: #1A8FFF; }
+                QPushButton:hover { background: #57DE76; }
             """
         else:
             return """
@@ -4804,7 +4791,7 @@ class EditPage(QWidget):
                 color: #F2F2F7;
                 padding: 0 10px;
             }
-            LineEdit:focus, QLineEdit:focus { border-color: #0A84FF; }
+            LineEdit:focus, QLineEdit:focus { border-color: #30D158; }
         """
 
     def _list_style(self) -> str:
@@ -4847,10 +4834,10 @@ class EditPage(QWidget):
     def _toggle_btn_style(self, active: bool) -> str:
         if active:
             return (
-                "QPushButton { background: #0A84FF; "
-                "border: 1px solid #0A84FF; border-radius: 8px; "
-                "color: #FFFFFF; font-family: system-ui, -apple-system, sans-serif; "
-                "font-size: 11px; font-weight: 500; }"
+                "QPushButton { background: #30D158; "
+                "border: 1px solid #30D158; border-radius: 8px; "
+                "color: #0D2012; font-family: system-ui, -apple-system, sans-serif; "
+                "font-size: 11px; font-weight: 600; }"
             )
         return (
             "QPushButton { background: rgba(255,255,255,0.04); "
@@ -5441,10 +5428,10 @@ class EditPage(QWidget):
             self._bewerbung_status_label.setText("Building…")
             self._bewerbung_status_label.setStyleSheet("""
                 QLabel {
-                    background: rgba(10, 132, 255, 0.15);
-                    border: 1px solid rgba(10, 132, 255, 0.28);
+                    background: rgba(255, 159, 10, 0.14);
+                    border: 1px solid rgba(255, 159, 10, 0.28);
                     border-radius: 6px;
-                    color: #0A84FF;
+                    color: #FF9F0A;
                     padding: 2px 8px;
                     font-family: 'PT Root UI', sans-serif;
                     font-size: 10px;
@@ -5999,4 +5986,4 @@ class EditPage(QWidget):
         except Exception as e:
             self._show_error("Batch Export & Send Failed", str(e))
 
-# 1.5.2
+# 1.5.3

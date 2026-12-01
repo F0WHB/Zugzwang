@@ -7,6 +7,8 @@ Supports filtered/full export and project save/load.
 from __future__ import annotations
 import csv
 from dataclasses import replace
+from contextlib import closing
+from collections.abc import Iterator
 import json
 import sqlite3
 import os
@@ -233,13 +235,7 @@ class ExportService:
                     job.completed_at,
                 ),
             )
-            for record in job.results:
-                prepared = self._prepare_record(record)
-                row = prepared.to_dict()
-                conn.execute(
-                    f"INSERT OR REPLACE INTO leads ({','.join(EXPORT_COLUMNS)}) VALUES ({','.join(['?']*len(EXPORT_COLUMNS))})",
-                    [row.get(c, "") for c in EXPORT_COLUMNS],
-                )
+            self._write_leads(conn, job.results)
             conn.commit()
             logger.info(f"Project saved: {len(job.results)} leads")
         finally:
@@ -247,13 +243,12 @@ class ExportService:
 
     def load_project(self, path: str) -> tuple[Optional[dict], list[LeadRecord]]:
         """Load a full project (metadata + all leads). Returns (job_meta, records)."""
-        job_meta = self.load_job_metadata(path)
-        
         conn = sqlite3.connect(path)
         try:
             conn.execute("PRAGMA journal_mode=WAL")
             self._init_db(conn)
-            leads_rows = conn.execute(f"SELECT {','.join(EXPORT_COLUMNS)} FROM leads ORDER BY rowid DESC").fetchall()
+            job_meta = self._latest_job(conn)
+            leads_rows = conn.execute(f"SELECT {','.join(EXPORT_COLUMNS)} FROM leads ORDER BY rowid DESC")
             records = []
             seen_ids: set[str] = set()
             for row in leads_rows:
@@ -281,16 +276,18 @@ class ExportService:
         try:
             conn.execute("PRAGMA journal_mode=WAL")
             self._init_db(conn)
-            job_row = conn.execute("SELECT * FROM jobs ORDER BY created_at DESC LIMIT 1").fetchone()
-            if not job_row:
-                return None
-            cols = [d[0] for d in conn.execute("SELECT * FROM jobs LIMIT 0").description]
-            return dict(zip(cols, job_row))
+            return self._latest_job(conn)
         except Exception as e:
             logger.warning(f"Failed to load job metadata from {path}: {e}")
             return None
         finally:
             conn.close()
+
+    @staticmethod
+    def _latest_job(conn: sqlite3.Connection) -> Optional[dict]:
+        cursor = conn.execute("SELECT * FROM jobs ORDER BY created_at DESC LIMIT 1")
+        row = cursor.fetchone()
+        return dict(zip((col[0] for col in cursor.description), row)) if row else None
 
     def _init_db(self, conn: sqlite3.Connection) -> None:
         conn.execute("""
@@ -347,59 +344,56 @@ class ExportService:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
             self._init_db(conn)
-            count = 0
-            for record in records:
-                prepared = self._prepare_record(record)
-                row = prepared.to_dict()
-                conn.execute(
-                    f"INSERT OR REPLACE INTO leads ({','.join(EXPORT_COLUMNS)}) VALUES ({','.join(['?']*len(EXPORT_COLUMNS))})",
-                    [row.get(c, "") for c in EXPORT_COLUMNS],
-                )
-                count += 1
+            self._write_leads(conn, records)
             conn.commit()
-            return count
+            return len(records)
         finally:
             conn.close()
+
+    def _write_leads(self, conn: sqlite3.Connection, records: list[LeadRecord]) -> None:
+        columns = ",".join(EXPORT_COLUMNS)
+        placeholders = ",".join("?" for _ in EXPORT_COLUMNS)
+
+        def values():
+            for record in records:
+                row = self._prepare_record(record).to_dict()
+                yield tuple(row[column] for column in EXPORT_COLUMNS)
+
+        conn.executemany(f"INSERT OR REPLACE INTO leads ({columns}) VALUES ({placeholders})", values())
 
     def import_spreadsheet(self, path: str) -> list[LeadRecord]:
         """
         Parse an Excel (.xlsx, .xls) or CSV spreadsheet into LeadRecord instances,
         auto-mapping standard German/English headers (GmBh, ansprechner, email, etc.).
         """
-        import uuid
-        import re
-        from datetime import datetime, timezone
         p = Path(path)
         if not p.exists():
             return []
-        suffix = p.suffix.lower()
-        rows: list[list[str]] = []
+        with closing(self._spreadsheet_rows(p)) as rows:
+            return self._parse_spreadsheet_rows(rows, path)
 
-        if suffix == ".csv":
-            with open(path, newline="", encoding="utf-8-sig", errors="replace") as f:
-                reader = csv.reader(f)
-                rows = [list(map(str, row)) for row in reader]
+    @staticmethod
+    def _spreadsheet_rows(path: Path) -> Iterator:
+        if path.suffix.lower() == ".csv":
+            with path.open(newline="", encoding="utf-8-sig", errors="replace") as stream:
+                yield from csv.reader(stream)
+        elif path.suffix.lower() == ".xlsx":
+            import openpyxl
+            with closing(openpyxl.load_workbook(path, read_only=True, data_only=True)) as workbook:
+                yield from workbook.active.iter_rows(values_only=True)
         else:
-            import importlib.util
-            if importlib.util.find_spec("openpyxl") is not None and suffix == ".xlsx":
-                import openpyxl
-                wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-                ws = wb.active
-                for row in ws.iter_rows(values_only=True):
-                    rows.append([str(c) if c is not None else "" for c in row])
-            elif importlib.util.find_spec("xlrd") is not None:
-                import xlrd
-                wb = xlrd.open_workbook(path)
-                ws = wb.sheet_by_index(0)
-                for rx in range(ws.nrows):
-                    rows.append([str(ws.cell(rx, cx).value) for cx in range(ws.ncols)])
-            else:
-                raise RuntimeError("Excel import requires openpyxl or xlrd.")
+            import xlrd
+            with xlrd.open_workbook(path) as workbook:
+                sheet = workbook.sheet_by_index(0)
+                for index in range(sheet.nrows):
+                    yield sheet.row_values(index)
 
-        if not rows:
-            return []
+    @staticmethod
+    def _parse_spreadsheet_rows(rows: Iterator, path: str) -> list[LeadRecord]:
+        import re
+        from datetime import timezone
 
-        raw_headers = [str(col or "").strip() for col in rows[0]]
+        raw_headers = [str(col or "").strip() for col in next(rows, ())]
         norm_headers = [re.sub(r"[^a-z0-9]", "", h.lower()) for h in raw_headers]
 
         col_map: dict[str, int] = {}
@@ -426,8 +420,8 @@ class ExportService:
         records: list[LeadRecord] = []
         now_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
-        for idx in range(1, len(rows)):
-            row = rows[idx]
+        for values in rows:
+            row = [str(value) if value is not None else "" for value in values]
             if not any(str(c).strip() for c in row):
                 continue
             def get_val(key: str) -> str:
@@ -495,4 +489,4 @@ class ExportService:
 
         return records
 
-# 1.5.2
+# 1.5.3

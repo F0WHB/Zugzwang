@@ -2,6 +2,28 @@
 
 All notable changes and technical release notes for ZUGZWANG are documented in this file.
 
+## 1.5.3
+
+### Unified Obsidian + Emerald UI Redesign
+- **Consistent Obsidian & Emerald Design Language** — Applied the calm dark obsidian canvas paired with `#30D158` emerald accents across Dashboard, Search, Edit, Monitor, Broadcast Send, Settings, Logs, and utility dialogs while preserving dedicated action colors (`CHECK FOR UPDATES`, `SEND ALL TO QUEUE`).
+- **Balanced Settings Workspace** — Expanded the Browser Engine panel (`3:1` against User Agents Pool) and added a live Database Size readout in Application Environment to anchor bottom actions evenly across all three columns.
+- **Broadcast Monitor Header Integration** — Moved `READY` status, `SEND ONE`, `STOP`, `CLEAR ALL`, and `SEND ALL` controls into the Step 3 Broadcast Monitor header for faster campaign operation.
+
+### Results Command Bar, Menus & Lead Inspector
+- **Single-Row Top Command Bar** — Combined the unified counters strip (`Leads`, `Emails`, `Phones`), centered `#ResultsFilterBar` (`Search leads...`, inline filter chips, icon-only reset button), and action buttons (`IMPORT`, `EXPORT`, `ADD TO QUEUE`) into one aligned row.
+- **Native FilterMenu Export Dropdown** — Switched the Export menu from `GlassMenu` to `FilterMenu` to match all filter dropdowns across the app.
+- **Redesigned Lead Details Inspector** — Replaced stacked dark cards and monogram boxes with an app-matched transparent panel, compact editorial header, neutral `VISIT WEBSITE` and `COPY EMAIL` actions, hairline-divided selectable contact rows, and an anchored timestamp footer.
+
+### Facility Intelligence, Cover Letters & Enrichment
+- **Facility Facts Extraction (`FacilityFactsService`)** — Fetches up to 4 subpages per company website, converts HTML to clean plaintext, classifies care facility types (`stationaer`, `ambulant`, `tagespflege`, `krankenhaus`), parses formal `Herr`/`Frau` contacts from Impressum/Kontakt pages, and caches results in SQLite (`facility_text`).
+- **DIN 5008 PDF & Editor Enhancements** — Added street-address deduplication (`clean_street_address`) for generated cover letters, debounced paginated search in the Edit lead list, legacy template cleanup, and `Pflegelando` source support across models and Excel/CSV import/export.
+
+### Search Memory & Stability
+- **Search History & Form Memory Fixes** — Fixed `Ctrl+R` 7-column search history unpack, history deduplication with synchronous load fallback, debounced Search form state persistence, and `FocusOut` save handling.
+- **Persistent Crawl Memory & Process Safety** — Seeded `WebsiteEmailCrawler` from `app_memory.db` (`seed_memory`) across orchestrator and scrapers, updated Playwright CLI resolution (`_find_playwright_command`) to launch via argv cleanly, and hardened SQLite WAL connection closing in `ExportService` and `db_worker`.
+
+---
+
 ## 1.5.2
 
 ### Smart Sender Rotation & Anti-Spam Hardening
@@ -185,4 +207,4 @@ All notable changes and technical release notes for ZUGZWANG are documented in t
 - **Telemetry Noise Reduction** — Aggressively filtered low-level PyPDF warning noise ('Ignoring wrong pointing object') and internal startup traces from user activity streams.
 - **Startup Resource Optimization** — Reduced startup and dashboard refresh pressure to improve Google Maps launch responsiveness and avoid false temporary freeze behavior.
 
-<!-- 1.5.2 -->
+<!-- 1.5.3 -->

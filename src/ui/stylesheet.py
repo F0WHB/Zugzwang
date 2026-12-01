@@ -741,7 +741,7 @@ QProgressBar {
 }
 
 QProgressBar::chunk {
-    background: #0A84FF;
+    background: #30D158;
     border-radius: 999px;
 }
 
@@ -914,7 +914,7 @@ QLabel#BadgeInfo {
 /* --- APPLE AESTHETIC 3.0 (Senior Grade) --- */
 
 QFrame#StepBadge {
-    background: #0A84FF;
+    background: #323230;
     border-radius: 14px;
     border: none;
 }
@@ -936,8 +936,8 @@ QLabel#StepBadgeLabel {
 
 QLabel#BadgeInfo {
     background: transparent;
-    color: #40A4FF;
-    border: 1px solid #40A4FF;
+    color: #56C972;
+    border: 1px solid #56C972;
     padding: 3px 14px;
     border-radius: 11px;
     font-size: 10px;
@@ -996,10 +996,10 @@ QFrame#GlassCard {
 QPushButton#PrimaryAction, 
 PrimaryPushButton,
 QPushButton#btn_send_all {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #40A4FF, stop:1 #0A84FF);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: #30D158;
+    border: 1px solid #30D158;
     border-radius: 20px; /* Full pill */
-    color: #FFFFFF;
+    color: #0D2012;
     font-weight: 700;
     font-size: 13px;
     padding: 10px 24px;
@@ -1008,7 +1008,8 @@ QPushButton#btn_send_all {
 QPushButton#PrimaryAction:hover,
 PrimaryPushButton:hover,
 QPushButton#btn_send_all:hover {
-    background: #40A4FF;
+    background: #57DE76;
+    border-color: #57DE76;
 }
 
 QPushButton#SecondaryAction, 
@@ -1060,7 +1061,7 @@ QLineEdit#StandardInput {
 }
 
 QLineEdit#StandardInput:focus {
-    border: 1px solid #0A84FF;
+    border: 1px solid #30D158;
     background: rgba(255, 255, 255, 0.08);
 }
 
@@ -1091,7 +1092,7 @@ QProgressBar {
 }
 
 QProgressBar::chunk {
-    background: #0A84FF;
+    background: #30D158;
     border-radius: 3px;
 }
 
@@ -1103,11 +1104,11 @@ QPlainTextEdit {
     padding: 12px;
     color: #F2F2F7;
     font-size: 13px;
-    selection-background-color: rgba(10, 132, 255, 0.3);
+    selection-background-color: rgba(48, 209, 88, 0.3);
 }
 
 QPlainTextEdit:focus {
-    border: 1px solid rgba(10, 132, 255, 0.4);
+    border: 1px solid rgba(48, 209, 88, 0.45);
     background: rgba(0, 0, 0, 0.25);
 }
 
@@ -3161,19 +3162,19 @@ QPushButton#btn_reset:hover {
 }
 
 QPushButton#btn_save {
-    background-color: #0A84FF;
+    background-color: #30D158;
     border: none;
     border-radius: 8px;
-    color: #FFFFFF;
+    color: #0D2012;
     height: 36px;
     padding: 0px 18px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 1.6px;
     text-transform: uppercase;
 }
 QPushButton#btn_save:hover {
-    background-color: #409CFF;
+    background-color: #57DE76;
 }
 
 QPushButton#btn_wipe_data {
@@ -3194,4 +3195,4 @@ QPushButton#btn_wipe_data:hover {
 }
 """.replace("__CHEVRON_DOWN__", _CHEVRON_DOWN).replace("__CHEVRON_UP__", _CHEVRON_UP)
 
-# 1.5.2
+# 1.5.3

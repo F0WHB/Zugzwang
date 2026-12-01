@@ -24,13 +24,7 @@ from .toast_system import ToastNotification as InfoBar
 from qframelesswindow import FramelessWindow, TitleBar
 
 from .dashboard_page import DashboardPage
-from .edit_page import EditPage
-from .log_viewer_page import LogViewerPage
-from .monitor_page import MonitorPage
-from .results_page import ResultsPage
-from .search_page import SearchPage
-from .settings_page import SettingsPage
-from .email_sender_page import EmailSenderPage
+from .. import ui
 from .theme import Theme as AppTheme
 from .stylesheet import APP_STYLESHEET
 from .icons import load_icon
@@ -39,7 +33,7 @@ from ..core.config import APP_VERSION, config_manager
 from ..core.events import event_bus
 from ..core.i18n import get_language, is_rtl, tr
 from ..core.logger import get_logger, setup_logging
-from ..core.models import ScrapingJob, SearchConfig
+from ..core.models import LeadRecord, ScrapingJob, SearchConfig
 from ..core.security import LicenseManager
 from ..services.orchestrator import orchestrator
 from ..services.update_service import UpdateService
@@ -71,32 +65,20 @@ class _HeaderButton(QPushButton):
     def __init__(self, text: str, parent=None):
         super().__init__(text, parent)
         self.setCheckable(True)
-        self.setFixedHeight(44)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setFixedHeight(32)
         self.setCursor(Qt.PointingHandCursor)
         self._update_style()
 
     def _update_style(self):
-        active_color = "#FFFFFF"
-        idle_color = AppTheme.TEXT_TERTIARY
-        
-        self.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent;
-                border: none;
-                color: {active_color if self.isChecked() else idle_color};
-                font-family: "PT Root UI", sans-serif;
-                font-size: 12px;
-                letter-spacing: 0.3px;
-                padding: 0 8px;
-            }}
-            QPushButton:hover {{
-                color: #FFFFFF;
-            }}
+        self.setStyleSheet("""
+            QPushButton { color: #B9B9B6; background: transparent; border: 1px solid transparent;
+                          border-radius: 7px; padding: 0 10px; font-size: 13px; font-weight: 550; }
+            QPushButton:hover { color: white; background: #2E2E2D; }
+            QPushButton:checked { color: #FAFAF7; background: #323231; border-color: #494946; }
+            QPushButton:focus { border-color: #BFBFB9; }
+            QPushButton::menu-indicator { image: none; width: 0; }
         """)
-
-    def setChecked(self, checked: bool):
-        super().setChecked(checked)
-        self._update_style()
 
 
 class _Header(QFrame):
@@ -129,7 +111,7 @@ class _CustomTitleBar(TitleBar):
     def __init__(self, parent):
         super().__init__(parent)
         self._is_mac = (sys.platform == "darwin")
-        self.setFixedHeight(38 if self._is_mac else 48)
+        self.setFixedHeight(46 if self._is_mac else 48)
         self.setStyleSheet(f"TitleBar {{ background-color: {_BG}; border-bottom: none; }}")
 
         while self.hBoxLayout.count() > 0:
@@ -138,37 +120,21 @@ class _CustomTitleBar(TitleBar):
 
         self.hBoxLayout.setContentsMargins(0, 0, 0, 0); self.hBoxLayout.setSpacing(0)
 
-        # Left area: Status + Name
-        # On macOS, Apple's native Cocoa traffic lights occupy the first ~66px, so start content at 76px left margin
+        # Left spacer matched to right_area width so nav tabs stay centered
         left_area = QWidget(); left_area.setStyleSheet("background: transparent;")
-        left_layout = QHBoxLayout(left_area)
-        left_layout.setContentsMargins(76 if self._is_mac else 20, 0, 16, 0)
-        left_layout.setSpacing(10)
-        left_layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-
-        self._status_dot = QFrame(); self._status_dot.setFixedSize(8, 8)
-        self._status_dot.setStyleSheet(f"background: {AppTheme.TEXT_TERTIARY}; border-radius: 4px;")
-        left_layout.addWidget(self._status_dot)
-
-        self._name = QLabel("ZUGZWANG")
-        self._name.setStyleSheet(f"color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 700; background: transparent;")
-        left_layout.addWidget(self._name)
-
-        left_area.setFixedWidth(240 if self._is_mac else 220)
+        left_area.setFixedWidth(100 if self._is_mac else 150)
         self.hBoxLayout.addWidget(left_area)
 
-        self.hBoxLayout.addStretch(1)
 
         # Center nav container (to be populated by MainWindow)
         self._center_nav_anchor = QWidget()
         self._center_nav_anchor.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        self.hBoxLayout.addWidget(self._center_nav_anchor)
+        self.hBoxLayout.addWidget(self._center_nav_anchor, 1)
 
-        self.hBoxLayout.addStretch(1)
 
         right_area = QWidget()
         right_area.setStyleSheet("background: transparent;")
-        right_area.setFixedWidth(240 if self._is_mac else 220) # Match left_area for true centering
+        right_area.setFixedWidth(100 if self._is_mac else 150)
         right_layout = QHBoxLayout(right_area)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(0)
@@ -242,15 +208,10 @@ class _CustomTitleBar(TitleBar):
             self._max_btn.setToolTip("Restore" if isMaximized else "Maximize")
 
     def set_status(self, active: bool):
-        color = "#0A84FF" if active else "#48484A"
-        border = "2px solid rgba(10,132,255,0.4)" if active else "none"
-        self._status_dot.setStyleSheet(f"background: {color}; border: {border}; border-radius: 4px;")
+        pass
 
     def set_stats(self, count: int):
-        if count > 0:
-            self._name.setText(f"{count} • ZUGZWANG")
-        else:
-            self._name.setText("ZUGZWANG")
+        pass
 
     def eventFilter(self, obj, event):
         return super().eventFilter(obj, event)
@@ -301,13 +262,13 @@ class MainWindow(FramelessWindow):
         # Registry for delayed initialization
         self._page_instances: dict[int, QWidget] = {0: self.dashboard_page}
         self._page_factories = {
-            1: SearchPage,
-            2: ResultsPage,
-            3: MonitorPage,
-            4: EmailSenderPage,
-            5: SettingsPage,
-            6: LogViewerPage,
-            7: EditPage,
+            1: "SearchPage",
+            2: "ResultsPage",
+            3: "MonitorPage",
+            4: "EmailSenderPage",
+            5: "SettingsPage",
+            6: "LogViewerPage",
+            7: "EditPage",
         }
         
         self._jobs = []
@@ -316,7 +277,11 @@ class MainWindow(FramelessWindow):
         self._startup_upgrade_prompt_pending = False
         self._active_solver_jobs: set[str] = set()
         self._solver_lock = threading.Lock()
-        self._pending_db_summary: tuple[int, int, int] | None = None
+        self._pending_db_records: list[LeadRecord] | None = None
+        self._results_need_sync = True
+        self._received_db_snapshot = False
+        self._db_reload_running = False
+        self._db_reload_requested = False
         self._db_summary_timer = QTimer(self)
         self._db_summary_timer.setSingleShot(True)
         self._db_summary_timer.setInterval(120)
@@ -403,8 +368,11 @@ class MainWindow(FramelessWindow):
             placeholder = QWidget()
             self._stack.addWidget(placeholder)
 
-        for idx, label in self._page_config:
+        from PySide6.QtGui import QKeySequence
+        for position, (idx, label) in enumerate(self._page_config, 1):
             btn = _HeaderButton(label)
+            shortcut = QKeySequence(f"Ctrl+{position}").toString(QKeySequence.NativeText)
+            btn.setToolTip(f"{label} ({shortcut})")
             if idx == 7:
                 btn.clicked.connect(self._open_edit_page)
             else:
@@ -412,33 +380,25 @@ class MainWindow(FramelessWindow):
             self._nav_layout.addWidget(btn)
             self._page_btns[idx] = btn
 
-        self._whats_new_btn = _HeaderButton("?")
-        self._whats_new_btn.setToolTip("What's New in ZUGZWANG (Ctrl+Shift+W)")
-        self._whats_new_btn.setStyleSheet(btn.styleSheet() + "font-weight: bold;")
-        self._whats_new_btn.clicked.connect(self._show_whats_new)
-        self._nav_layout.addWidget(self._whats_new_btn)
-
-        # ── Option 2: The Sponsor Navigation Card (Button) ────────────────
-        self._support_btn = _HeaderButton("💚")
-        self._support_btn.setToolTip("Contact Developer on WhatsApp")
-        self._support_btn.setStyleSheet(btn.styleSheet() + "font-size: 14px; color: #25D366;")
-        self._support_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://wa.me/212663007212?text=slm%20khoya%20khdmt%20b%20app%20dylk%20w%20bghit%20n%20supportik,")))
-        self._nav_layout.addWidget(self._support_btn)
-
-        self._tg_btn = _HeaderButton("💬")
-        self._tg_btn.setToolTip("Join our Telegram Community")
-        self._tg_btn.setStyleSheet(btn.styleSheet() + "font-size: 14px; color: #2AABEE;")
-        self._tg_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://t.me/+OsHHWTSv_bVkZTM0")))
-        self._nav_layout.addWidget(self._tg_btn)
-
+        from .components import GlassMenu
+        help_button = _HeaderButton(tr("nav.help", self._language))
+        help_button.setCheckable(False)
+        help_menu = GlassMenu(parent=help_button)
+        help_menu.addAction(tr("nav.whats_new", self._language), self._show_whats_new)
+        help_menu.addSeparator()
+        help_menu.addAction(tr("nav.contact", self._language), lambda: QDesktopServices.openUrl(
+            QUrl("https://wa.me/212663007212?text=slm%20khoya%20khdmt%20b%20app%20dylk%20w%20bghit%20n%20supportik,")))
+        help_menu.addAction("Telegram", lambda: QDesktopServices.openUrl(QUrl("https://t.me/+OsHHWTSv_bVkZTM0")))
+        help_button.setMenu(help_menu)
+        self._nav_layout.addWidget(help_button)
         self._switch(0)
         # Statistics page sync logic will happen via _on_db_updated
 
     def _switch(self, idx: int):
         # Lazy initialization
-        if idx not in self._page_instances and idx in self._page_factories:
-            page_class = self._page_factories[idx]
-            print(f"[DEBUG] Lazily initializing page {idx}: {page_class.__name__}")
+        first_visit = idx not in self._page_instances
+        if first_visit and idx in self._page_factories:
+            page_class = getattr(ui, self._page_factories[idx])
             instance = page_class()
             self._page_instances[idx] = instance
             
@@ -452,11 +412,11 @@ class MainWindow(FramelessWindow):
             self._wire_lazy_signals(idx, instance)
 
         self._stack.setCurrentIndex(idx)
-        if idx == 2:
+        if idx == 2 and self._results_need_sync:
             results_page = self._page_instances.get(2)
             if results_page:
                 self._sync_results_page(results_page)
-        elif idx == 7:
+        elif idx == 7 and not first_visit:
             edit_page = self._page_instances.get(7)
             if edit_page and hasattr(edit_page, "refresh"):
                 edit_page.refresh()
@@ -465,9 +425,6 @@ class MainWindow(FramelessWindow):
 
     def _open_edit_page(self):
         self._switch(7)
-        edit_page = self._page_instances.get(7)
-        if edit_page and hasattr(edit_page, "refresh"):
-            edit_page.refresh()
 
     def _wire_lazy_signals(self, idx: int, instance: QWidget):
         """Connect signals for pages created on-demand."""
@@ -475,7 +432,6 @@ class MainWindow(FramelessWindow):
             instance.job_requested.connect(self._start_job)
         elif idx == 2: # ResultsPage
             instance.send_emails_to_sender.connect(self._on_send_emails)
-            self._sync_results_page(instance)
         elif idx == 3: # MonitorPage
             instance.scrape_more_requested.connect(self._start_job)
         elif idx == 4: # EmailSenderPage
@@ -601,28 +557,29 @@ class MainWindow(FramelessWindow):
         # Ctrl+, → Settings
         QShortcut(QKeySequence("Ctrl+,"), self, activated=lambda: self._switch(5))
 
-        # Ctrl+N → New Search (switch + clear form)
+        # Ctrl+N → Open Search with the query ready to replace
         def _new_search():
             self._switch(1)
             search_page = self._page_instances.get(1)
-            if search_page and hasattr(search_page, "_clear_form"):
-                search_page._clear_form()
+            if search_page:
+                search_page.focus_query()
         QShortcut(QKeySequence("Ctrl+N"), self, activated=_new_search)
 
         # Ctrl+E → Export (navigate to stats)
         def _export():
             self._switch(2)
             results_page = self._page_instances.get(2)
-            if results_page and hasattr(results_page, "_export_btn"):
-                results_page._export_btn.click()
+            if results_page:
+                results_page._show_export_menu()
         QShortcut(QKeySequence("Ctrl+E"), self, activated=_export)
 
         # Ctrl+F → Focus search bar on stats page
         def _focus_search():
             self._switch(2)
             results_page = self._page_instances.get(2)
-            if results_page and hasattr(results_page, "_search_input"):
-                results_page._search_input.setFocus()
+            if results_page:
+                results_page._search_box.setFocus()
+                results_page._search_box.selectAll()
         QShortcut(QKeySequence("Ctrl+F"), self, activated=_focus_search)
 
         # Ctrl+R → Re-run last search from history
@@ -631,18 +588,21 @@ class MainWindow(FramelessWindow):
             if rows:
                 from ..core.models import SearchConfig, SourceType
                 row = rows[0]
-                _, job_title, city, source, offer_type, _ = row
+                _, job_title, city, source, offer_type, radius, _ = row
                 st_map = {
                     "maps": SourceType.GOOGLE_MAPS,
                     "jobsuche": SourceType.JOBSUCHE,
                     "ausbildung": SourceType.AUSBILDUNG_DE,
                     "aubiplus": SourceType.AUBIPLUS_DE,
+                    "dasoertliche": SourceType.DAS_OERTLICHE,
+                    "azubiyo": SourceType.AZUBIYO,
                 }
                 cfg = SearchConfig(
                     job_title=job_title or "",
                     city=city or "",
                     source_type=st_map.get(source or "maps", SourceType.GOOGLE_MAPS),
                     offer_type=offer_type or "Arbeit",
+                    radius=radius if radius is not None else 25,
                 )
                 self._on_rerun_requested(cfg)
         QShortcut(QKeySequence("Ctrl+R"), self, activated=_rerun_last)
@@ -733,7 +693,7 @@ class MainWindow(FramelessWindow):
         finally:
             self._activation_prompt_open = False
         if LicenseManager.is_active():
-            self._refresh_post_activation_state()
+            self.refresh_license_state()
         return result
 
     def _show_startup_upgrade_prompt(self):
@@ -768,7 +728,7 @@ class MainWindow(FramelessWindow):
                 self._upgrade_prompt_timer.start()
             else:
                 logger.info("[startup] License activated; upgrade reminder timer remains stopped")
-                self._refresh_post_activation_state()
+                self.refresh_license_state()
             
             _show_support()
 
@@ -783,7 +743,7 @@ class MainWindow(FramelessWindow):
         logger.info("[startup] 10-minute upgrade reminder fired")
         self._show_startup_upgrade_prompt()
 
-    def _refresh_post_activation_state(self):
+    def refresh_license_state(self):
         self.dashboard_page.refresh()
 
         settings_page = self._page_instances.get(5)
@@ -803,16 +763,10 @@ class MainWindow(FramelessWindow):
 
     def _catch_up_sync(self):
         """Checks if memory is already loaded and triggers UI sync if so."""
-        from ..services.orchestrator import orchestrator
-        records = orchestrator.get_app_memory_records()
-        if records:
-            print(f"[UI] Catch-up sync found {len(records)} records")
-            self._on_db_updated(records=records)
-        else:
-            # If still empty, maybe it's not loaded at all? 
-            # Force one background load attempt just in case.
-            print("[UI] Catch-up sync: memory empty, requesting background load")
-            self._restore_saved_results()
+        if not self._received_db_snapshot:
+            records = orchestrator.get_app_memory_records()
+            if records:
+                self._on_db_updated(records)
 
     def _on_update_started(self, url: str):
         """Handle 'Update Now' button click from dialog."""
@@ -833,38 +787,51 @@ class MainWindow(FramelessWindow):
     def _restore_saved_results(self) -> None:
         """Load app_memory.db in a background thread via orchestrator."""
         from ..utils.db_worker import run_in_thread
-        from ..services.orchestrator import orchestrator
+        if self._db_reload_running:
+            self._db_reload_requested = True
+            return
+        self._db_reload_running = True
         run_in_thread(
             orchestrator.load_app_memory,
-            on_result=lambda records: self._on_db_updated(records=records or [], _from_restore=True),
-            on_error=lambda err: logger.warning(f"[startup] DB load error: {err}"),
+            on_result=self._on_db_reloaded,
+            on_error=lambda err: logger.warning("DB load error: %s", err),
+            on_finished=self._finish_db_reload,
         )
 
-    def _on_db_updated(self, records=None, **kw):
-        if not records and not kw.get("_from_restore"):
-            from ..utils.db_worker import run_in_thread
-            from ..services.orchestrator import orchestrator
-            run_in_thread(
-                orchestrator.load_app_memory,
-                on_result=lambda recs: self._on_db_updated(records=recs or [], _from_restore=True),
-                on_error=lambda err: logger.warning(f"DB load error: {err}"),
-            )
-            return
+    def _on_db_reloaded(self, records):
+        if not self._db_reload_requested:
+            self._record_db_snapshot(records, reloaded=True)
 
-        records = records or []
-        total_records = len(records)
-        total_emails = sum(1 for r in records if r.email)
-        total_websites = sum(1 for r in records if r.website)
-        self.titleBar.set_stats(total_records)
-        self._pending_db_summary = (total_records, total_emails, total_websites)
-        self._db_summary_timer.start()
+    def _finish_db_reload(self):
+        self._db_reload_running = False
+        if self._db_reload_requested:
+            self._db_reload_requested = False
+            self._restore_saved_results()
+
+    def _on_db_updated(self, records=None, **kw):
+        if records:
+            self._record_db_snapshot(records)
+        else:
+            self._restore_saved_results()
+
+    def _record_db_snapshot(self, records, *, reloaded=False):
+        self._results_need_sync = True
+        if (reloaded or not self._received_db_snapshot) and self._stack.currentIndex() == 2:
+            self._sync_results_page(self._page_instances[2])
+        self._received_db_snapshot = True
+        self._pending_db_records = records
+        if not self._db_summary_timer.isActive():
+            self._db_summary_timer.start()
 
     def _flush_db_summary_update(self) -> None:
-        if not self._pending_db_summary:
+        records = self._pending_db_records
+        self._pending_db_records = None
+        if records is None:
             return
-        total_records, total_emails, total_websites = self._pending_db_summary
-        self._pending_db_summary = None
-        self.dashboard_page.load_summary(total_records, total_emails, total_websites)
+        self.titleBar.set_stats(len(records))
+        self.dashboard_page.load_summary(
+            len(records), sum(1 for r in records if r.email), sum(1 for r in records if r.website)
+        )
 
     def _start_job(self, config: SearchConfig):
         if orchestrator.is_running: return
@@ -1114,23 +1081,14 @@ class MainWindow(FramelessWindow):
 
         threading.Thread(target=run_it, daemon=True).start()
 
-    def _sync_results_page(self, results_page: QWidget, fallback_records=None) -> None:
-        """Sync full historical records from the orchestrator to the Results page."""
-        records = []
-        
-        # Always prefer the full cumulative memory from the orchestrator
+    def _sync_results_page(self, results_page: QWidget) -> None:
         records = orchestrator.get_app_memory_records()
-        
-        # If orchestrator memory is empty but we have fallback records (e.g. from a specific project load)
-        if not records and fallback_records:
-            records = list(fallback_records)
-
-        if records:
-            results_page.load_records(records)
+        results_page.load_records(records)
+        self._results_need_sync = False
 
     def paintEvent(self, e):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(_BG))
         painter.end()
 
-# 1.5.2
+# 1.5.3

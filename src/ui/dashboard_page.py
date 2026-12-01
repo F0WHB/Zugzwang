@@ -47,7 +47,8 @@ class DashboardMetricCard(QFrame):
     def __init__(self, icon: FluentIcon, title: str, value: str = "0", meta: str = "", color: str = "#0A84FF", parent=None):
         super().__init__(parent)
         self._accent = color
-        self.setFixedSize(220, 124) # Match SearchSourceCard exactly
+        self.setFixedHeight(106)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setObjectName("DashboardMetricCard")
         
         # ZUGZWANG Styling: Zinc bg, 12px radii, subtle border
@@ -113,6 +114,8 @@ class DashboardMetricCard(QFrame):
         self.metaLabel.setText(str(meta).upper())
 
     def set_meta_color(self, color: str):
+        if self._accent == color:
+            return
         self._accent = color
         self.metaLabelWrapper.setStyleSheet(
             f"background: transparent; border: 1px solid {self._accent}; border-radius: 8px;"
@@ -247,8 +250,8 @@ class JobTableRow(QFrame):
         b_clr = "#8E8E93"
         
         if status in {"RUNNING", "PAUSED", "PENDING", "QUEUED"}:
-            b_bg = "rgba(10, 132, 255, 0.15)"
-            b_clr = "#0A84FF"
+            b_bg = "rgba(48, 209, 88, 0.15)"
+            b_clr = "#30D158"
         elif status == "COMPLETED":
             b_bg = "rgba(48, 209, 88, 0.15)"
             b_clr = "#30D158"
@@ -406,7 +409,7 @@ class DashboardPage(QWidget):
 
         body = QVBoxLayout(content)
         body.setContentsMargins(32, 24, 32, 32)
-        body.setSpacing(32)
+        body.setSpacing(20)
 
         # ── Header ────────────────────────────────────────────────────────────
         header = QHBoxLayout()
@@ -434,8 +437,8 @@ class DashboardPage(QWidget):
         self.loveBtn.setCursor(Qt.PointingHandCursor)
         self.loveBtn.setStyleSheet("""
             QPushButton {
-                background-color: #30D158;
-                border: none;
+                background-color: #282B31;
+                border: 1px solid #40444E;
                 border-radius: 10px;
                 color: #FFFFFF;
                 height: 36px;
@@ -446,7 +449,7 @@ class DashboardPage(QWidget):
                 letter-spacing: 1.6px;
                 text-transform: uppercase;
             }
-            QPushButton:hover { background-color: #34E25F; }
+            QPushButton:hover { background-color: #343943; }
         """)
         self.loveBtn.clicked.connect(self._open_feedback)
         header.addWidget(self.loveBtn, 0, Qt.AlignVCenter)
@@ -456,19 +459,20 @@ class DashboardPage(QWidget):
         self.newSearchBtn.setCursor(Qt.PointingHandCursor)
         self.newSearchBtn.setStyleSheet("""
             QPushButton {
-                background-color: #0A84FF;
+                background-color: #30D158;
                 border: none;
                 border-radius: 10px;
-                color: white;
+                color: #0D2012;
                 height: 36px;
                 padding: 0 18px;
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 11px;
-                font-weight: 600;
+                font-weight: 700;
                 letter-spacing: 1.6px;
                 text-transform: uppercase;
             }
-            QPushButton:hover { background-color: #409CFF; }
+            QPushButton:hover { background-color: #57DE76; }
+            QPushButton:pressed { background-color: #26B349; }
         """)
         header.addWidget(self.newSearchBtn, 0, Qt.AlignVCenter)
 
@@ -477,18 +481,16 @@ class DashboardPage(QWidget):
         # ── Metrics Grid ──────────────────────────────────────────────────────
         metrics = QHBoxLayout()
         metrics.setSpacing(16)
-        metrics.addStretch(1)
-        self.metric_leads = DashboardMetricCard(FluentIcon.PEOPLE, tr("dashboard.metric.leads", self._language), "0", tr("dashboard.meta.no_data", self._language), color="#0A84FF")
-        self.metric_websites = DashboardMetricCard(FluentIcon.GLOBE, tr("dashboard.metric.websites", self._language), "0", tr("dashboard.meta.live", self._language), color="#5E5CE6")
+        self.metric_leads = DashboardMetricCard(FluentIcon.PEOPLE, tr("dashboard.metric.leads", self._language), "0", tr("dashboard.meta.no_data", self._language), color="#E5E5EA")
+        self.metric_websites = DashboardMetricCard(FluentIcon.GLOBE, tr("dashboard.metric.websites", self._language), "0", tr("dashboard.meta.live", self._language), color="#A1A1AA")
         self.metric_emails = DashboardMetricCard(FluentIcon.MAIL, tr("dashboard.metric.emails", self._language), "0", tr("dashboard.meta.valid", self._language).format(ratio=0), color="#30D158")
         self.metric_active = DashboardMetricCard(FluentIcon.DEVELOPER_TOOLS, tr("dashboard.metric.active", self._language), "0", tr("dashboard.meta.idle", self._language), color="#FF9F0A")
         self.metric_trial = TrialStatusCard(self._language)
-        metrics.addWidget(self.metric_leads)
-        metrics.addWidget(self.metric_websites)
-        metrics.addWidget(self.metric_emails)
-        metrics.addWidget(self.metric_active)
-        metrics.addWidget(self.metric_trial)
-        metrics.addStretch(1)
+        metrics.addWidget(self.metric_leads, 1)
+        metrics.addWidget(self.metric_websites, 1)
+        metrics.addWidget(self.metric_emails, 1)
+        metrics.addWidget(self.metric_active, 1)
+        metrics.addWidget(self.metric_trial, 1)
         body.addLayout(metrics)
 
         # ── Lower Split Pane ──────────────────────────────────────────────────
@@ -583,8 +585,8 @@ class DashboardPage(QWidget):
         event_bridge.job_failed.connect(self._on_job_update)
         event_bridge.job_cancelled.connect(self._on_job_update)
         event_bridge.job_log.connect(self._on_job_log)
-        event_bridge.export_completed.connect(self._on_export_event)
-        event_bridge.export_failed.connect(self._on_export_event)
+        event_bridge.export_completed.connect(self._on_export_completed)
+        event_bridge.export_failed.connect(self._on_export_failed)
         event_bridge.job_progress.connect(self._throttled_refresh_stats)
         event_bridge.job_result.connect(self._on_live_result)
 
@@ -646,15 +648,12 @@ class DashboardPage(QWidget):
         if name:
             self._record_activity(tr("dashboard.activity.found", self._language).format(name=str(name)[:40]))
 
-    def _on_export_event(self, **kwargs):
-        fmt = str(kwargs.get("format", "")).upper()
-        count = kwargs.get("count")
-        error = kwargs.get("error", "")
-        if error:
-            self._record_activity(tr("dashboard.activity.export_failed", self._language).format(fmt=fmt))
-        else:
-            suffix = f" | {count} records" if count is not None else ""
-            self._record_activity(tr("dashboard.activity.export_done", self._language).format(fmt=fmt, suffix=suffix))
+    def _on_export_completed(self, fmt: str, path: str, count: int):
+        self._record_activity(tr("dashboard.activity.export_done", self._language).format(
+            fmt=fmt.upper(), suffix=f" | {count} records"))
+
+    def _on_export_failed(self, fmt: str, error: str):
+        self._record_activity(tr("dashboard.activity.export_failed", self._language).format(fmt=fmt.upper()))
 
     def refresh(self, jobs: list[ScrapingJob] = None):
         """Unified refresh: update with new jobs list OR just refresh stats/trial."""
@@ -719,7 +718,7 @@ class DashboardPage(QWidget):
         self.metric_active.set_value(f"{active_jobs}")
         self.metric_active.set_title(tr("dashboard.metric.active", self._language))
         self.metric_active.set_meta(tr("dashboard.meta.running", self._language) if active_jobs else tr("dashboard.meta.idle", self._language))
-        self.metric_active.set_meta_color("#0A84FF" if active_jobs > 0 else "#8E8E93")
+        self.metric_active.set_meta_color("#30D158" if active_jobs > 0 else "#8E8E93")
 
         if hasattr(self, 'metric_trial'):
             self.metric_trial._refresh()
@@ -850,4 +849,4 @@ class DashboardPage(QWidget):
             else:
                 label.parentWidget().hide()
 
-# 1.5.2
+# 1.5.3

@@ -441,16 +441,16 @@ class SenderPoolDialog(QDialog):
         self.btn_add.setCursor(Qt.PointingHandCursor)
         self.btn_add.setStyleSheet("""
             QPushButton {
-                background: #0A84FF;
-                color: #FFFFFF;
+                background: #30D158;
+                color: #0D2012;
                 border: none;
                 border-radius: 7px;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
-                font-weight: 600;
+                font-weight: 700;
             }
             QPushButton:hover {
-                background: #0071E3;
+                background: #57DE76;
             }
         """)
         self.btn_add.clicked.connect(self._on_add_account)
@@ -483,16 +483,16 @@ class SenderPoolDialog(QDialog):
         btn_done.setCursor(Qt.PointingHandCursor)
         btn_done.setStyleSheet("""
             QPushButton {
-                background: #0A84FF;
+                background: #30D158;
                 border: none;
-                color: #FFFFFF;
+                color: #0D2012;
                 border-radius: 8px;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 700;
             }
             QPushButton:hover {
-                background: #0071E3;
+                background: #57DE76;
             }
         """)
         btn_done.clicked.connect(self.accept)
@@ -513,7 +513,7 @@ class SenderPoolDialog(QDialog):
                 font-size: 12px;
             }
             QLineEdit:focus {
-                border-color: #0A84FF;
+                border-color: #30D158;
             }
         """
 
@@ -583,4 +583,4 @@ class SenderPoolDialog(QDialog):
         self.input_name.clear()
         self._load_accounts_ui()
 
-# 1.5.2
+# 1.5.3

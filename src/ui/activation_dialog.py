@@ -119,7 +119,7 @@ class ActivationDialog(QDialog):
             row.setContentsMargins(0, 0, 0, 0)
             
             chk = QLabel("✓")
-            chk.setStyleSheet("color: #0A84FF; background: transparent; font-family: '-apple-system', sans-serif; font-size: 14px; font-weight: 300; letter-spacing: 0px;")
+            chk.setStyleSheet("color: #30D158; background: transparent; font-family: '-apple-system', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0px;")
             
             lbl = QLabel(text)
             lbl.setStyleSheet("color: #EBEBF0; background: transparent; font-family: '-apple-system', 'SF Pro Text', sans-serif; font-size: 14px; font-weight: 400; letter-spacing: 0px; line-height: 1.4;")
@@ -163,7 +163,7 @@ class ActivationDialog(QDialog):
                 outline: none;
             }
             QLineEdit:focus { 
-                border: 1px solid #0A84FF;
+                border: 1px solid #30D158;
                 background: #1C1C1E;
                 outline: none;
             }
@@ -265,26 +265,26 @@ class ActivationDialog(QDialog):
         self.activate_btn.setProperty("isValid", False)
         self.activate_btn.setStyleSheet("""
             QPushButton {
-                background: rgba(10, 132, 255, 0.15);
-                color: rgba(10, 132, 255, 0.5);
+                background: rgba(48, 209, 88, 0.14);
+                color: rgba(48, 209, 88, 0.5);
                 border: none;
                 border-radius: 10px;
                 font-family: "-apple-system", "SF Pro Text", sans-serif;
-                font-size: 15px; font-weight: 500;
+                font-size: 15px; font-weight: 600;
                 letter-spacing: 0px;
                 text-transform: none;
                 padding: 0 20px;
             }
             QPushButton:disabled {
-                background: rgba(10, 132, 255, 0.15);
-                color: rgba(10, 132, 255, 0.5);
+                background: rgba(48, 209, 88, 0.14);
+                color: rgba(48, 209, 88, 0.5);
             }
             QPushButton[isValid="true"] {
-                background: #0A84FF;
-                color: #FFFFFF;
+                background: #30D158;
+                color: #0D2012;
             }
             QPushButton[isValid="true"]:hover { 
-                background: #0070DF; 
+                background: #57DE76; 
             }
         """)
         self.activate_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -362,4 +362,4 @@ class ActivationDialog(QDialog):
             self.reject()
         super().keyPressEvent(event)
 
-# 1.5.2
+# 1.5.3

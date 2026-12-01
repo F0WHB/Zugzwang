@@ -16,8 +16,9 @@ _SHORTCUTS = {
     "Navigation": [
         ("Ctrl+1", "Dashboard"),
         ("Ctrl+2", "Search"),
-        ("Ctrl+3", "Statistics"),
-        ("Ctrl+4", "Edit Letters"),
+        ("Ctrl+3", "Results"),
+        ("Ctrl+4", "Letters"),
+        ("Alt+1…9", "Switch profile in Letters"),
         ("Ctrl+5", "Monitor"),
         ("Ctrl+6", "Send Messages"),
         ("Ctrl+7", "Settings"),
@@ -25,7 +26,7 @@ _SHORTCUTS = {
         ("Ctrl+,", "Settings (quick)"),
     ],
     "Actions": [
-        ("Ctrl+N", "New Search (clear form)"),
+        ("Ctrl+N", "Open search and focus the query"),
         ("Ctrl+E", "Export results"),
         ("Ctrl+R", "Re-run last search"),
         ("Esc", "Stop active job"),
@@ -101,7 +102,7 @@ class ShortcutHelpDialog(QDialog):
                 key_pill.setStyleSheet("""
                     QLabel {
                         background: #2C2C2E; border-radius: 6px;
-                        color: #0A84FF; font-family: 'Menlo', 'Menlo', monospace;
+                        color: #56C972; font-family: 'Menlo', 'Menlo', monospace;
                         font-size: 12px; font-weight: 600;
                         padding: 0 8px;
                     }
@@ -155,4 +156,4 @@ class ShortcutHelpDialog(QDialog):
             self.move(event.globalPos() - self._drag_pos)
             event.accept()
 
-# 1.5.2
+# 1.5.3

@@ -1997,7 +1997,7 @@ class JobsucheScraper:
                 c_emails, c_phone, c_source, _, c_contact = await self.crawler.find_all_contact_info(
                     website,
                     company_name=record.company_name,
-                    bypass_cache=False,
+                    bypass_cache=self.config.bypass_cache,
                 )
                 if c_emails and not record.email:
                     record.email = c_emails[0]
@@ -3051,4 +3051,4 @@ class JobsucheScraper:
             self.config.country,
         ]))
 
-# 1.5.2
+# 1.5.3

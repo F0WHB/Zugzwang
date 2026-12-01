@@ -187,10 +187,10 @@ if sys.platform == 'darwin':
         info_plist={
             'CFBundleName': 'ZUGZWANG',
             'CFBundleDisplayName': 'ZUGZWANG',
-            'CFBundleVersion': '2',
-            'CFBundleShortVersionString': '1.5.2',
+            'CFBundleVersion': '3',
+            'CFBundleShortVersionString': '1.5.3',
             'NSHighResolutionCapable': 'True',
         },
     )
 
-# 1.5.2
+# 1.5.3

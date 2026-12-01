@@ -65,13 +65,14 @@ class RecipientItem(QListWidgetItem):
         self.email = email
         self.status = "pending" # pending, sending, success, failed
         self.setText(email)
-        self.setSizeHint(QSize(0, 24))
+        self.setSizeHint(QSize(0, 29))
         self.setFlags(self.flags() | Qt.ItemIsEditable)
 
     def setData(self, role, value):
         super().setData(role, value)
         if role in (Qt.DisplayRole, Qt.EditRole):
             self.email = str(value or "").strip()
+            self.setToolTip(self.email)
 
 
 class RecipientDelegate(QStyledItemDelegate):
@@ -84,7 +85,7 @@ class RecipientDelegate(QStyledItemDelegate):
             painter.save()
             painter.setRenderHint(QPainter.Antialiasing)
             painter.fillRect(rect, row_background)
-            painter.setBrush(QColor(10, 132, 255, 40) if option.state & QStyle.State_Selected else QColor(255, 255, 255, 10))
+            painter.setBrush(QColor(48, 209, 88, 36) if option.state & QStyle.State_Selected else QColor(255, 255, 255, 10))
             painter.setPen(Qt.NoPen)
             painter.drawRoundedRect(rect, 6, 6)
             painter.setPen(separator_color)
@@ -98,7 +99,7 @@ class RecipientDelegate(QStyledItemDelegate):
 
         # Hover / Selected bg
         if option.state & QStyle.State_Selected:
-            painter.setBrush(QColor(10, 132, 255, 40))
+            painter.setBrush(QColor(48, 209, 88, 36))
         elif option.state & QStyle.State_MouseOver:
             painter.setBrush(QColor(255, 255, 255, 10))
         else:
@@ -114,7 +115,7 @@ class RecipientDelegate(QStyledItemDelegate):
         painter.setPen(QColor("#FFFFFF"))
         font = option.font
         font.setFamily("Menlo")
-        font.setPointSize(9.0)
+        font.setPointSizeF(10.0)
         
         # Cross out already sent
         # Attempt to find history on the widget itself or its parent (EmailSenderPage)
@@ -130,10 +131,11 @@ class RecipientDelegate(QStyledItemDelegate):
         
         painter.setFont(font)
         painter.setClipRect(rect.adjusted(36, 0, -12, 0))
+        text_rect = rect.adjusted(36, 0, -12, 0)
         painter.drawText(
-            rect.adjusted(36, 0, -12, 0),
+            text_rect,
             Qt.AlignLeft | Qt.AlignVCenter | Qt.TextSingleLine,
-            email,
+            painter.fontMetrics().elidedText(email, Qt.ElideMiddle, text_rect.width()),
         )
         painter.setClipping(False)
         
@@ -156,11 +158,11 @@ class RecipientDelegate(QStyledItemDelegate):
         editor.setStyleSheet("""
             QLineEdit {
                 background: #1A1A1A;
-                border: 1px solid rgba(10, 132, 255, 0.75);
+                border: 1px solid rgba(48, 209, 88, 0.75);
                 border-radius: 6px;
                 color: #FFFFFF;
                 padding: 0 8px;
-                selection-background-color: rgba(10, 132, 255, 140);
+                selection-background-color: rgba(48, 209, 88, 110);
                 selection-color: #FFFFFF;
             }
         """)
@@ -351,7 +353,7 @@ class ManualRecipientDialog(QDialog):
                 padding: 0 12px;
             }
             QLineEdit:focus {
-                border: 1px solid #0A84FF;
+                border: 1px solid #30D158;
             }
         """)
         self._email_input.returnPressed.connect(self._submit)
@@ -392,16 +394,16 @@ class ManualRecipientDialog(QDialog):
         add_btn.setCursor(Qt.PointingHandCursor)
         add_btn.setStyleSheet("""
             QPushButton {
-                background: #0A84FF;
+                background: #30D158;
                 border: none;
                 border-radius: 10px;
-                color: #FFFFFF;
+                color: #0D2012;
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 12px;
                 font-weight: 700;
                 letter-spacing: 1px;
             }
-            QPushButton:hover { background: #409CFF; }
+            QPushButton:hover { background: #57DE76; }
         """)
         add_btn.clicked.connect(self._submit)
 
@@ -813,7 +815,7 @@ class EmailSenderPage(QWidget):
                 background: #2C2C2E;
                 border: 0.5px solid #3A3A3C;
                 border-radius: 6px;
-                color: #0A84FF;
+                color: #56C972;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 11px;
                 font-weight: 600;
@@ -821,7 +823,7 @@ class EmailSenderPage(QWidget):
             }
             QPushButton:hover {
                 background: #3A3A3C;
-                border: 0.5px solid #0A84FF;
+                border: 0.5px solid #30D158;
                 color: #FFFFFF;
             }
         """)
@@ -865,7 +867,8 @@ class EmailSenderPage(QWidget):
         self._btn_send_all.setStyleSheet(Theme.zugzwang_primary_button())
         ab_hl.addWidget(self._btn_send_all)
 
-        self._card3 = self._step_card("3", tr("send.step3.title", self._language), self._build_monitor_section(), header_widget=action_buttons)
+        monitor = self._build_monitor_section()
+        self._card3 = self._step_card("3", tr("send.step3.title", self._language), monitor, header_widget=action_buttons)
         self._card3.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self._card3.setMinimumWidth(0)
         self._card3.setMinimumHeight(0)
@@ -892,7 +895,7 @@ class EmailSenderPage(QWidget):
         badge = QLabel(num)
         badge.setFixedSize(20, 20)
         badge.setAlignment(Qt.AlignCenter)
-        badge.setStyleSheet("color: white; background: #0A84FF; border-radius: 10px; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 11px;")
+        badge.setStyleSheet("color: #F1F1ED; background: #323230; border-radius: 10px; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 11px;")
         hdr.addWidget(badge)
         hdr.addSpacing(12)
 
@@ -1371,7 +1374,7 @@ class EmailSenderPage(QWidget):
         
         rec_h.addWidget(actions_group, 0, Qt.AlignVCenter)
         
-        self._rec_count.setStyleSheet("color: #0A84FF; font-family: 'PT Root UI', monospace; font-size: 11px; font-weight: 600; background: transparent;")
+        self._rec_count.setStyleSheet("color: #56C972; font-family: 'PT Root UI', monospace; font-size: 11px; font-weight: 600; background: transparent;")
         layout.addWidget(rec_widget)
 
         # Side-by-Side Monitor Area (Grid for perfect 50/50 split)
@@ -1391,7 +1394,7 @@ class EmailSenderPage(QWidget):
         lbl_rec.setFixedHeight(32)
         lbl_rec_row.addWidget(lbl_rec)
         
-        self._rec_count.setStyleSheet("color: #0A84FF; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent;")
+        self._rec_count.setStyleSheet("color: #56C972; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent;")
         lbl_rec_row.addWidget(self._rec_count)
         lbl_rec_row.addStretch(1)
         
@@ -1576,7 +1579,7 @@ class EmailSenderPage(QWidget):
                 font-weight: 500;
             }
             LineEdit:focus {
-                border: 1px solid #0A84FF;
+                border: 1px solid #30D158;
                 background-color: #2C2C2E;
             }
             LineEdit:disabled {
@@ -1601,7 +1604,7 @@ class EmailSenderPage(QWidget):
                 font-weight: 500;
             }
             PlainTextEdit:focus, QPlainTextEdit:focus, TextEdit:focus, QTextEdit:focus {
-                border: 1px solid #0A84FF;
+                border: 1px solid #30D158;
                 background-color: #2C2C2E;
             }
         """)
@@ -2400,68 +2403,43 @@ class EmailSenderPage(QWidget):
         unique_emails = list(dict.fromkeys(valid_emails))
         exact_dups = len(valid_emails) - len(unique_emails)
         
-        # Step 3: Domain-level deduplication for corporate domains
-        # (Exclude free public webmail providers where different individuals share the same domain)
-        PUBLIC_DOMAINS = {
-            "gmail.com", "googlemail.com", "gmx.de", "gmx.net", "gmx.at", "gmx.ch",
-            "web.de", "t-online.de", "freenet.de", "posteo.de", "posteo.net",
-            "yahoo.com", "yahoo.de", "outlook.com", "outlook.de", "hotmail.com", "hotmail.de",
-            "live.com", "live.de", "icloud.com", "me.com", "mac.com", "mail.de", "arcor.de",
-            "1und1.de", "vodafone.de", "proton.me", "protonmail.com", "zoho.com",
-            "diakonie.de", "caritas.de", "awo.de", "drk.de", "johanniter.de", "malteser.de",
-            "asb.de", "lebenshilfe.de", "paritaetischer.de", "redcross.de", "dmsg.de",
-        }
-        
-        def _email_rank(e: str) -> int:
-            user = e.lower().split("@")[0]
-            if any(user.startswith(p) for p in ("bewerbung", "bewerber", "jobs", "job", "karriere", "personal", "recruiting", "hr")):
-                return 0
-            if any(user.startswith(p) for p in ("kontakt", "contact", "info", "office", "leitung", "zentrale", "empfang")):
-                return 1
-            return 2
-            
-        domain_best: dict[str, str] = {}
-        final_list = []
-        domain_dups = 0
-        
-        for email in unique_emails:
-            parts = email.split("@", 1)
-            if len(parts) != 2:
-                continue
-            dom = parts[1].lower()
-            if dom in PUBLIC_DOMAINS:
-                final_list.append(email)
-            else:
-                if dom not in domain_best:
-                    domain_best[dom] = email
-                    final_list.append(email)
-                else:
-                    domain_dups += 1
-                    prev_best = domain_best[dom]
-                    if _email_rank(email) < _email_rank(prev_best):
-                        domain_best[dom] = email
-                        final_list[final_list.index(prev_best)] = email
+        # Different people and departments at one organisation may have the
+        # same domain.  A shared domain is not a duplicate; retain every
+        # distinct address and remove only exact email duplicates.
+        final_list = unique_emails
 
         if len(final_list) < len(emails):
             self._set_recipients(final_list)
             details = []
             if exact_dups > 0: details.append(f"{exact_dups} exact duplicate(s)")
-            if domain_dups > 0: details.append(f"{domain_dups} same-company duplicate(s)")
             if invalid_removed > 0: details.append(f"{invalid_removed} invalid/admin email(s)")
             self._on_log(f"Cleaned queue: Removed {', '.join(details)}. {len(final_list)} verified leads remaining.", "SUCCESS")
         else:
-            self._on_log("Queue is clean and deduplicated (no duplicate companies found).", "INFO")
+            self._on_log("Queue is clean and deduplicated (no exact duplicate addresses found).", "INFO")
 
     def _on_stop(self):
+        if not self._sending or self._stop_requested:
+            return
         self._stop_requested = True
+        self._btn_stop.setEnabled(False)
+        self._btn_stop.setText("STOPPING…")
+        self._status_badge.setText("STOPPING…")
         self._on_log("Stop requested by user...", "WARNING")
-        # Aggressive Stop: Force close the connection in background to avoid freezing UI
+        # Interrupt an in-progress SMTP command as well as the normal pacing
+        # sleep.  SMTP.close() alone may leave a socket operation waiting until
+        # its timeout, which made cancelling a batch appear to freeze the UI.
         srv = self._active_server
         self._active_server = None
         if srv:
             import threading
             def _close_socket():
                 try:
+                    sock = getattr(srv, "sock", None)
+                    if sock is not None:
+                        try:
+                            sock.shutdown(socket.SHUT_RDWR)
+                        except OSError:
+                            pass
                     srv.close()
                 except Exception:
                     pass
@@ -2596,7 +2574,7 @@ class EmailSenderPage(QWidget):
                 padding: 8px 20px 8px 12px;
                 border-radius: 6px;
             }
-            QMenu::item:selected { background: #0A84FF; }
+            QMenu::item:selected { background: #36583D; color: #FFFFFF; }
             QMenu::separator { height: 1px; background: #3A3A3C; margin: 4px 0; }
         """)
         from qfluentwidgets import FluentIcon
@@ -2643,7 +2621,7 @@ class EmailSenderPage(QWidget):
             }
             QLineEdit:focus {
                 background: rgba(44, 44, 46, 0.7);
-                border: 1px solid #0A84FF;
+                border: 1px solid #30D158;
             }
         """)
         
@@ -2876,6 +2854,7 @@ class EmailSenderPage(QWidget):
         self._btn_send_all.setEnabled(not sending)
         self._btn_send_one.setEnabled(not sending)
         self._btn_stop.setEnabled(sending)
+        self._btn_stop.setText(tr("send.button.stop", self._language))
 
         self._status_badge.setText("SENDING" if sending else "READY")
 
@@ -3026,40 +3005,8 @@ class EmailSenderPage(QWidget):
         if invalid_domain_count > 0:
             self._log(f"🛡️ Protected Sender Score: Automatically filtered out {invalid_domain_count} unreachable/invalid email address(es).", "WARNING")
 
-        # Anti-Spam Guard: deduplicate multiple corporate emails sharing the same company domain
-        PUBLIC_WEBMAIL_DOMAINS = {
-            "gmail.com", "googlemail.com", "gmx.de", "gmx.net", "gmx.at", "gmx.ch",
-            "web.de", "t-online.de", "freenet.de", "posteo.de", "posteo.net",
-            "yahoo.com", "yahoo.de", "outlook.com", "outlook.de", "hotmail.com", "hotmail.de",
-            "live.com", "live.de", "icloud.com", "me.com", "mac.com", "mail.de", "arcor.de",
-            "1und1.de", "vodafone.de", "proton.me", "protonmail.com", "zoho.com",
-            "diakonie.de", "caritas.de", "awo.de", "drk.de", "johanniter.de", "malteser.de",
-            "asb.de", "lebenshilfe.de", "paritaetischer.de", "redcross.de", "dmsg.de",
-        }
-        seen_domains: set[str] = set()
-        deduped_recipients = []
-        domain_dups_count = 0
-
-        for rec in recipients:
-            parts = rec.split("@", 1)
-            if len(parts) == 2:
-                dom = parts[1].lower()
-                if dom in PUBLIC_WEBMAIL_DOMAINS:
-                    deduped_recipients.append(rec)
-                elif dom in seen_domains:
-                    domain_dups_count += 1
-                else:
-                    seen_domains.add(dom)
-                    deduped_recipients.append(rec)
-            else:
-                deduped_recipients.append(rec)
-
-        if domain_dups_count > 0:
-            self._log(
-                f"🛡️ Anti-Spam Guard: Filtered out {domain_dups_count} duplicate address(es) sharing the same company domain to protect deliverability.",
-                "INFO"
-            )
-        recipients = deduped_recipients
+        # The editable queue already removes exact duplicate addresses.  Do
+        # not drop valid contacts merely because they share a company domain.
             
         if not recipients:
             self._log("No new recipients to email. Broadcast finished.", "SUCCESS")
@@ -3928,7 +3875,9 @@ class EmailSenderPage(QWidget):
         except ValueError:
             raise ValueError(f"Invalid SMTP Port: '{port_txt}'. Must be a number.")
 
-        timeout = 300
+        # A short bounded SMTP timeout makes a stopped broadcast recover even
+        # when cancellation happens while a connection or server reply stalls.
+        timeout = 30
         # Auto-select protocol: port 465 = Implicit SSL; everything else = plain+STARTTLS
         use_implicit_ssl = (port == 465)
         try:
@@ -4139,4 +4088,4 @@ class EmailSenderPage(QWidget):
 
     # End of class
 
-# 1.5.2
+# 1.5.3

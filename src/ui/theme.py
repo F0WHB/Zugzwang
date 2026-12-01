@@ -17,16 +17,16 @@ class Theme:
     # Border / Separators
     BORDER_LIGHT   = "rgba(255, 255, 255, 0.14)"
     BORDER_SUBTLE  = "rgba(255, 255, 255, 0.08)"    
-    # Accents
-    ACCENT_PRIMARY   = "#0A84FF" # macOS vibrant blue
-    ACCENT_HOVER     = "#007AFF"
+    # Accents (Clean ChatGPT-inspired emerald on obsidian dark)
+    ACCENT_PRIMARY   = "#30D158"
+    ACCENT_HOVER     = "#57DE76"
     ACCENT_SECONDARY = "rgba(255, 255, 255, 0.1)"
     
     # Status
     SUCCESS        = "#30D158"
     DANGER         = "#FF453A"
     WARNING        = "#FF9F0A"
-    INFO           = "#0A84FF"
+    INFO           = "#56C972"
     
     # Typography
     TEXT_PRIMARY   = "#FFFFFF"
@@ -66,7 +66,7 @@ class Theme:
         """
 
     @staticmethod
-    def vibrant_glow(color: str = "#0A84FF", opacity: float = 0.3) -> str:
+    def vibrant_glow(color: str = "#30D158", opacity: float = 0.3) -> str:
         # Helper for QGraphicsDropShadowEffect settings
         return f"rgba({QColor(color).red()}, {QColor(color).green()}, {QColor(color).blue()}, {opacity})"
 
@@ -76,13 +76,13 @@ class Theme:
 
     @staticmethod
     def zugzwang_button() -> str:
-        """Canonical ZUGZWANG button (Secondary/Reset) — borderless, 10px radius."""
+        """Canonical ZUGZWANG secondary button — clean matte charcoal."""
         return f"""
             QPushButton {{
-                background: #2C2C2E;
-                border: none;
+                background: #242424;
+                border: 1px solid #3A3A3C;
                 border-radius: {Theme.RADIUS_BUTTON}px;
-                color: #FFFFFF;
+                color: #E5E5EA;
                 font-family: 'PT Root UI';
                 font-weight: 600;
                 font-size: 12px;
@@ -91,31 +91,32 @@ class Theme:
                 padding: 0 18px;
             }}
             QPushButton:hover {{
-                background: #3A3A3C;
+                background: #30302F;
+                border-color: #50504E;
             }}
-            QPushButton:pressed {{ background: #252525; }}
-            QPushButton:disabled {{ color: #444444; background: #252525; }}
+            QPushButton:pressed {{ background: #1E1E1E; }}
+            QPushButton:disabled {{ color: #525256; background: #1F1F21; border-color: #2C2C2E; }}
         """
 
     @staticmethod
     def zugzwang_primary_button() -> str:
-        """ZUGZWANG primary CTA button (#0A84FF)."""
+        """ZUGZWANG primary CTA button (#30D158 emerald)."""
         return f"""
             QPushButton {{
-                background: #0A84FF;
-                border: none;
+                background: #30D158;
+                border: 1px solid #30D158;
                 border-radius: {Theme.RADIUS_BUTTON}px;
-                color: #FFFFFF;
+                color: #0D2012;
                 font-family: 'PT Root UI';
-                font-weight: 600;
+                font-weight: 700;
                 font-size: 12px;
                 letter-spacing: 1.6px;
                 text-transform: uppercase;
                 padding: 0 18px;
             }}
-            QPushButton:hover {{ background: #409CFF; }}
-            QPushButton:pressed {{ background: #005CC8; }}
-            QPushButton:disabled {{ background: #1C3D6B; color: #636366; }}
+            QPushButton:hover {{ background: #57DE76; border-color: #57DE76; }}
+            QPushButton:pressed {{ background: #26B349; border-color: #26B349; }}
+            QPushButton:disabled {{ background: #30342F; color: #8A8D88; border-color: #414440; }}
         """
 
     @staticmethod
@@ -351,16 +352,16 @@ class Theme:
 
             /* Primary Action Button Specifier (if applied via property or class) */
             PrimaryPushButton {{
-                background: #0A84FF;
-                border: none;
+                background: #30D158;
+                border: 1px solid #30D158;
                 border-radius: {Theme.RADIUS_BUTTON}px;
-                color: #FFFFFF;
-                font-weight: 600;
+                color: #0D2012;
+                font-weight: 700;
                 font-size: 12px;
             }}
-            PrimaryPushButton:hover {{ background: #409CFF; }}
-            PrimaryPushButton:pressed {{ background: #005CC8; }}
-            PrimaryPushButton:disabled {{ background: #1C3D6B; color: #636366; }}
+            PrimaryPushButton:hover {{ background: #57DE76; border-color: #57DE76; }}
+            PrimaryPushButton:pressed {{ background: #26B349; border-color: #26B349; }}
+            PrimaryPushButton:disabled {{ background: #30342F; color: #8A8D88; border-color: #414440; }}
 
             /* Text Inputs */
             LineEdit, QLineEdit {{
@@ -371,7 +372,7 @@ class Theme:
                 padding: 0 12px;
                 font-size: 13px;
                 font-family: 'PT Root UI';
-                selection-background-color: {Theme.ACCENT_PRIMARY};
+                selection-background-color: #36583D;
             }}
             LineEdit:focus, QLineEdit:focus {{
                 border: 1px solid {Theme.ACCENT_PRIMARY};
@@ -392,7 +393,7 @@ class Theme:
                 color: #FFFFFF;
                 font-size: 13px;
                 font-family: 'PT Root UI';
-                selection-background-color: {Theme.ACCENT_PRIMARY};
+                selection-background-color: #36583D;
             }}
             TextEdit:focus, PlainTextEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {{
                 border: 1px solid {Theme.ACCENT_PRIMARY};
@@ -472,4 +473,4 @@ class Theme:
             }}
         """
 
-# 1.5.2
+# 1.5.3

@@ -298,7 +298,11 @@ class DasOertlicheScraper:
                             logger.debug(f"[{self.job_id}] Failed to fetch detail page {detail_url}: {detail_exc}")
                     
                     if not email and website and self.crawler and self.config.scrape_emails:
-                        crawled_email, source, socials = await self.crawler.find_email(website, company_name=company_name)
+                        crawled_email, source, socials = await self.crawler.find_email(
+                            website,
+                            company_name=company_name,
+                            bypass_cache=self.config.bypass_cache,
+                        )
                         if crawled_email:
                             email = crawled_email
                             logger.debug(f"[{self.job_id}] Found email via crawler for {company_name}: {crawled_email}")
@@ -355,4 +359,4 @@ class DasOertlicheScraper:
             except Exception:
                 pass  # Browser may have already crashed (e.g. SSL/TLS driver error)
 
-# 1.5.2
+# 1.5.3

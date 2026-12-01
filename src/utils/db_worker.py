@@ -106,6 +106,7 @@ def run_in_thread(
     def _cleanup():
         _pinned_signals.discard(worker.signals)
         _active_workers.discard(worker)
+        worker.signals.deleteLater()
         if on_finished is not None:
             on_finished()
             
@@ -114,4 +115,4 @@ def run_in_thread(
     QThreadPool.globalInstance().start(worker)
     return worker
 
-# 1.5.2
+# 1.5.3

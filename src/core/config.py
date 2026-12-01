@@ -19,8 +19,8 @@ from .models import AppSettings
 logger = logging.getLogger(__name__)
 
 APP_NAME = "ZUGZWANG"
-APP_VERSION = "1.5.2"
-APP_BUILD = 2
+APP_VERSION = "1.5.3"
+APP_BUILD = 3
 APP_AUTHOR = "ZUGZWANG"
 
 
@@ -119,6 +119,7 @@ class ConfigManager(QObject):
         if self._upgrade_state_reset_applied:
             self._save_sync()
         self._search_history_cache = []
+        self._history_loaded = False
         self._initialized = True
         
         # Initial history load in background
@@ -321,19 +322,35 @@ class ConfigManager(QObject):
         try:
             conn = self._get_db()
             with conn:
-                # Insert new entry
-                conn.execute(
-                    "INSERT INTO search_history (job_title, city, source, offer_type, radius) VALUES (?, ?, ?, ?, ?)",
-                    (job_title, city, source, offer_type, radius)
-                )
+                existing = conn.execute(
+                    "SELECT id FROM search_history "
+                    "WHERE LOWER(TRIM(COALESCE(job_title, ''))) = LOWER(TRIM(?)) "
+                    "AND LOWER(TRIM(COALESCE(city, ''))) = LOWER(TRIM(?)) "
+                    "AND COALESCE(source, '') = ? "
+                    "AND COALESCE(offer_type, '') = ? "
+                    "AND COALESCE(radius, 25) = ? "
+                    "ORDER BY is_saved DESC, timestamp DESC LIMIT 1",
+                    (job_title, city, source, offer_type, radius),
+                ).fetchone()
+                if existing:
+                    conn.execute(
+                        "UPDATE search_history SET timestamp = CURRENT_TIMESTAMP WHERE id = ?",
+                        (existing[0],),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO search_history (job_title, city, source, offer_type, radius) VALUES (?, ?, ?, ?, ?)",
+                        (job_title, city, source, offer_type, radius),
+                    )
                 # Prune: keep only 10 most recent unsaved entries
                 conn.execute("""
                     DELETE FROM search_history WHERE is_saved = 0 AND id NOT IN (
                         SELECT id FROM search_history WHERE is_saved = 0
-                        ORDER BY timestamp DESC LIMIT 10
+                        ORDER BY timestamp DESC, id DESC LIMIT 10
                     )
                 """)
             conn.close()
+            self._refresh_history_cache_sync()
         except Exception as e:
             logger.warning(f"Failed to save search history: {e}")
 
@@ -347,6 +364,7 @@ class ConfigManager(QObject):
                 "ORDER BY is_saved DESC, timestamp DESC LIMIT 20"
             )
             self._search_history_cache = cursor.fetchall()
+            self._history_loaded = True
             conn.close()
             # Signal UI that data changed
             self.history_updated.emit()
@@ -354,7 +372,9 @@ class ConfigManager(QObject):
             logger.warning(f"Failed to refresh history cache: {e}")
 
     def get_search_history(self) -> list:
-        """Return cached search history (non-blocking)."""
+        """Return cached search history (loading once synchronously if needed)."""
+        if not getattr(self, "_history_loaded", False):
+            self._refresh_history_cache_sync()
         return list(self._search_history_cache)
 
     def toggle_saved(self, history_id: int) -> None:
@@ -456,4 +476,4 @@ class ConfigManager(QObject):
 # Global singleton access
 config_manager = ConfigManager()
 
-# 1.5.2
+# 1.5.3

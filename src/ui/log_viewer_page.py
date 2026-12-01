@@ -8,6 +8,7 @@ from src.ui.toast_system import ToastNotification
 
 import queue
 from datetime import datetime
+from collections import deque
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve
@@ -64,6 +65,8 @@ class LogViewerPage(QWidget):
     def __init__(self):
         super().__init__()
         self._all_logs: list = []  # tuples: (dt, timestamp, level, name, message)
+        self._visible_count = 0
+        self._oldest_visible = None
         self._pending_logs: queue.Queue = queue.Queue()
         self._session_start: datetime = datetime.now()  # for LAST SESSION filter
         self._language = get_language(config_manager.settings.app_language)
@@ -74,7 +77,6 @@ class LogViewerPage(QWidget):
         self._timer = QTimer(self)
         self._timer.setInterval(100)
         self._timer.timeout.connect(self._drain_log_queue)
-        self._timer.start()
 
     # ── UI Construction ───────────────────────────────────────────────────────
 
@@ -104,7 +106,7 @@ class LogViewerPage(QWidget):
                 font-size: 13px;
                 padding: 0 10px;
             }
-            SearchLineEdit:focus { border-color: #0A84FF; }
+            SearchLineEdit:focus { border-color: #30D158; }
         """)
         ctrl_row.addWidget(self._search_input)
 
@@ -267,10 +269,20 @@ class LogViewerPage(QWidget):
         self._pulse_timer = QTimer(self)
         self._pulse_timer.setInterval(800)
         self._pulse_timer.timeout.connect(self._pulse_dot)
-        self._pulse_timer.start()
         self._pulse_state = True
 
     # ── Pulse animation ───────────────────────────────────────────────────────
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._drain_log_queue()
+        self._timer.start()
+        self._pulse_timer.start()
+
+    def hideEvent(self, event):
+        self._pulse_timer.stop()
+        self._timer.stop()
+        super().hideEvent(event)
 
     def _pulse_dot(self):
         self._pulse_state = not self._pulse_state
@@ -285,16 +297,20 @@ class LogViewerPage(QWidget):
         self._pending_logs.put((now, timestamp, str(level), str(name), str(message)))
 
     def _drain_log_queue(self) -> None:
-        changed = False
-        while not self._pending_logs.empty():
+        batch = []
+        for _ in range(250):
             try:
-                item = self._pending_logs.get_nowait()
+                batch.append(self._pending_logs.get_nowait())
             except queue.Empty:
                 break
-            self._all_logs.append(item)
-            changed = True
-        if changed:
-            self._apply_filter()
+        if batch:
+            first_batch = not self._all_logs
+            self._all_logs.extend(batch)
+            cutoff = self._time_cutoff()
+            if first_batch or (cutoff and self._oldest_visible and self._oldest_visible < cutoff):
+                self._apply_filter()
+            else:
+                self._render_entries(batch, cutoff)
 
     def _time_cutoff(self):
         """Return cutoff datetime or None for ALL TIME."""
@@ -318,13 +334,24 @@ class LogViewerPage(QWidget):
         from ..core.config import get_logs_dir
         log_file = get_logs_dir() / f"zugzwang_{datetime.now().strftime('%Y%m%d')}.log"
         if not log_file.exists():
+            self._apply_filter()
             return
             
         try:
-            content = log_file.read_text(encoding="utf-8")
-            lines = content.splitlines()[-200:] # Last 200 lines
+            with log_file.open("rb") as stream:
+                end = stream.seek(0, 2)
+                chunks = deque()
+                newlines = 0
+                while end and newlines <= 200:
+                    size = min(end, 16384)
+                    end -= size
+                    stream.seek(end)
+                    chunk = stream.read(size)
+                    chunks.appendleft(chunk)
+                    newlines += chunk.count(b"\n")
+            lines = b"".join(chunks).splitlines()[-200:]
             for line in lines:
-                parts = line.split("|", 3)
+                parts = line.decode("utf-8", errors="replace").split("|", 3)
                 if len(parts) == 4:
                     ts_str = parts[0].strip()
                     lvl = parts[1].strip()
@@ -392,40 +419,43 @@ class LogViewerPage(QWidget):
         self._apply_filter()
 
     def _apply_filter(self):
-        self._log_view.clear()
-        search   = self._search_input.text().strip().lower()
+        self._visible_count = 0
+        self._oldest_visible = None
+        self._log_view.setHtml(self._empty_state_html())
+        self._entries_label.setText(tr("logs.badge.entries", self._language).format(count=0))
+        self._render_entries(self._all_logs, self._time_cutoff())
+
+    def _render_entries(self, entries, cutoff):
+        search = self._search_input.text().strip().lower()
         selected = self._selected_level()
-        cutoff   = self._time_cutoff()
-        visible_count = 0
-
-        if not self._all_logs:
-            self._log_view.setHtml(self._empty_state_html())
-            self._entries_label.setText(tr("logs.badge.entries", self._language).format(count=0))
-            return
-
-        html_blocks = []
-        for entry in self._all_logs:
-            dt, timestamp, level, name, message = entry
+        blocks = []
+        for dt, timestamp, level, name, message in entries:
             if cutoff and dt < cutoff:
                 continue
-            haystack = " ".join([timestamp, level, name, message]).lower()
             if selected and level.upper() != selected:
                 continue
-            if search and search not in haystack:
+            if search and search not in " ".join((timestamp, level, name, message)).lower():
                 continue
-            visible_count += 1
-            html_blocks.append(self._format_entry(timestamp, level, name, message))
+            blocks.append(self._format_entry(timestamp, level, name, message))
+            if self._oldest_visible is None or dt < self._oldest_visible:
+                self._oldest_visible = dt
 
-        if not html_blocks:
-            self._log_view.setHtml(self._empty_state_html())
+        if not blocks:
+            return
+        scrollbar = self._log_view.verticalScrollBar()
+        at_bottom = self._visible_count == 0 or scrollbar.value() >= scrollbar.maximum() - 1
+        previous_position = scrollbar.value()
+        html = "".join(blocks)
+        if self._visible_count == 0:
+            self._log_view.setHtml(html)
         else:
-            self._log_view.setHtml(
-                '<div style="font-family: Menlo, Cascadia Code, Consolas, monospace; '
-                'font-size: 12px; line-height: 1.7;">'
-                + "".join(html_blocks) + "</div>"
-            )
-        self._entries_label.setText(tr("logs.badge.entries", self._language).format(count=visible_count))
-        self._scroll_to_bottom()
+            self._log_view.append(html)
+        self._visible_count += len(blocks)
+        self._entries_label.setText(tr("logs.badge.entries", self._language).format(count=self._visible_count))
+        if at_bottom:
+            self._scroll_to_bottom()
+        else:
+            scrollbar.setValue(previous_position)
 
     def _selected_level(self) -> str:
         idx = getattr(self, '_current_level_idx', 0)
@@ -444,36 +474,43 @@ class LogViewerPage(QWidget):
         )
         return (
             '<div style="padding:2px 0; white-space:pre-wrap;">'
-            f'<span style="color:#636366;">{timestamp}</span>'
+            f'<span style="color:#A6ABB8;">{timestamp}</span>'
             f'&nbsp;&nbsp;{lvl_badge}&nbsp;&nbsp;'
-            f'<span style="color:#48484A;">[{safe_name}]</span>&nbsp;'
+            f'<span style="color:#A7ABB7;">[{safe_name}]</span>&nbsp;'
             f'<span style="color:#D1D1D6;">{safe_msg}</span>'
             "</div>"
         )
 
     def _empty_state_html(self) -> str:
+        filtered = bool(self._all_logs)
+        title = tr("logs.no_match" if filtered else "logs.empty.title", self._language)
+        detail = tr("logs.adjust_filter" if filtered else "logs.empty.subtitle", self._language)
         return f"""
         <div style="display:flex; flex-direction:column; align-items:center;
                     justify-content:center; height:200px; text-align:center;
                     padding-top: 60px;">
-            <div style="font-size:32px; color:#3A3A3C; margin-bottom:10px;">⌘</div>
-            <div style="color:#48484A; font-family:'PT Root UI',sans-serif; font-size:13px;">
-                {tr("logs.empty.title", self._language)}
+            <div style="font-size:32px; color:#969EAB; margin-bottom:10px;">⌘</div>
+            <div style="color:#A7ABB7; font-family:'PT Root UI',sans-serif; font-size:13px;">
+                {title}
             </div>
-            <div style="color:#3A3A3C; font-family:'PT Root UI',sans-serif; font-size:11px;
+            <div style="color:#969EAB; font-family:'PT Root UI',sans-serif; font-size:11px;
                         margin-top:4px;">
-                {tr("logs.empty.subtitle", self._language)}
+                {detail}
             </div>
         </div>
         """
 
     def _clear(self):
         self._all_logs.clear()
-        self._log_view.setHtml(self._empty_state_html())
-        self._entries_label.setText(tr("logs.badge.entries", self._language).format(count=0))
+        while True:
+            try:
+                self._pending_logs.get_nowait()
+            except queue.Empty:
+                break
+        self._apply_filter()
 
     def _export_logs(self):
-        if not self._all_logs:
+        if not self._all_logs and self._pending_logs.empty():
             ToastNotification.warning("No Logs", "No logs available to export.", parent=self)
             return
         default_name = f"logs_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
@@ -481,11 +518,19 @@ class LogViewerPage(QWidget):
             self, "Export Logs", str(Path.home() / default_name), "Text Files (*.txt)"
         )
         if path:
-            lines = [f"{ts} | {lv} | {nm} | {msg}" for _dt, ts, lv, nm, msg in self._all_logs]
-            Path(path).write_text("\n".join(lines), encoding="utf-8")
+            # Include arrivals queued while the dialog was open, even when
+            # rendering a long backlog is spread across several timer ticks.
+            pending_count = self._pending_logs.qsize()
+            pending = [self._pending_logs.get_nowait() for _ in range(pending_count)]
+            self._all_logs.extend(pending)
+            if pending:
+                self._apply_filter()
+            with Path(path).open("w", encoding="utf-8") as stream:
+                for _dt, ts, lv, nm, msg in self._all_logs:
+                    stream.write(f"{ts} | {lv} | {nm} | {msg}\n")
 
     def _scroll_to_bottom(self):
         scrollbar = self._log_view.verticalScrollBar()
         scrollbar.setValue(scrollbar.maximum())
 
-# 1.5.2
+# 1.5.3

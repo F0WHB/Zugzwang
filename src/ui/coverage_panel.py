@@ -1,438 +1,201 @@
-from PySide6.QtCore import Qt, Signal, QTimer
+"""Searchable coverage of German cities for the selected source."""
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QFrame, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea,
-    QWidget, QPushButton, QScrollBar, QSizePolicy,
+    QAbstractItemView, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QSizePolicy, QListView, QToolButton, QVBoxLayout,
 )
-from qfluentwidgets import LineEdit
 
-from .components import FlowLayout
-from ..core.locations import GERMAN_CITIES_BY_STATE, ALL_CITIES
+from .components import MacComboBox
+from .theme import Theme
 from ..core.i18n import tr
+from ..core.locations import ALL_CITIES, GERMAN_CITIES_BY_STATE
 
-# Single shared QSS driven by a dynamic "covered" property.
-_CHIP_QSS = """
-    QPushButton[covered="true"] {
-        background: #0A84FF;
-        border: 1px solid #0A84FF;
-        border-radius: 12px;
-        color: #FFFFFF;
-        font-family: 'PT Root UI', sans-serif;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 4px 12px;
-        outline: none;
-    }
-    QPushButton[covered="true"]:focus {
-        border: 1px solid #0A84FF;
-        outline: none;
-    }
-    QPushButton[covered="active"] {
-        background: rgba(10, 132, 255, 0.25);
-        border: 1.5px solid #0A84FF;
-        border-radius: 12px;
-        color: #0A84FF;
-        font-family: 'PT Root UI', sans-serif;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 4px 12px;
-        outline: none;
-    }
-    QPushButton[covered="false"] {
-        background: transparent;
-        border: 1px solid #8E8E93;
-        border-radius: 12px;
-        color: #8E8E93;
-        font-family: 'PT Root UI', sans-serif;
-        font-size: 12px;
-        padding: 4px 12px;
-        outline: none;
-    }
-    QPushButton[covered="false"]:focus {
-        border: 1px solid #8E8E93;
-        outline: none;
-    }
-    QPushButton[covered="false"]:hover {
-        border-color: #EBEBF5;
-        color: #EBEBF5;
-    }
-"""
 
-# Scroll height = 7 chip rows × 28px + 6 row-gaps × 8px + state-label 18px + label-gap 8px
-_SCROLL_HEIGHT = 7 * 28 + 6 * 8 + 18 + 8  # = 274px
+def city_keys(text):
+    text = text.strip().casefold()
+    return (text.replace("ä", "a").replace("ö", "o").replace("ü", "u"),
+            text.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue"))
+
+
+class CityCoverageModel(QAbstractListModel):
+    def __init__(self, language, font, parent):
+        super().__init__(parent)
+        self.labels = [tr(key, language) for key in ("coverage.pending", "coverage.done", "coverage.active")]
+        self.cities = [(city, state, city_keys(city), city_keys(state))
+                       for state, cities in sorted(GERMAN_CITIES_BY_STATE.items()) for city in sorted(cities)]
+        metrics = QFontMetrics(font)
+        self.pill_sizes = {city: QSize(min(300, metrics.horizontalAdvance(city) + 52), 30)
+                           for city in ALL_CITIES}
+        self.rows = self.cities
+        self.covered = set()
+        self.active = set()
+        self.preview = False
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.rows)
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid():
+            return None
+        if role == Qt.SizeHintRole:
+            return QSize(80, 30) if self.preview else self.pill_sizes[self.rows[index.row()][0]]
+        if self.preview:
+            return "••••" if role == Qt.DisplayRole else None
+        city, state, keys, _ = self.rows[index.row()]
+        status = 2 if self.active.intersection(keys) else int(bool(self.covered.intersection(keys)))
+        if role == Qt.DisplayRole:
+            return ("", "✓  ", "●  ")[status] + city
+        if role in (Qt.AccessibleTextRole, Qt.ToolTipRole):
+            return f"{city} · {state} · {self.labels[status]}"
+        if role == Qt.ForegroundRole:
+            return QColor(("#D5D5CF", "#78DA8D", "#F6C372")[status])
+        return None
+
+    def filter(self, text, state):
+        parts = city_keys(text)
+        self.beginResetModel()
+        if self.preview:
+            self.rows = self.cities[:5]
+        elif text.strip() or state:
+            self.rows = [row for row in self.cities if (not state or state == row[1]) and
+                         (not text.strip() or any(part in key for part in parts for key in (*row[2], *row[3])))]
+        else:
+            self.rows = self.cities
+        self.endResetModel()
+
+    def refresh_status(self):
+        if self.rows:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.rows) - 1, 0),
+                                  [Qt.DisplayRole, Qt.ForegroundRole, Qt.ToolTipRole, Qt.AccessibleTextRole])
 
 
 class CoverageTrackerPanel(QFrame):
-    """
-    Scrollable panel showing coverage of German settlements.
-    Clicking a settlement emits city_clicked which auto-fills search parameters.
-
-    Grid construction is deferred and batched so it never freezes the UI.
-    The header shows a live "COVERAGE · <Bundesland>" indicator as the user scrolls.
-    """
     city_clicked = Signal(str)
+    expanded_changed = Signal(bool)
 
-    def __init__(self, language: str, parent=None):
+    def __init__(self, language, parent=None):
         super().__init__(parent)
-        self.setObjectName("CoverageTrackerPanel")
         self._language = language
-        
-        from ..core.i18n import tr
-        
-        self.setStyleSheet(
-            """
-            QFrame#CoverageTrackerPanel {
-                background: #1C1C1E;
-                border: 2px solid #3A3A3C;
-                border-radius: 12px;
-            }
-            """
-            + _CHIP_QSS
-        )
-
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(16, 6, 16, 6)
-        main_layout.setSpacing(8)
-
-        # ── Header ───────────────────────────────────────────────────────────
-        header = QHBoxLayout()
-        header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(0)
-
-        self._title_label = QLabel(tr("coverage.title", self._language).upper())
-        self._title_label.setStyleSheet(
-            "color: #8E8E93; font-family: 'PT Root UI', sans-serif; "
-            "font-size: 11px; font-weight: 700; letter-spacing: 0.5px;"
-        )
-
-        # Muted secondary state indicator — hidden until build completes
-        self._state_indicator = QLabel("")
-        self._state_indicator.setStyleSheet(
-            "color: #636366; font-family: 'PT Root UI', sans-serif; "
-            "font-size: 11px; font-weight: 500; letter-spacing: 0.5px;"
-        )
-        self._state_indicator.setVisible(False)
-
-        total = len(ALL_CITIES)
-        self._summary_label = QLabel(tr("coverage.summary", self._language).format(covered=0, total=total))
-        self._summary_label.setStyleSheet(
-            "color: #EBEBF5; font-family: 'PT Root UI', sans-serif; "
-            "font-size: 13px; font-weight: 500;"
-        )
-
-        self._search_box = LineEdit()
-        self._search_box.setPlaceholderText(tr("coverage.search.placeholder", self._language))
-        self._search_box.setFixedWidth(160)
-        self._search_box.setFixedHeight(28)
-        if hasattr(self._search_box, "setCustomFocusedBorderColor"):
-            from PySide6.QtGui import QColor
-            self._search_box.setCustomFocusedBorderColor(QColor(0,0,0,0), QColor(0,0,0,0))
-        self._search_box.setStyleSheet("""
-            LineEdit {
-                background-color: #252528;
-                border: 1px solid #2C2C2E;
-                border-radius: 8px;
-                color: #FFFFFF;
-                padding-left: 10px;
-                padding-top: 2px;
-                padding-bottom: 2px;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 13px;
-                font-weight: 500;
-            }
-            LineEdit:focus {
-                border: 1px solid #0A84FF;
-                background-color: #2C2C2E;
-            }
-            LineEdit:disabled {
-                background-color: #1C1C1E;
-                color: #636366;
-            }
+        self.setObjectName("CityCoverage")
+        self.setStyleSheet("""
+            QFrame#CityCoverage { background: #1C1C1E; border: 1px solid #41413E; border-radius: 10px; }
+            QToolButton { background: transparent; border: 1px solid transparent; border-radius: 5px;
+                          color: #D0D0CB; padding: 4px; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+            QToolButton:hover { background: #313130; }
+            QToolButton:focus, QLineEdit:focus { border: 1px solid #C0C0B9; }
+            QLineEdit, QComboBox { background: #272726; color: #E5E5DF; border: 1px solid #454541;
+                                   border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+            QListView#CoverageCities { background: transparent; border: 1px solid transparent; outline: 0; }
+            QListView#CoverageCities::item { background: transparent; border: 1px solid #575753;
+                                             border-radius: 12px; margin: 2px 3px; padding: 2px 8px; }
+            QListView#CoverageCities::item:hover { background: #30302D; border-color: #8A8A83; }
+            QListView#CoverageCities::item:selected { background: #2B392D; border-color: #72CA84; color: white; }
         """)
-        self._search_box.textChanged.connect(self._on_search_changed)
-
-        header.addWidget(self._title_label)
-        header.addWidget(self._state_indicator)
-        header.addStretch(1)
-        header.addWidget(self._search_box)
-        header.addSpacing(8)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(4)
+        header = QHBoxLayout()
+        self._toggle = QToolButton()
+        self._toggle.setCheckable(True)
+        self._toggle.setChecked(True)
+        self._toggle.setText(tr("coverage.title", language).upper())
+        self._toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self._toggle.setCursor(Qt.PointingHandCursor)
+        header.addWidget(self._toggle)
+        self._summary_label = QLabel()
+        self._summary_label.setStyleSheet("color: #B5B5AF; background: transparent; border: none;")
         header.addWidget(self._summary_label)
-        main_layout.addLayout(header)
+        header.addStretch()
+        self._regions = MacComboBox(accent=Theme.SUCCESS)
+        self._regions.addItem(tr("coverage.all_states", language), "")
+        for state in sorted(GERMAN_CITIES_BY_STATE):
+            self._regions.addItem(state, state)
+        self._regions.setAccessibleName(tr("coverage.state", language))
+        header.addWidget(self._regions)
+        self._search_box = QLineEdit()
+        self._search_box.setPlaceholderText(tr("coverage.search.placeholder", language))
+        self._search_box.setAccessibleName(self._search_box.placeholderText())
+        self._search_box.setClearButtonEnabled(True)
+        self._search_box.setFixedHeight(34)
+        self._search_box.setFixedWidth(218)
+        header.addWidget(self._search_box)
+        layout.addLayout(header)
 
-        # ── City Scroll Area ─────────────────────────────────────────────────
-        self._scroll = QScrollArea()
-        self._scroll.setWidgetResizable(True)
-        self._scroll.setFrameShape(QFrame.NoFrame)
-        self._scroll.setMinimumHeight(120)  # Allow shrinking if window is small
-        self._scroll.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.MinimumExpanding)
-        # Make the scroll area background transparent so the panel's own
-        # #1C1C1E background shows through the bottom margin gap.
-        self._scroll.setStyleSheet(
-            "QScrollArea { background: transparent; border: none; }"
-            "QScrollArea > QWidget { background: transparent; }"
-        )
+        self._cities = QListView()
+        self._cities.setAttribute(Qt.WA_MacShowFocusRect, False)
+        self._cities.ensurePolished()
+        self.model = CityCoverageModel(language, self._cities.font(), self)
+        self._cities.setObjectName("CoverageCities")
+        self._cities.setModel(self.model)
+        self._cities.setAccessibleName(self._toggle.text())
+        self._cities.setFlow(QListView.LeftToRight)
+        self._cities.setWrapping(True)
+        self._cities.setResizeMode(QListView.Adjust)
+        self._cities.setMovement(QListView.Static)
+        self._cities.setLayoutMode(QListView.Batched)
+        self._cities.setBatchSize(256)
+        self._cities.setSelectionMode(QAbstractItemView.SingleSelection)
+        self._cities.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self._cities.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._cities.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self._cities.clicked.connect(self._pick)
+        for key in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space):
+            shortcut = QShortcut(QKeySequence(key), self._cities, context=Qt.WidgetShortcut)
+            shortcut.activated.connect(lambda: self._pick(self._cities.currentIndex()))
+        layout.addWidget(self._cities)
+        self._empty = QLabel(tr("coverage.no_matches", language))
+        self._empty.setAlignment(Qt.AlignCenter)
+        layout.addWidget(self._empty)
+        self._toggle.toggled.connect(self._update_view)
+        self._toggle.toggled.connect(self.expanded_changed)
+        self._search_box.textChanged.connect(self._filter)
+        self._regions.currentIndexChanged.connect(self._filter)
+        self.set_covered_cities(set())
+        self._update_view()
 
-        # Direct placement — the main_layout's 10px bottom contentsMargin
-        # creates the visible gap between the scroll area and the panel border.
-        main_layout.addWidget(self._scroll)
+    def _pick(self, index):
+        if index.isValid() and self.isEnabled() and not self.model.preview:
+            self.city_clicked.emit(self.model.rows[index.row()][0])
 
-        self._content = QWidget()
-        self._scroll.setWidget(self._content)
-        self._content_layout = QVBoxLayout(self._content)
-        self._content_layout.setContentsMargins(0, 0, 0, 24)
-        self._content_layout.setSpacing(16)
-        self._content_layout.setAlignment(Qt.AlignTop)
+    def _filter(self):
+        self.model.filter(self._search_box.text(), self._regions.currentData())
+        self._update_view()
 
-        # Connect scroll position → live Bundesland indicator
-        self._scroll.verticalScrollBar().valueChanged.connect(self._on_scroll)
+    def is_expanded(self):
+        return self._toggle.isChecked()
 
-        # State tracking
-        self._chip_buttons: dict[str, QPushButton] = {}
-        # (state_name, state_container_widget, [chip_buttons])
-        self._state_containers: list[tuple[str, QWidget, list[QPushButton]]] = []
-        self._chip_normalized: dict[str, str] = {}
-        self._pending_covered: set[str] | None = None
-        self._active_city: str | None = None
-
-        # Deferred build — one Bundesland per timer tick keeps UI responsive.
-        self._build_queue = sorted(GERMAN_CITIES_BY_STATE.items())
-        self._build_index = 0
-        self._build_timer = QTimer(self)
-        self._build_timer.setInterval(0)
-        self._build_timer.timeout.connect(self._build_next_state)
-        self._build_timer.start()
+    def _update_view(self):
+        expanded = self._toggle.isChecked()
+        self._toggle.setArrowType(Qt.DownArrow if expanded else
+                                  (Qt.LeftArrow if self.layoutDirection() == Qt.RightToLeft else Qt.RightArrow))
+        self._cities.setVisible(expanded and bool(self.model.rows))
+        self._empty.setVisible(expanded and not self.model.rows)
+        self._search_box.setVisible(expanded)
+        self._regions.setVisible(expanded)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding if expanded else QSizePolicy.Fixed)
+        self.setMinimumHeight(130 if expanded else 0)
+        self.setMaximumHeight(16777215 if expanded else self.sizeHint().height())
 
     def reload_full_coverage(self, preview_mode=False):
-        """Rebuilds the entire coverage panel with full data (or redacted preview data)."""
-        self._is_preview_mode = preview_mode
-        
-        # Stop existing build
-        self._build_timer.stop()
-        self._chip_buttons.clear()
-        self._state_containers.clear()
-        self._chip_normalized.clear()
-        
-        # Clear content layout
-        while self._content_layout.count():
-            item = self._content_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-                
-        # Restart build queue
-        self._build_queue = sorted(GERMAN_CITIES_BY_STATE.items())
-        self._build_index = 0
-        self._build_timer.start(0)
+        self.model.preview = preview_mode
+        if preview_mode:
+            self._toggle.setChecked(True)
+        self._filter()
 
-    # ── Deferred grid construction ───────────────────────────────────────────
-
-    def _build_next_state(self):
-        """Build one Bundesland worth of chips per timer tick."""
-        if self._build_index >= len(self._build_queue):
-            self._build_timer.stop()
-            if self._pending_covered is not None:
-                self.set_covered_cities(self._pending_covered)
-                self._pending_covered = None
-            # Show initial state label once the first section is visible
-            self._on_scroll(self._scroll.verticalScrollBar().value())
-            return
-
-        state, cities = self._build_queue[self._build_index]
-        self._build_index += 1
-
-        # In preview mode, stop early so the widget remains small enough for QGraphicsBlurEffect to render
-        if getattr(self, '_is_preview_mode', False) and self._build_index >= 2:
-            self._build_queue = [] # Force stop on next tick
-
-        state_container = QWidget()
-        state_layout = QVBoxLayout(state_container)
-        # 10px bottom margin ensures the last chip row of every state group
-        # always has visible breathing room before the viewport edge — works at
-        # every scroll position, not just the absolute bottom of all content.
-        state_layout.setContentsMargins(0, 0, 0, 10)
-        state_layout.setSpacing(8)
-
-        state_lbl = QLabel(state.upper())
-        state_lbl.setStyleSheet(
-            "color: #8E8E93; font-family: 'PT Root UI', sans-serif; "
-            "font-size: 10px; font-weight: 600; letter-spacing: 0.5px;"
-        )
-        state_layout.addWidget(state_lbl)
-
-        flow_container = QWidget()
-        flow_layout = FlowLayout(flow_container, margin=0, hSpacing=8, vSpacing=8)
-
-        state_chips: list[QPushButton] = []
-        is_preview = getattr(self, '_is_preview_mode', False)
-        for city in sorted(cities):
-            display_text = city if not is_preview else "•••••••••"
-            btn = QPushButton(display_text)
-            btn.setCursor(Qt.PointingHandCursor)
-            btn.setProperty("covered", "false")
-            btn.clicked.connect(lambda _, c=city: self.city_clicked.emit(c))
-            flow_layout.addWidget(btn)
-
-            self._chip_buttons[city] = btn
-            self._chip_normalized[city] = self._normalize(city)
-            state_chips.append(btn)
-
-        state_layout.addWidget(flow_container)
-        self._content_layout.addWidget(state_container)
-        self._state_containers.append((state, state_container, state_chips))
-
-    # ── Helpers ──────────────────────────────────────────────────────────────
-
-    @staticmethod
-    def _normalize(s: str) -> tuple[str, str]:
-        s = s.lower()
-        stripped = s.replace("ä", "a").replace("ö", "o").replace("ü", "u").replace("ß", "ss")
-        expanded = s.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
-        return (stripped, expanded)
-
-    # ── Slots ────────────────────────────────────────────────────────────────
-
-    def _on_scroll(self, scroll_y: int):
-        """
-        Update the state indicator in the header to whichever Bundesland group
-        is at/just above the visible viewport top. Cheap O(n_states) check
-        against cached widget positions — no layout re-queries needed.
-        """
-        viewport_top = scroll_y  # scroll value == content-y of the viewport top
-
-        # Walk states in reverse order so we find the last one whose top is
-        # still at-or-above the viewport top.
-        current_state = None
-        for state, container, _ in self._state_containers:
-            if not container.isVisible():
-                continue
-            container_y = container.pos().y()
-            if container_y <= viewport_top:
-                current_state = state
-
-        if current_state:
-            self._state_indicator.setText(f" · {current_state.upper()}")
-            self._state_indicator.setVisible(True)
-        else:
-            self._state_indicator.setVisible(False)
-
-    def _on_search_changed(self, text: str):
-        was_empty = not getattr(self, '_last_search_text', "")
-        is_empty = not text
-        
-        query_stripped, query_expanded = self._normalize(text)
-        
-        for state, state_container, chips in self._state_containers:
-            state_stripped, state_expanded = self._normalize(state)
-            state_match = (
-                not text or 
-                query_stripped in state_stripped or 
-                query_expanded in state_expanded
-            )
-            visible = 0
-            
-            # Get the FlowLayout managing the chips
-            flow_layout = chips[0].parentWidget().layout() if chips else None
-            if flow_layout:
-                flow_layout.setEnabled(False)
-                
-            for btn in chips:
-                # Default to current text if not yet normalized (though it always should be)
-                c_norm = self._chip_normalized.get(btn.text(), (btn.text().lower(), btn.text().lower()))
-                
-                show = state_match or (
-                    query_stripped in c_norm[0] or 
-                    query_expanded in c_norm[1]
-                )
-                if btn.isVisible() != show:
-                    btn.setVisible(show)
-                if show:
-                    visible += 1
-                    
-            if flow_layout:
-                flow_layout.setEnabled(True)
-                flow_layout.invalidate()
-                if chips:
-                    chips[0].parentWidget().updateGeometry()
-                
-            if state_container.isVisible() != (visible > 0):
-                state_container.setVisible(visible > 0)
-                
-        if not is_empty:
-            self._last_visible_chip = None
-            for _, _, chips in self._state_containers:
-                for btn in chips:
-                    if btn.isVisible():
-                        self._last_visible_chip = btn
-                        break
-                if self._last_visible_chip:
+    def set_active_city(self, city):
+        self.model.active = set(city_keys(city)) if city else set()
+        self.model.refresh_status()
+        if city and not self.model.preview:
+            for row, item in enumerate(self.model.rows):
+                if self.model.active.intersection(item[2]):
+                    self._cities.scrollTo(self.model.index(row, 0))
                     break
-        elif is_empty and not was_empty:
-            target_chip = getattr(self, '_last_visible_chip', None)
-            if target_chip:
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(10, lambda: self._scroll.ensureWidgetVisible(target_chip, 50, 50))
 
-        self._last_search_text = text
+    def set_covered_cities(self, covered_cities):
+        self.model.covered = set(covered_cities)
+        count = len({city for city, _, keys, _ in self.model.cities if self.model.covered.intersection(keys)})
+        self._summary_label.setText(tr("coverage.summary", self._language).format(covered=count, total=len(ALL_CITIES)))
+        self.model.refresh_status()
 
-        # Reset indicator to top-most visible state after filter changes
-        self._on_scroll(self._scroll.verticalScrollBar().value())
-
-    def set_active_city(self, city: str | None) -> None:
-        """
-        Highlight the city currently being scraped with a pulsing-blue outline state.
-        Pass None to clear the active highlight (e.g. when a job completes).
-        """
-        # Clear previous active city chip
-        if self._active_city and self._active_city in self._chip_buttons:
-            prev_btn = self._chip_buttons[self._active_city]
-            # Revert to covered/false based on stored covered state
-            prev_val = "true" if self._active_city in (self._pending_covered or set()) else "false"
-            if prev_btn.property("covered") == "active":
-                prev_btn.setProperty("covered", prev_val)
-                self.style().unpolish(prev_btn)
-                self.style().polish(prev_btn)
-
-        self._active_city = city
-
-        if city is None:
-            return
-
-        # Normalize and find matching chip
-        c_norm = self._normalize(city)
-        for chip_city, btn in self._chip_buttons.items():
-            cn = self._chip_normalized.get(chip_city)
-            if cn and (cn[0] == c_norm[0] or cn[1] == c_norm[1]):
-                btn.setProperty("covered", "active")
-                self.style().unpolish(btn)
-                self.style().polish(btn)
-                self._scroll.ensureWidgetVisible(btn, 50, 50)
-                self._active_city = chip_city  # store canonical name
-                break
-
-    def set_covered_cities(self, covered_cities: set[str]):
-        """
-        Update chip appearance. If the grid isn't fully built yet, the call is
-        queued and replayed automatically once construction finishes.
-        """
-        if self._build_index < len(self._build_queue):
-            self._pending_covered = covered_cities
-            return
-
-        total = len(ALL_CITIES)
-        covered_count = 0
-        style = self.style()
-
-        for city, btn in self._chip_buttons.items():
-            c_norm = self._normalize(city)
-            is_covered = c_norm[0] in covered_cities or c_norm[1] in covered_cities
-            if is_covered:
-                covered_count += 1
-            new_val = "true" if is_covered else "false"
-            if btn.property("covered") != new_val:
-                btn.setProperty("covered", new_val)
-                style.unpolish(btn)
-                style.polish(btn)
-
-        self._summary_label.setText(
-            tr("coverage.summary", self._language).format(covered=covered_count, total=total)
-        )
-
-# 1.5.2
+# 1.5.3

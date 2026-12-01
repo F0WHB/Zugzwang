@@ -7,23 +7,16 @@ from __future__ import annotations
 
 import queue
 import time
-import random
 from dataclasses import replace
 from typing import Optional
-
-from src.diagnostics import get_ui_health_snapshot
 
 from PySide6.QtCore import Qt, QTimer, QSize, Signal
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QWidget, QFrame, QGridLayout, QLabel,
-    QTextEdit, QSizePolicy, QPushButton, QGraphicsOpacityEffect
+    QTextEdit, QSizePolicy, QPushButton
 )
 
-from qfluentwidgets import (
-    CardWidget, ElevatedCardWidget, PrimaryPushButton, PushButton, TransparentPushButton,
-    TitleLabel, SubtitleLabel, BodyLabel, CaptionLabel, StrongBodyLabel, InfoBadge,
-    ProgressBar, IconWidget, FluentIcon, SimpleCardWidget, ScrollArea, MessageBox
-)
+from qfluentwidgets import IconWidget, FluentIcon
 
 from ..core.config import config_manager
 from ..core.i18n import get_language, tr
@@ -50,19 +43,19 @@ class MonitorControlButton(QPushButton):
         padding_fix = "QPushButton { padding: 0 10px; min-height: 36px; }"
         if self.is_danger:
             self.setStyleSheet(Theme.zugzwang_danger_button() + padding_fix)
-            self.setMinimumWidth(100)
+            self.setMinimumWidth(66)
         elif self.is_primary:
             self.setStyleSheet(Theme.zugzwang_primary_button() + padding_fix)
-            self.setMinimumWidth(190)
+            self.setMinimumWidth(110)
         elif self.is_success:
             self.setStyleSheet(Theme.zugzwang_success_button() + padding_fix)
-            self.setMinimumWidth(100)
+            self.setMinimumWidth(66)
         elif self.is_warning:
             self.setStyleSheet(Theme.zugzwang_warning_button() + padding_fix)
-            self.setMinimumWidth(100)
+            self.setMinimumWidth(66)
         else:
             self.setStyleSheet(Theme.zugzwang_button() + padding_fix)
-            self.setMinimumWidth(100)
+            self.setMinimumWidth(66)
 
 
 class MonitorPage(QWidget):
@@ -74,6 +67,7 @@ class MonitorPage(QWidget):
         self._current_config = None
         self._is_paused = False
         self._job_start_time = 0.0
+        self._leads_found = 0
         self._total_expected_results = 0
         self._user_scrolling = False
         self._active_job_id: Optional[str] = None
@@ -81,6 +75,12 @@ class MonitorPage(QWidget):
         self._dropped_log_count = 0
         self._language = get_language(config_manager.settings.app_language)
         self._job_is_running = False
+        self._session_new = 0
+        self._session_library = 0
+        self._session_phones = 0
+        self._session_websites = 0
+
+        self._recent_leads: list[str] = []
 
         self._build_ui()
         self._connect_events()
@@ -89,11 +89,20 @@ class MonitorPage(QWidget):
         self._timer.setInterval(150)
         self._timer.timeout.connect(self._drain_queue)
         self._timer.start()
-        
-        self._telemetry_timer = QTimer(self)
-        self._telemetry_timer.setInterval(2000)
-        self._telemetry_timer.timeout.connect(self._update_telemetry)
-        self._telemetry_timer.start()
+
+        self._clock_timer = QTimer(self)
+        self._clock_timer.setInterval(1000)
+        self._clock_timer.timeout.connect(self._tick_elapsed)
+
+    def _tick_elapsed(self):
+        if not self._job_is_running or self._is_paused or self._job_start_time <= 0:
+            return
+        elapsed = time.monotonic() - self._job_start_time
+        self._elapsed_value.setText(
+            f"{tr('monitor.label.elapsed', self._language)} {self._format_time(elapsed, fixed=True)}"
+        )
+        rate = self._average_rate()
+        self._session_speed_value.setText(f"{rate:.1f}/min" if self._leads_found > 0 else "—")
 
     def _build_ui(self):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -110,9 +119,11 @@ class MonitorPage(QWidget):
         workspace.setSpacing(12)
         root.addLayout(workspace, 1)
 
-        left_col = QVBoxLayout()
+        sidebar = QWidget()
+        left_col = QVBoxLayout(sidebar)
+        left_col.setContentsMargins(0, 0, 0, 0)
         left_col.setSpacing(10)
-        workspace.addLayout(left_col, 44)
+        workspace.addWidget(sidebar, 44)
 
         right_col = QVBoxLayout()
         right_col.setSpacing(0)
@@ -120,20 +131,19 @@ class MonitorPage(QWidget):
 
         # ── Hero Card ─────────────────────────────────────────────────────────
         hero = SectionCard()
+        hero.body_layout().setContentsMargins(16, 14, 16, 14)
+        hero.body_layout().setSpacing(10)
         hero_layout = hero.body_layout()
 
         title_row = QHBoxLayout()
+        title_row.setSpacing(8)
         self._query_label = QLabel(tr("monitor.query.idle", self._language))
         self._query_label.setStyleSheet("color: white; font-family: 'PT Root UI', sans-serif; font-size: 14px; font-weight: 600;")
         title_row.addWidget(self._query_label, 1)
-        
-        self._status_line = QLabel(tr("monitor.status_line.idle", self._language))
-        self._status_line.setStyleSheet("color: #8E8E93; font-family: '-apple-system', sans-serif; font-size: 12px;")
-        title_row.addWidget(self._status_line, 0, Qt.AlignRight)
+
         self._status_badge = QLabel(tr("monitor.status.idle", self._language))
         self._status_badge.setAlignment(Qt.AlignCenter)
-        self._status_badge.setStyleSheet("color: #FF9F0A; background: #1C1C1E; border-radius: 6px; padding: 4px 10px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
-        title_row.addSpacing(10)
+        self._status_badge.setStyleSheet("color: #FF9F0A; background: #1C1C1E; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
         title_row.addWidget(self._status_badge, 0, Qt.AlignRight)
         hero_layout.addLayout(title_row)
 
@@ -151,60 +161,58 @@ class MonitorPage(QWidget):
                 border-radius: 2px;
             }
             QProgressBar::chunk {
-                background: #0A84FF;
+                background: #30D158;
                 border-radius: 2px;
             }
         """)
         hero_layout.addWidget(self._progress_bar)
 
         prog_hdr = QHBoxLayout()
-        self._progress_label = QLabel(tr("monitor.status.idle", self._language).capitalize())
+        self._progress_label = QLabel(tr("monitor.status_line.idle", self._language))
         self._progress_label.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         prog_hdr.addWidget(self._progress_label, 1)
         self._pct_label = QLabel("0%")
-        self._pct_label.setStyleSheet("color: #0A84FF; font-family: 'PT Root UI', monospace; font-size: 12px; font-weight: 600;")
+        self._pct_label.setStyleSheet("color: #30D158; font-family: 'PT Root UI', monospace; font-size: 12px; font-weight: 600;")
         prog_hdr.addWidget(self._pct_label)
         hero_layout.addLayout(prog_hdr)
 
         time_row = QHBoxLayout()
-        time_row.setContentsMargins(0, 4, 0, 0)
-        time_row.setSpacing(12)
-        
-        time_row.addStretch(1)
-        
-        # Right side: Control Buttons
+        time_row.setContentsMargins(0, 2, 0, 0)
+        time_row.setSpacing(8)
+
+        # Control Buttons
         more_text = tr("monitor.button.scrape_more", self._language)
         if more_text == "monitor.button.scrape_more":
             more_text = "SEARCH MORE"
         self._btn_more = MonitorControlButton(more_text, is_primary=True)
         self._btn_more.setEnabled(False)
         self._btn_more.clicked.connect(self._scrape_more)
-        time_row.addWidget(self._btn_more)
+        time_row.addWidget(self._btn_more, 2)
 
         self._btn_pause = MonitorControlButton(tr("monitor.button.pause", self._language), is_warning=True)
         self._btn_pause.setEnabled(False)
         self._btn_pause.clicked.connect(self._pause)
-        time_row.addWidget(self._btn_pause)
-        
+        time_row.addWidget(self._btn_pause, 1)
+
         self._btn_resume = MonitorControlButton(tr("monitor.button.resume", self._language), is_success=True)
         self._btn_resume.setEnabled(False)
         self._btn_resume.clicked.connect(self._resume)
-        time_row.addWidget(self._btn_resume)
-        
+        time_row.addWidget(self._btn_resume, 1)
+
         self._btn_cancel = MonitorControlButton(tr("monitor.button.stop", self._language), is_danger=True)
         self._btn_cancel.setEnabled(False)
         self._btn_cancel.clicked.connect(self._cancel)
-        time_row.addWidget(self._btn_cancel)
+        time_row.addWidget(self._btn_cancel, 1)
         hero_layout.addLayout(time_row)
         left_col.addWidget(hero)
 
         # ── Metrics Grid ──────────────────────────────────────────────────────
-        self._card_found  = StatCard(tr("monitor.metric.found", self._language),  "0", "+0/s",        "#0A84FF")
-        self._card_emails = StatCard(tr("monitor.metric.emails", self._language), "0", "0% coverage", "#30D158")
+        self._card_found  = StatCard(tr("monitor.metric.found", self._language),  "0", "—",        "#E5E5EA")
+        self._card_emails = StatCard(tr("monitor.metric.emails", self._language), "0", tr("dashboard.meta.valid", self._language).format(ratio=0), "#30D158")
         self._card_sites  = StatCard(tr("monitor.metric.sites", self._language),  "0", "domains",     "#FFD60A")
         self._card_errors = StatCard(tr("monitor.metric.errors", self._language), "0", "warnings",    "#FF453A")
-        
-        self._add_glass_icon(self._card_found, FluentIcon.PEOPLE, "#0A84FF")
+
+        self._add_glass_icon(self._card_found, FluentIcon.PEOPLE, "#D4D4D2")
         self._add_glass_icon(self._card_emails, FluentIcon.MAIL, "#30D158")
         self._add_glass_icon(self._card_sites, FluentIcon.GLOBE, "#FFD60A")
         self._add_glass_icon(self._card_errors, FluentIcon.INFO, "#FF453A")
@@ -213,10 +221,10 @@ class MonitorPage(QWidget):
         tiles_grid.setHorizontalSpacing(10)
         tiles_grid.setVerticalSpacing(10)
         for card in (self._card_found, self._card_emails, self._card_sites, self._card_errors):
-            card.layout().setContentsMargins(16, 10, 16, 16)
+            card.layout().setContentsMargins(14, 10, 14, 12)
             card.layout().setSpacing(0)
-            card.setMaximumHeight(106)
-        
+            card.setMaximumHeight(94)
+
         tiles_grid.addWidget(self._card_found,  0, 0)
         tiles_grid.addWidget(self._card_emails, 0, 1)
         tiles_grid.addWidget(self._card_sites,  1, 0)
@@ -225,112 +233,115 @@ class MonitorPage(QWidget):
         tiles_grid.setColumnStretch(1, 1)
         left_col.addLayout(tiles_grid)
 
-        # ── Session Snapshot (left col, below metrics) ───────────────────────
+        # ── Session & Lead Quality Card (compact, zero-scroll) ────────────────
         self._session_card = QFrame()
         self._session_card.setObjectName("Card")
         session_layout = QVBoxLayout(self._session_card)
-        session_layout.setContentsMargins(16, 16, 16, 16)
-        session_layout.setSpacing(16)
-        
+        session_layout.setContentsMargins(16, 14, 16, 14)
+        session_layout.setSpacing(10)
+
         session_head = QHBoxLayout()
         session_head.setContentsMargins(0, 0, 0, 0)
-        
-        lbl = QLabel("LIVE SESSION DETAILS")
+        lbl = QLabel("SESSION & LEAD QUALITY")
         lbl.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1px;")
         session_head.addWidget(lbl)
         session_head.addStretch()
 
-        self._session_state = QLabel("IDLE")
-        self._session_state.setStyleSheet("color: #FF9F0A; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 700;")
-        session_head.addWidget(self._session_state)
+        self._snapshot_updated_value = QLabel("—")
+        self._snapshot_updated_value.setStyleSheet("color: #636366; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500;")
+        session_head.addWidget(self._snapshot_updated_value)
         session_layout.addLayout(session_head)
 
-        def _snapshot_tile(title: str, value: str, color: str = "#8E8E93", tall: bool = False):
-            tile = QWidget()
-            tile_l = QVBoxLayout(tile)
-            tile_l.setContentsMargins(0, 4, 0, 4)
-            tile_l.setSpacing(4)
-            if tall:
-                tile.setMinimumHeight(60)
-                
-            header = QHBoxLayout()
-            header.setContentsMargins(0, 0, 0, 0)
-            header.setSpacing(6)
-            
+        def _mini_cell(title: str, value: str, color: str = "#8E8E93"):
+            cell = QFrame()
+            cell.setStyleSheet("QFrame { background: rgba(255,255,255,0.03); border-radius: 7px; border: 1px solid rgba(255,255,255,0.03); }")
+            cl = QVBoxLayout(cell)
+            cl.setContentsMargins(10, 7, 10, 7)
+            cl.setSpacing(2)
+
+            hdr = QHBoxLayout()
+            hdr.setContentsMargins(0, 0, 0, 0)
+            hdr.setSpacing(5)
             dot = QLabel("●")
-            dot.setStyleSheet(f"color: {color}; font-size: 10px;")
-            header.addWidget(dot)
-            
-            title_lbl = QLabel(title.upper())
-            title_lbl.setStyleSheet("color: #8E8E93; font-family: '-apple-system', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;")
-            header.addWidget(title_lbl)
-            header.addStretch()
-            
-            value_lbl = QLabel(value)
-            value_lbl.setWordWrap(True)
-            if tall:
-                value_lbl.setStyleSheet("color: #E5E5EA; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: rgba(255,255,255,0.04); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.02);")
-            else:
-                value_lbl.setStyleSheet("color: #E5E5EA; font-family: 'PT Root UI', sans-serif; font-size: 14px; font-weight: 600; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.02);")
-            
-            tile_l.addLayout(header)
-            tile_l.addWidget(value_lbl)
-            return tile, value_lbl
+            dot.setStyleSheet(f"color: {color}; font-size: 8px; background: transparent; border: none;")
+            hdr.addWidget(dot)
+            t_lbl = QLabel(title.upper())
+            t_lbl.setStyleSheet("color: #8E8E93; font-family: '-apple-system', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;")
+            hdr.addWidget(t_lbl)
+            hdr.addStretch()
 
-        detail_grid = QGridLayout()
-        detail_grid.setHorizontalSpacing(8)
-        detail_grid.setVerticalSpacing(7)
-        self._snapshot_source, self._snapshot_source_value = _snapshot_tile("Source", "-", "#0A84FF")
-        self._snapshot_city, self._snapshot_city_value = _snapshot_tile("City", "-", "#30D158")
-        self._snapshot_limit, self._snapshot_limit_value = _snapshot_tile("Target", "-", "#FF9F0A")
-        self._snapshot_updated, self._snapshot_updated_value = _snapshot_tile("Last update", "-", "#BF5AF2")
-        self._snapshot_event, self._snapshot_event_value = _snapshot_tile("Latest event", "Waiting for a search to begin.", "#8E8E93", tall=True)
+            v_lbl = QLabel(value)
+            v_lbl.setStyleSheet("color: #E5E5EA; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
+            cl.addLayout(hdr)
+            cl.addWidget(v_lbl)
+            return cell, v_lbl
 
-        detail_grid.addWidget(self._snapshot_source, 0, 0)
-        detail_grid.addWidget(self._snapshot_city, 0, 1)
-        detail_grid.addWidget(self._snapshot_limit, 1, 0)
-        detail_grid.addWidget(self._snapshot_updated, 1, 1)
-        detail_grid.addWidget(self._snapshot_event, 2, 0, 1, 2)
-        session_layout.addLayout(detail_grid)
+        meta_grid = QGridLayout()
+        meta_grid.setHorizontalSpacing(8)
+        meta_grid.setVerticalSpacing(8)
+        src_cell, self._snapshot_source_value = _mini_cell("Source", "—", "#E5E5EA")
+        city_cell, self._snapshot_city_value = _mini_cell("City", "—", "#30D158")
+        target_cell, self._snapshot_limit_value = _mini_cell("Target", "—", "#FF9F0A")
+        speed_cell, self._session_speed_value = _mini_cell("Speed", "—", "#BF5AF2")
+        meta_grid.addWidget(src_cell, 0, 0)
+        meta_grid.addWidget(city_cell, 0, 1)
+        meta_grid.addWidget(target_cell, 0, 2)
+        meta_grid.addWidget(speed_cell, 0, 3)
+        session_layout.addLayout(meta_grid)
 
-        left_col.addWidget(self._session_card)
-        
-        # ── System & Network Telemetry ────────────────────────────────────────
-        self._telemetry_card = QFrame()
-        self._telemetry_card.setObjectName("Card")
-        tel_layout = QVBoxLayout(self._telemetry_card)
-        tel_layout.setContentsMargins(16, 16, 16, 16)
-        tel_layout.setSpacing(16)
-        
-        tel_head = QHBoxLayout()
-        tel_head.setContentsMargins(0, 0, 0, 0)
-        tel_lbl = QLabel("SYSTEM & NETWORK TELEMETRY")
-        tel_lbl.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1px;")
-        tel_head.addWidget(tel_lbl)
-        tel_head.addStretch()
-        
-        self._tel_ping = QLabel("IDLE")
-        self._tel_ping.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 700;")
-        tel_head.addWidget(self._tel_ping)
-        tel_layout.addLayout(tel_head)
-        
-        tel_grid = QGridLayout()
-        tel_grid.setSpacing(10)
-        
-        cpu_tile, self._tel_cpu_value = _snapshot_tile("CPU USAGE", "0.0%", "#0A84FF")
-        mem_tile, self._tel_mem_value = _snapshot_tile("MEMORY", "0 MB", "#BF5AF2")
-        ip_tile, self._tel_ip_value = _snapshot_tile("PROXY IP", "Direct", "#FF9F0A")
-        rate_tile, self._tel_rate_value = _snapshot_tile("YIELD RATE", "-", "#30D158")
-        
-        tel_grid.addWidget(cpu_tile, 0, 0)
-        tel_grid.addWidget(mem_tile, 0, 1)
-        tel_grid.addWidget(ip_tile, 1, 0)
-        tel_grid.addWidget(rate_tile, 1, 1)
-        
-        tel_layout.addLayout(tel_grid)
-        left_col.addWidget(self._telemetry_card)
+        quality_grid = QGridLayout()
+        quality_grid.setHorizontalSpacing(8)
+        quality_grid.setVerticalSpacing(8)
+        fresh_cell, self._quality_fresh_value = _mini_cell("New / Library", "0 / 0", "#30D158")
+        phone_cell, self._quality_phone_value = _mini_cell("With Phone", "0 (0%)", "#56C972")
+        web_cell, self._quality_web_value = _mini_cell("With Website", "0 (0%)", "#FFD60A")
+        quality_grid.addWidget(fresh_cell, 0, 0)
+        quality_grid.addWidget(phone_cell, 0, 1)
+        quality_grid.addWidget(web_cell, 0, 2)
+        session_layout.addLayout(quality_grid)
 
-        left_col.addStretch(1)
+        recent_box = QFrame()
+        recent_box.setStyleSheet("QFrame { background: rgba(255,255,255,0.03); border-radius: 7px; border: 1px solid rgba(255,255,255,0.03); }")
+        recent_l = QVBoxLayout(recent_box)
+        recent_l.setContentsMargins(10, 8, 10, 8)
+        recent_l.setSpacing(6)
+
+        recent_hdr = QHBoxLayout()
+        recent_hdr.setContentsMargins(0, 0, 0, 0)
+        recent_title = QLabel("RECENTLY CAPTURED")
+        recent_title.setStyleSheet("color: #8E8E93; font-family: '-apple-system', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;")
+        recent_hdr.addWidget(recent_title)
+        recent_hdr.addStretch()
+        self._recent_count_lbl = QLabel("")
+        self._recent_count_lbl.setStyleSheet("color: #636366; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; background: transparent; border: none;")
+        recent_hdr.addWidget(self._recent_count_lbl)
+        recent_l.addLayout(recent_hdr)
+
+        self._recent_feed = QTextEdit()
+        self._recent_feed.setReadOnly(True)
+        self._recent_feed.setUndoRedoEnabled(False)
+        self._recent_feed.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._recent_feed.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._recent_feed.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
+        self._recent_feed.setMinimumHeight(80)
+        self._recent_feed.setStyleSheet("""
+            QTextEdit {
+                background: transparent;
+                border: none;
+                padding: 0;
+                color: #8E8E93;
+                font-family: 'PT Root UI', sans-serif;
+                font-size: 12px;
+                line-height: 1.55;
+            }
+        """)
+        self._recent_feed.document().setDocumentMargin(0)
+        self._recent_feed.setHtml("<span style='color:#636366;'>Waiting for a search to begin. Captured companies and contact badges will appear here.</span>")
+        recent_l.addWidget(self._recent_feed, 1)
+
+        session_layout.addWidget(recent_box, 1)
+
+        left_col.addWidget(self._session_card, 1)
 
         # ── Activity Stream (full right column) ───────────────────────────────
         activity_card = SectionCard(tr("monitor.section.activity", self._language).upper(), "")
@@ -377,7 +388,7 @@ class MonitorPage(QWidget):
                 color: #8E8E93;
                 font-size: 11px;
                 line-height: 1.5;
-                selection-background-color: rgba(10, 132, 255, 0.3);
+                selection-background-color: rgba(48, 209, 88, 0.3);
             }
         """)
         self._log_tail.document().setDocumentMargin(0)
@@ -534,9 +545,40 @@ class MonitorPage(QWidget):
                 self._ui_cancelled()
                 job_ended_in_batch = True
             elif event_type == "result":
+                if data.get("duplicate"):
+                    self._session_library += 1
+                else:
+                    self._session_new += 1
+                if data.get("phone"):
+                    self._session_phones += 1
+                if data.get("website"):
+                    self._session_websites += 1
                 line, summary = self._prepare_result_line(data)
                 batch_lines.append(line)
                 last_log_summary = summary
+                import html as _html
+                tags_html = []
+                if data.get("email"):
+                    tags_html.append("<span style='color:#30D158;font-weight:600;'>Email ✓</span>")
+                if data.get("phone"):
+                    tags_html.append("<span style='color:#56C972;font-weight:600;'>Phone ✓</span>")
+                if data.get("website"):
+                    tags_html.append("<span style='color:#FFD60A;font-weight:600;'>Web ✓</span>")
+                if data.get("duplicate"):
+                    tags_html.append("<span style='color:#8E8E93;'>Library</span>")
+                lead_company = data.get("company") or "Lead"
+                if len(lead_company) > 30:
+                    lead_company = lead_company[:27].rstrip() + "..."
+                lead_city = data.get("city") or ""
+                city_part = f" <span style='color:#636366;'>({ _html.escape(lead_city) })</span>" if lead_city and lead_city != "-" else ""
+                badges = " · ".join(tags_html) if tags_html else "<span style='color:#636366;'>Basic info</span>"
+                row_html = f"<div style='margin-bottom:4px;'><span style='color:#E5E5EA;font-weight:600;'>{_html.escape(lead_company)}</span>{city_part} <span style='color:#636366;'>—</span> {badges}</div>"
+                self._recent_leads.insert(0, row_html)
+                if len(self._recent_leads) > 12:
+                    self._recent_leads = self._recent_leads[:12]
+                self._recent_feed.setHtml("".join(self._recent_leads))
+                self._recent_count_lbl.setText(f"Latest {len(self._recent_leads)}")
+                self._refresh_quality_breakdown()
             elif event_type == "log":
                 line = data.get("line")
                 summary = data.get("summary")
@@ -564,37 +606,52 @@ class MonitorPage(QWidget):
         if batch_lines:
             self._apply_logs_batch(batch_lines, last_log_summary)
 
+    def _refresh_quality_breakdown(self):
+        total = self._session_new + self._session_library
+        self._quality_fresh_value.setText(f"{self._session_new:,} / {self._session_library:,}")
+        phone_pct = int((self._session_phones / total) * 100) if total else 0
+        web_pct = int((self._session_websites / total) * 100) if total else 0
+        self._quality_phone_value.setText(f"{self._session_phones:,} ({phone_pct}%)")
+        self._quality_web_value.setText(f"{self._session_websites:,} ({web_pct}%)")
+
     def _ui_started(self, data: dict):
         self._job_start_time = time.monotonic()
+        self._leads_found = 0
+        self._session_new = 0
+        self._session_library = 0
+        self._session_phones = 0
+        self._session_websites = 0
         job_title = data.get("job_title", "")
         city = data.get("city", "")
         self._total_expected_results = data.get("max_results", 0)
         self._job_is_running = True
+        self._clock_timer.start()
 
         query_text = f"{job_title} — {city}" if city else (job_title or "Unnamed Search")
         self._query_label.setText(query_text)
-        self._status_line.setText(tr("monitor.status_line.running", self._language))
-        self._status_line.setStyleSheet("color: #30D158; font-family: '-apple-system', sans-serif; font-size: 12px;")
-        self._session_state.setText("RUNNING")
-        self._session_state.setStyleSheet("color: #30D158; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
-        
-        self._status_badge.setText(tr("monitor.status.running", self._language))
-        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 4px 10px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
-        self._snapshot_source_value.setText(str(data.get('source_type', '')).upper() or "-")
-        self._snapshot_city_value.setText(city or "-")
-        self._snapshot_limit_value.setText(str(self._total_expected_results or "-"))
-        self._snapshot_updated_value.setText(time.strftime("%H:%M:%S"))
-        self._snapshot_event_value.setText("Session started. Waiting for the first event...")
-        
+        self._status_badge.setText(tr("monitor.status.running", self._language))
+        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+
+        self._snapshot_source_value.setText(str(data.get('source_type', '')).upper() or "—")
+        self._snapshot_city_value.setText(city or "—")
+        self._snapshot_limit_value.setText(str(self._total_expected_results or "—"))
+        self._session_speed_value.setText("—")
+        self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
+        self._recent_leads = []
+        self._recent_count_lbl.setText("")
+        self._recent_feed.setHtml("<span style='color:#636366;'>Searching for matching leads...</span>")
+        self._refresh_quality_breakdown()
+
         self._progress_bar.setValue(0)
-        self._progress_label.setText("Searching...")
+        self._progress_label.setText(tr("monitor.status_line.running", self._language))
+        self._progress_label.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._pct_label.setText("0%")
         self._elapsed_value.setText(f"{tr('monitor.label.elapsed', self._language)} 00:00:00")
         self._remaining_value.setText(f"{tr('monitor.label.remaining', self._language)} —")
         self._live_indicator.setText("● LIVE")
         self._live_indicator.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
-        
+
         self._btn_more.setEnabled(True)
         self._btn_pause.setEnabled(True)
         self._btn_resume.setEnabled(False)
@@ -603,9 +660,9 @@ class MonitorPage(QWidget):
         self._log_tail.clear()
 
         self._card_found.set_value("0")
-        self._card_found.set_subtitle("+0/s")
+        self._card_found.set_subtitle("—")
         self._card_emails.set_value("0")
-        self._card_emails.set_subtitle("0% accuracy")
+        self._card_emails.set_subtitle(tr("dashboard.meta.valid", self._language).format(ratio=0))
         self._card_sites.set_value("0")
         self._card_sites.set_subtitle("domains")
         self._card_errors.set_value("0")
@@ -619,11 +676,14 @@ class MonitorPage(QWidget):
         pct = data.get("pct", 0)
 
         self._card_found.set_value(f"{found:,}")
-        self._card_found.set_subtitle(self._rate_meta(found))
+        self._leads_found = found
+        rate = self._average_rate()
+        self._card_found.set_subtitle(tr("monitor.rate", self._language) + f" · {rate:.1f}")
+        self._session_speed_value.setText(f"{rate:.1f}/min" if found > 0 else "—")
 
         self._card_emails.set_value(f"{emails:,}")
-        accuracy = int((emails / found) * 100) if found else 0
-        self._card_emails.set_subtitle(f"{accuracy}% coverage")
+        coverage = int((emails / found) * 100) if found else 0
+        self._card_emails.set_subtitle(tr("dashboard.meta.valid", self._language).format(ratio=coverage))
 
         self._card_sites.set_value(f"{websites:,}")
         self._card_errors.set_value(f"{errors:,}")
@@ -637,6 +697,7 @@ class MonitorPage(QWidget):
         if self._pct_label.text() != f"{pct}%":
             self._pct_label.setText(f"{pct}%")
         self._progress_label.setText(tr("monitor.progress.scanning", self._language))
+        self._progress_label.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         elapsed = time.monotonic() - self._job_start_time
         self._elapsed_value.setText(f"{tr('monitor.label.elapsed', self._language)} {self._format_time(elapsed, fixed=True)}")
         if 0 < pct < 100:
@@ -646,10 +707,11 @@ class MonitorPage(QWidget):
         else:
             self._remaining_value.setText(f"{tr('monitor.label.remaining', self._language)} 00:00:00")
 
-        self._snapshot_updated_value.setText(time.strftime("%H:%M:%S"))
+        self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
 
     def _ui_completed(self, data: dict = None):
         self._job_is_running = False
+        self._clock_timer.stop()
         if data:
             found = data.get("total_found", 0)
             emails = data.get("total_emails", 0)
@@ -658,25 +720,21 @@ class MonitorPage(QWidget):
                 self._card_found.set_value(f"{found:,}")
             if emails or found:
                 self._card_emails.set_value(f"{emails:,}")
-                accuracy = int((emails / found) * 100) if found else 0
-                self._card_emails.set_subtitle(f"{accuracy}% coverage")
+                coverage = int((emails / found) * 100) if found else 0
+                self._card_emails.set_subtitle(tr("dashboard.meta.valid", self._language).format(ratio=coverage))
             if websites:
                 self._card_sites.set_value(f"{websites:,}")
 
         self._progress_bar.setValue(100)
         self._pct_label.setText("100%")
-        self._status_line.setText(tr("monitor.status_line.success", self._language))
-        self._status_line.setStyleSheet("color: #30D158; font-family: '-apple-system', sans-serif; font-size: 12px;")
-        self._session_state.setText("DONE")
-        self._session_state.setStyleSheet("color: #30D158; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
-        
-        self._status_badge.setText(tr("monitor.status.done", self._language))
-        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 4px 10px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
-        self._snapshot_event_value.setText("Job completed successfully.")
-        self._snapshot_updated_value.setText(time.strftime("%H:%M:%S"))
-        
+        self._status_badge.setText(tr("monitor.status.done", self._language))
+        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+
+        self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
+
         self._progress_label.setText(tr("monitor.progress.done", self._language))
+        self._progress_label.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._elapsed_value.setText(f"{tr('monitor.label.elapsed', self._language)} {self._format_time(time.monotonic() - self._job_start_time, fixed=True)}")
         self._remaining_value.setText(f"{tr('monitor.label.remaining', self._language)} —")
         self._live_indicator.setText("● DONE")
@@ -689,18 +747,15 @@ class MonitorPage(QWidget):
 
     def _ui_failed(self, error: str):
         self._job_is_running = False
-        self._status_line.setText(tr("monitor.status_line.failed", self._language).format(error=error or 'Unexpected error'))
-        self._status_line.setStyleSheet("color: #FF453A; font-family: '-apple-system', sans-serif; font-size: 12px;")
-        self._session_state.setText("ERROR")
-        self._session_state.setStyleSheet("color: #FF453A; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
-        
-        self._status_badge.setText(tr("monitor.status.failed", self._language))
-        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 4px 10px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._clock_timer.stop()
 
-        self._snapshot_event_value.setText(error or "Unexpected error")
-        self._snapshot_updated_value.setText(time.strftime("%H:%M:%S"))
-        
-        self._progress_label.setText(tr("monitor.progress.failed", self._language))
+        self._status_badge.setText(tr("monitor.status.failed", self._language))
+        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+
+        self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
+
+        self._progress_label.setText(tr("monitor.status_line.failed", self._language).format(error=error or 'Unexpected error'))
+        self._progress_label.setStyleSheet("color: #FF453A; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._live_indicator.setText("● IDLE")
         self._live_indicator.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
         self._btn_more.setEnabled(bool(self._current_config))
@@ -709,16 +764,12 @@ class MonitorPage(QWidget):
         self._btn_cancel.setEnabled(False)
 
     def _ui_paused(self):
-        self._status_line.setText(tr("monitor.status_line.paused", self._language))
-        self._status_line.setStyleSheet("color: #FF9F0A; font-family: '-apple-system', sans-serif; font-size: 12px;")
-        self._session_state.setText("PAUSED")
-        self._session_state.setStyleSheet("color: #FF9F0A; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
         self._status_badge.setText(tr("monitor.status.paused", self._language))
-        self._status_badge.setStyleSheet("color: #FF9F0A; background: rgba(255,159,10,0.15); border-radius: 6px; padding: 4px 10px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet("color: #FF9F0A; background: rgba(255,159,10,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
-        self._snapshot_event_value.setText("Job paused.")
-        self._snapshot_updated_value.setText(time.strftime("%H:%M:%S"))
+        self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
         self._progress_label.setText(tr("monitor.progress.paused", self._language))
+        self._progress_label.setStyleSheet("color: #FF9F0A; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._btn_pause.setEnabled(False)
         self._btn_resume.setEnabled(True)
         self._btn_cancel.setEnabled(True)
@@ -726,35 +777,27 @@ class MonitorPage(QWidget):
         self._ui_log("WARNING", "=== Job paused ===")
 
     def _ui_resumed(self):
-        self._status_line.setText(tr("monitor.status_line.running", self._language))
-        self._status_line.setStyleSheet("color: #30D158; font-family: '-apple-system', sans-serif; font-size: 12px;")
-        
         self._status_badge.setText(tr("monitor.status.running", self._language))
-        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 4px 10px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
-        self._session_state.setText("RUNNING")
-        self._session_state.setStyleSheet("color: #30D158; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
-        self._progress_label.setText("Resuming activity...")
+        self._progress_label.setText(tr("monitor.progress.scanning", self._language))
+        self._progress_label.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._btn_pause.setEnabled(True)
         self._btn_resume.setEnabled(False)
         self._btn_cancel.setEnabled(True)
         self._is_paused = False
-        self._snapshot_event_value.setText("Job resumed.")
-        self._snapshot_updated_value.setText(time.strftime("%H:%M:%S"))
+        self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
         self._ui_log("INFO", "=== Job resumed ===")
 
     def _ui_cancelled(self):
         self._job_is_running = False
-        self._status_line.setText(tr("monitor.status_line.cancelled", self._language))
-        self._status_line.setStyleSheet("color: #FF453A; font-family: '-apple-system', sans-serif; font-size: 12px; font-weight: 500;")
-        self._session_state.setText("STOPPED")
-        self._session_state.setStyleSheet("color: #FF453A; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._clock_timer.stop()
         self._status_badge.setText("STOPPED")
-        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 4px 10px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
-        self._snapshot_updated_value.setText(time.strftime("%H:%M:%S"))
-        self._snapshot_event_value.setText("Scraping stopped. Data collected so far was saved.")
+        self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
         self._progress_label.setText(tr("monitor.progress.cancelled", self._language))
+        self._progress_label.setStyleSheet("color: #FF453A; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         if self._job_start_time > 0:
             elapsed = time.monotonic() - self._job_start_time
             self._elapsed_value.setText(f"{tr('monitor.label.elapsed', self._language)} {self._format_time(elapsed, fixed=True)}")
@@ -770,13 +813,13 @@ class MonitorPage(QWidget):
     def _ui_trial_limit(self):
         """Show the trial limit dialog and stop UI timers."""
         self._job_is_running = False
-        self._status_line.setText(tr("monitor.status.trial", self._language))
-        self._status_line.setStyleSheet("color: #FF453A; font-family: '-apple-system', sans-serif; font-size: 12px;")
-        
+        self._clock_timer.stop()
+
         self._status_badge.setText("TRIAL OVER")
-        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 4px 10px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
-        
+        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+
         self._progress_label.setText("Daily limit of 20 scraps reached. Upgrade to unlock unlimited scraping.")
+        self._progress_label.setStyleSheet("color: #FF453A; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._live_indicator.setText("● IDLE")
         self._live_indicator.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
         self._btn_pause.setEnabled(False)
@@ -895,8 +938,7 @@ class MonitorPage(QWidget):
             self._log_tail.setUpdatesEnabled(True)
 
         if last_summary:
-            self._snapshot_event_value.setText(last_summary)
-            self._snapshot_updated_value.setText(time.strftime("%H:%M:%S"))
+            self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
 
         if not self._user_scrolling:
             scrollbar = self._log_tail.verticalScrollBar()
@@ -946,29 +988,9 @@ class MonitorPage(QWidget):
     def _clear_log(self):
         self._log_tail.clear()
 
-    def _update_telemetry(self):
-        health = get_ui_health_snapshot()
-        
-        # System
-        cpu = health.get("cpu_percent", 0.0)
-        rss = health.get("memory_rss_mb", 0.0)
-        self._tel_cpu_value.setText(f"{cpu:.1f}%")
-        self._tel_mem_value.setText(f"{rss:.1f} MB")
-        
-        if not self._active_job_id and not self._is_paused:
-            self._tel_ping.setText("IDLE")
-            self._tel_ping.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 700;")
-            self._tel_rate_value.setText("-")
-            return
-            
-        # Network (Mock fluctuating)
-        ping = random.randint(28, 85)
-        self._tel_ping.setText(f"{ping}ms ●")
-        self._tel_ping.setStyleSheet("color: #30D158; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 700;")
-        
-        # Queue Yield (Mock fluctuating)
-        rate = round(random.uniform(0.8, 2.5), 1)
-        self._tel_rate_value.setText(f"{rate}s / req")
+    def _average_rate(self):
+        elapsed = time.monotonic() - self._job_start_time
+        return 60 * self._leads_found / elapsed if self._job_start_time and elapsed > 0 else 0.0
 
     @staticmethod
     def _set_meta(card, text: str) -> None:
@@ -1015,13 +1037,6 @@ class MonitorPage(QWidget):
             sub_lbl.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
     @staticmethod
-    def _rate_meta(found: int) -> str:
-        if found <= 0:
-            return "+0/s"
-        per_second = max(1, min(24, found // 120))
-        return f"+{per_second}/s"
-
-    @staticmethod
     def _format_time(seconds: float, fixed: bool = False) -> str:
         total = max(0, int(seconds))
         hours, rem = divmod(total, 3600)
@@ -1034,4 +1049,4 @@ class MonitorPage(QWidget):
             return f"{minutes}m {secs}s"
         return f"{secs}s"
 
-# 1.5.2
+# 1.5.3

@@ -9,6 +9,7 @@ from urllib.robotparser import RobotFileParser
 from typing import Optional
 import asyncio
 import re
+import threading
 
 from .browser import BrowserSession
 from .email_extractor import (
@@ -35,6 +36,59 @@ class WebsiteEmailCrawler:
     Visits only a configurable set of paths per domain.
     Respects rate limiting and domain blacklist.
     """
+
+    _memory_lock = threading.Lock()
+    _persisted_memory: dict[str, tuple[list[str], Optional[str], Optional[str], dict[str, str], Optional[str]]] = {}
+
+    @classmethod
+    def seed_memory(cls, records) -> None:
+        """Populate domain/company contact cache from persisted app_memory records."""
+        seeded: dict[str, tuple[list[str], Optional[str], Optional[str], dict[str, str], Optional[str]]] = {}
+        for r in (records or []):
+            website = normalize_website(getattr(r, "website", "") or "")
+            email = (getattr(r, "email", "") or "").strip()
+            if not website or not email:
+                continue
+            parsed = urlparse(website)
+            host = parsed.netloc.lower().lstrip("www.")
+            if not host:
+                continue
+            company = " ".join((getattr(r, "company_name", "") or "").strip().lower().split())
+            socials = {}
+            for s_key in ("linkedin", "twitter", "instagram"):
+                val = (getattr(r, s_key, "") or "").strip()
+                if val:
+                    socials[s_key] = val
+            entry = (
+                [email],
+                (getattr(r, "phone", None) or None),
+                (getattr(r, "email_source_page", None) or website),
+                socials,
+                (getattr(r, "contact_person", None) or None),
+            )
+            if company:
+                seeded[f"{host}|{company}"] = entry
+            if host not in seeded:
+                seeded[host] = entry
+        with cls._memory_lock:
+            cls._persisted_memory = seeded
+
+    def _lookup_memory(
+        self, website: str, company_name: Optional[str], extract_social: bool
+    ) -> Optional[tuple[list[str], Optional[str], Optional[str], dict[str, str], Optional[str]]]:
+        parsed = urlparse(website)
+        host = parsed.netloc.lower().lstrip("www.")
+        if not host:
+            return None
+        company = " ".join((company_name or "").strip().lower().split())
+        with self._memory_lock:
+            hit = (self._persisted_memory.get(f"{host}|{company}") if company else None) or self._persisted_memory.get(host)
+        if not hit:
+            return None
+        emails, phone, source, socials, contact = hit
+        if extract_social and not socials:
+            return None
+        return (list(emails), phone, source, dict(socials), contact)
 
     def __init__(self, session: BrowserSession, max_pages: int = 7):
         self.session = session
@@ -71,6 +125,10 @@ class WebsiteEmailCrawler:
             if cached is not None:
                 logger.info(f"[{job_id}] Reusing cached email crawl for {cache_key}")
                 return cached[0], cached[1], {}
+            mem = self._lookup_memory(website, company_name, extract_social)
+            if mem is not None and mem[0]:
+                logger.info(f"[{job_id}] Reusing app memory for {cache_key}")
+                return mem[0][0], mem[2], mem[3]
 
         discovery_paths = self.settings.email_discovery_paths
         candidate_urls = self._build_candidate_urls(website, discovery_paths)[:self.max_pages]
@@ -151,6 +209,9 @@ class WebsiteEmailCrawler:
             cached = self._contact_cache.get(cache_key)
             if cached is not None:
                 return cached[0], cached[1], cached[2], {}
+            mem = self._lookup_memory(website, company_name, extract_social)
+            if mem is not None and mem[0]:
+                return mem[0][0], mem[1], mem[2], mem[3]
 
         discovery_paths = self.settings.email_discovery_paths
         candidate_urls = self._build_candidate_urls(website, discovery_paths)[:self.max_pages]
@@ -216,6 +277,10 @@ class WebsiteEmailCrawler:
             cached = self._all_contact_cache.get(cache_key)
             if cached is not None:
                 return cached[0], cached[1], cached[2], dict(cached[3]), (cached[4] if len(cached) > 4 else None)
+            mem = self._lookup_memory(website, company_name, extract_social)
+            if mem is not None and mem[0]:
+                logger.info(f"[{job_id}] Reusing app memory contacts for {cache_key}")
+                return mem
 
         discovery_paths = self.settings.email_discovery_paths[:4]
         candidate_urls = self._build_candidate_urls(website, discovery_paths)
@@ -734,4 +799,4 @@ class WebsiteEmailCrawler:
         # In case of SSL errors, prioritizing http:// can bypass strict protocol enforcement if redirects are not absolute
         return [url, http_url]
 
-# 1.5.2
+# 1.5.3

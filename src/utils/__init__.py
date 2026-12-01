@@ -1,3 +1,3 @@
 # ZUGZWANG utilities package
 
-# 1.5.2
+# 1.5.3

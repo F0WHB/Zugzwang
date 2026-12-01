@@ -53,9 +53,9 @@ class UpdateDialog(ZugzwangDialog):
         # Subtitle for version info (inserted just after the title at index 1)
         self.subtitle_label = QLabel(f"Version {self.new_version} is available")
         self.subtitle_label.setStyleSheet(
-            "color: #0A84FF; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; "
-            "font-size: 12px; font-weight: 600; background: rgba(10, 132, 255, 0.12); "
-            "border: 1px solid rgba(10, 132, 255, 0.25); border-radius: 6px; padding: 3px 8px;"
+            "color: #56C972; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; "
+            "font-size: 12px; font-weight: 600; background: rgba(48, 209, 88, 0.12); "
+            "border: 1px solid rgba(48, 209, 88, 0.25); border-radius: 6px; padding: 3px 8px;"
         )
         self.subtitle_label.setAlignment(Qt.AlignCenter)
         layout.insertWidget(1, self.subtitle_label)
@@ -88,7 +88,7 @@ class UpdateDialog(ZugzwangDialog):
         self.progress_bar.setVisible(False)
         self.progress_bar.setStyleSheet("""
             QProgressBar { background: rgba(255, 255, 255, 0.1); border: none; border-radius: 3px; }
-            QProgressBar::chunk { background: #0A84FF; border-radius: 3px; }
+            QProgressBar::chunk { background: #30D158; border-radius: 3px; }
         """)
         
         self.status_label = QLabel("")
@@ -136,4 +136,4 @@ class UpdateDialog(ZugzwangDialog):
         self.cancel_btn.setEnabled(True)
         InfoBar.error("Update Failed", msg, duration=5000, parent=self)
 
-# 1.5.2
+# 1.5.3

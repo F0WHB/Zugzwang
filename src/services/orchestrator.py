@@ -16,6 +16,7 @@ from typing import Optional
 from PySide6.QtCore import QObject, QThread
 
 from .browser import BrowserSession
+from .website_crawler import WebsiteEmailCrawler
 from .maps_scraper import GoogleMapsScraper
 from .jobsuche_scraper import JobsucheScraper
 from .ausbildung_scraper import AusbildungScraper
@@ -378,12 +379,14 @@ class ScrapingOrchestrator:
             self._known_record_ids = {record.id for record in records}
             # Rebuild O(1) dict; later records win if there are id collisions
             self._app_memory_records = {record.id: record for record in records}
+        WebsiteEmailCrawler.seed_memory(records)
         return records
 
     def clear_app_memory(self) -> None:
         with self._memory_lock:
             self._known_record_ids.clear()
             self._app_memory_records.clear()
+        WebsiteEmailCrawler.seed_memory([])
 
 
         event_bus.emit(event_bus.DB_UPDATED, records=[])
@@ -403,8 +406,12 @@ class ScrapingOrchestrator:
 
         def _do_persist():
             try:
-                export_job = self._build_export_job(all_records)
-                self._export.save_project(export_job, str(get_memory_db_path()))
+                WebsiteEmailCrawler.seed_memory(all_records)
+                if self._current_job is not None:
+                    export_job = self._build_export_job(all_records)
+                    self._export.save_project(export_job, str(get_memory_db_path()))
+                else:
+                    self._export.save_records_to_db(all_records, str(get_memory_db_path()))
                 if emit_event:
                     event_bus.emit(event_bus.DB_UPDATED, records=all_records)
             except Exception as e:
@@ -680,4 +687,4 @@ class ScrapingOrchestrator:
 # Global orchestrator instance
 orchestrator = ScrapingOrchestrator()
 
-# 1.5.2
+# 1.5.3

@@ -106,8 +106,8 @@ def install_chromium(
         env = os.environ.copy()
         env["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers_path)
 
-        # Find the playwright executable
-        playwright_cmd = _find_playwright_executable()
+        # Find the playwright command
+        playwright_cmd = _find_playwright_command()
         if not playwright_cmd:
             msg = (
                 "Could not find the 'playwright' command.\n"
@@ -121,7 +121,7 @@ def install_chromium(
                 finished_callback(False, msg)
             return
 
-        cmd = [playwright_cmd, "install", "chromium"]
+        cmd = [*playwright_cmd, "install", "chromium"]
         logger.info(f"Running: {' '.join(cmd)}")
         logger.info(f"Browser install path: {browsers_path}")
 
@@ -170,23 +170,30 @@ def install_chromium(
     t.start()
 
 
-def _find_playwright_executable() -> Optional[str]:
-    """Locate the playwright CLI executable."""
+def _find_playwright_command() -> Optional[list[str]]:
+    """Locate the playwright CLI command as an argv list."""
     # 1. If frozen: look for playwright.exe next to our exe
     if getattr(sys, "frozen", False):
         exe_dir = Path(sys.executable).parent
         for candidate in ["playwright.exe", "playwright"]:
             p = exe_dir / candidate
             if p.exists():
-                return str(p)
+                return [str(p)]
         # Also check _internal (PyInstaller ≥ 6 puts things there)
         internal = exe_dir / "_internal"
         for candidate in ["playwright.exe", "playwright"]:
             p = internal / candidate
             if p.exists():
-                return str(p)
+                return [str(p)]
+        return None
 
     # 2. Development: use sys.executable -m playwright (most reliable)
-    return f'"{sys.executable}" -m playwright' if not getattr(sys, "frozen", False) else None
+    return [sys.executable, "-m", "playwright"]
 
-# 1.5.2
+
+def _find_playwright_executable() -> Optional[str]:
+    """Locate the playwright CLI executable (legacy helper)."""
+    cmd = _find_playwright_command()
+    return cmd[0] if cmd and len(cmd) == 1 else (f'"{sys.executable}" -m playwright' if cmd else None)
+
+# 1.5.3
