@@ -164,6 +164,10 @@
       'hero-img-send': {
         src: 'images/screenshot_send_clean.png',
         title: 'ZUGZWANG — Send Applications Directly from Your Own Email'
+      },
+      'hero-img-settings': {
+        src: 'images/screenshot_settings_clean.png',
+        title: 'ZUGZWANG — Scraper Engine, SMTP Rotation & Runtime Settings'
       }
     };
 
@@ -293,13 +297,13 @@
       let targetHref = '#downloads';
 
       if (/Macintosh|MacIntel|MacPPC|Mac68K/i.test(platform) || /Mac OS X/i.test(userAgent)) {
-        osLabel = 'Download for Mac (v1.5.0 .dmg)';
+        osLabel = 'Download for Mac (v1.5.3)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       } else if (/Win32|Win64|Windows|WinCE/i.test(platform) || /Windows NT/i.test(userAgent)) {
-        osLabel = 'Download for Windows (v1.5.0 .exe)';
+        osLabel = 'Download for Windows (v1.5.3)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       } else if (/Linux/i.test(platform) || /Linux/i.test(userAgent)) {
-        osLabel = 'Download for Linux (v1.5.0)';
+        osLabel = 'Download for Linux (v1.5.3)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       }
 
@@ -326,12 +330,32 @@
 
     if (!companyInput || !roleInput) return;
 
+    function formatGermanSalutation(raw) {
+      const contact = (raw || '').trim();
+      if (!contact) return 'Sehr geehrte Damen und Herren,';
+      if (/^herr\b/i.test(contact)) return `Sehr geehrter ${contact},`;
+      if (/^frau\b/i.test(contact)) return `Sehr geehrte ${contact},`;
+      return `Sehr geehrte(r) ${contact},`;
+    }
+
+    const prevDate = document.getElementById('sim-preview-date');
+    if (prevDate) {
+      try {
+        const formatted = new Intl.DateTimeFormat('de-DE', {
+          day: '2-digit',
+          month: 'long',
+          year: 'numeric'
+        }).format(new Date());
+        prevDate.textContent = `Berlin, den ${formatted}`;
+      } catch (e) {}
+    }
+
     function updatePreview() {
       const company = companyInput.value.trim() || 'Musterfirma GmbH';
       const address = addressInput ? addressInput.value.trim() || 'Hauptstraße 42' : 'Hauptstraße 42';
       const city = cityInput.value.trim() || '10115 Berlin';
       const role = roleInput.value.trim() || 'Fachinformatiker für Anwendungsentwicklung';
-      const contact = contactInput.value.trim() || 'Frau Schmidt';
+      const contact = contactInput ? contactInput.value.trim() : 'Frau Schmidt';
 
       const prevCompany = document.getElementById('sim-preview-company');
       const prevAddress = document.getElementById('sim-preview-address');
@@ -344,7 +368,7 @@
       if (prevAddress) prevAddress.textContent = address;
       if (prevCity) prevCity.textContent = city;
       if (prevSubject) prevSubject.textContent = `Bewerbung um einen Ausbildungsplatz als ${role}`;
-      if (prevSalutation) prevSalutation.textContent = `Sehr geehrte(r) ${contact},`;
+      if (prevSalutation) prevSalutation.textContent = formatGermanSalutation(contact);
       if (prevRoleBody) prevRoleBody.textContent = role;
     }
 
@@ -403,6 +427,11 @@
     openBtns.forEach(b => b.addEventListener('click', openModal));
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
 
+    const modalDlBtn = document.getElementById('changelog-modal-dl');
+    if (modalDlBtn) {
+      modalDlBtn.addEventListener('click', closeModal);
+    }
+
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeModal();
     });
@@ -412,6 +441,42 @@
         closeModal();
       }
     });
+  }
+
+  // 11. Live GitHub Release Asset Resolver (silent fallback to /releases/latest)
+  function initLatestReleaseSync() {
+    if (!window.fetch) return;
+    fetch('https://api.github.com/repos/F0WHB/Zugzwang/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json' }
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(rel => {
+        if (!rel || !Array.isArray(rel.assets)) return;
+        const macAsset = rel.assets.find(a => /macos.*\.zip$/i.test(a.name));
+        const winAsset = rel.assets.find(a => /\.exe$/i.test(a.name));
+        const linAsset = rel.assets.find(a => /linux.*\.tar\.gz$/i.test(a.name));
+
+        const macLink = document.getElementById('dl-link-macos');
+        const winLink = document.getElementById('dl-link-windows');
+        const linLink = document.getElementById('dl-link-linux');
+        if (macLink && macAsset) macLink.href = macAsset.browser_download_url;
+        if (winLink && winAsset) winLink.href = winAsset.browser_download_url;
+        if (linLink && linAsset) linLink.href = linAsset.browser_download_url;
+
+        const heroBtn = document.getElementById('hero-download-btn');
+        if (heroBtn) {
+          const ua = window.navigator.userAgent || '';
+          const pf = window.navigator.platform || '';
+          if ((/Mac/i.test(pf) || /Mac OS X/i.test(ua)) && macAsset) {
+            heroBtn.href = macAsset.browser_download_url;
+          } else if ((/Win/i.test(pf) || /Windows NT/i.test(ua)) && winAsset) {
+            heroBtn.href = winAsset.browser_download_url;
+          } else if (/Linux/i.test(pf) && linAsset) {
+            heroBtn.href = linAsset.browser_download_url;
+          }
+        }
+      })
+      .catch(() => {});
   }
 
   // Initialize on load
@@ -424,6 +489,7 @@
     initHeroDownloadButton();
     initCoverLetterSimulator();
     initChangelogModal();
+    initLatestReleaseSync();
   }
 
   if (document.readyState === 'loading') {

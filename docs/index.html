@@ -20,9 +20,9 @@
   <meta name="twitter:description" content="Search Ausbildung & job openings, get direct recruiter contacts, and apply with ease." />
   <meta name="twitter:image" content="images/logo-mark.png" />
 
-  <meta name="theme-color" content="#1C1C1E" />
+  <meta name="theme-color" content="#0E0E10" />
 
-  <link rel="stylesheet" href="styles.css?v=1.5.0" />
+  <link rel="stylesheet" href="styles.css?v=1.5.3" />
   <link rel="icon" href="images/logo-mark.png" type="image/png" />
 </head>
 <body>
@@ -56,10 +56,10 @@
   <main class="container-x">
     
     <!-- Hero Section (Applicant-First Friendly & Clear Copy) -->
-    <section id="hero" class="hero-section apple-reveal">
+    <section id="hero" class="hero-section">
       <div class="version-banner">
-        <span class="version-tag">v1.5.0</span>
-        <span class="version-text">Now with Multi-Profile applicant switching, SMTP Sender Pool rotation &amp; dynamic DIN 5008 PDF dossiers</span>
+        <span class="version-tag">v1.5.3</span>
+        <span class="version-text">Facility intelligence, unified obsidian UI, Pflegelando support &amp; smart search memory</span>
         <a href="#changelog" class="version-link open-changelog-trigger">What's new &rarr;</a>
       </div>
       <p class="eyebrow">Free Desktop App for Job &amp; Ausbildung Seekers in Germany</p>
@@ -109,21 +109,21 @@
       <!-- Popular Ausbildung & Job Quick Selector -->
       <div class="search-teaser-bar">
         <span class="teaser-label">Try popular searches:</span>
-        <div class="teaser-pills" role="region" aria-label="Sample Ausbildung searches">
+        <div class="teaser-pills" role="region" aria-label="Sample searches">
           <button type="button" class="teaser-pill active" data-role="Fachinformatiker" data-city="Berlin" data-count="48" data-tab="hero-img-search">
-            💻 Fachinformatiker · Berlin
+            Fachinformatiker &middot; Berlin
           </button>
-          <button type="button" class="teaser-pill" data-role="Büromanagement" data-city="München" data-count="37" data-tab="hero-img-results">
-            🏢 Büromanagement · München
+          <button type="button" class="teaser-pill" data-role="Pflegefachkraft" data-city="Altensteig" data-count="52" data-tab="hero-img-results">
+            Pflegefachkraft &middot; Altensteig
           </button>
           <button type="button" class="teaser-pill" data-role="Mechatroniker" data-city="Stuttgart" data-count="29" data-tab="hero-img-monitor">
-            ⚙️ Mechatroniker · Stuttgart
+            Mechatroniker &middot; Stuttgart
           </button>
-          <button type="button" class="teaser-pill" data-role="Pflegefachkraft" data-city="Hamburg" data-count="52" data-tab="hero-img-dashboard">
-            🏥 Pflegefachkraft · Hamburg
+          <button type="button" class="teaser-pill" data-role="Büromanagement" data-city="München" data-count="37" data-tab="hero-img-dashboard">
+            Büromanagement &middot; München
           </button>
           <button type="button" class="teaser-pill" data-role="Duales Studium" data-city="Frankfurt" data-count="24" data-tab="hero-img-letter">
-            🎓 Duales Studium · Frankfurt
+            Duales Studium &middot; Frankfurt
           </button>
         </div>
         <div class="teaser-feedback" id="teaser-feedback">
@@ -132,18 +132,18 @@
         </div>
       </div>
 
-      <!-- Interactive Hero App Window Preview with Apple Ambient Spotlight -->
+      <!-- Interactive Hero App Window Preview -->
       <div class="hero-preview-wrapper apple-reveal">
         <div class="hero-spotlight"></div>
         <div class="segmented-control-wrapper">
           <div class="hero-tabs" role="tablist" aria-label="App features and steps">
             <button class="hero-tab active" data-target="hero-img-search" type="button" role="tab" aria-selected="true" aria-controls="hero-preview-img" id="tab-search">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              Search Ausbildung &amp; Jobs
+              Search
             </button>
             <button class="hero-tab" data-target="hero-img-monitor" type="button" role="tab" aria-selected="false" aria-controls="hero-preview-img" id="tab-monitor">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-              Live Search
+              Live Monitor
             </button>
             <button class="hero-tab" data-target="hero-img-dashboard" type="button" role="tab" aria-selected="false" aria-controls="hero-preview-img" id="tab-dashboard">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
@@ -151,15 +151,19 @@
             </button>
             <button class="hero-tab" data-target="hero-img-results" type="button" role="tab" aria-selected="false" aria-controls="hero-preview-img" id="tab-results">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
-              Direct Contacts
+              Results &amp; Inspector
             </button>
             <button class="hero-tab" data-target="hero-img-letter" type="button" role="tab" aria-selected="false" aria-controls="hero-preview-img" id="tab-letter">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-              Cover Letter
+              Cover Letters
             </button>
             <button class="hero-tab" data-target="hero-img-send" type="button" role="tab" aria-selected="false" aria-controls="hero-preview-img" id="tab-send">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-              Send Application
+              Send Queue
+            </button>
+            <button class="hero-tab" data-target="hero-img-settings" type="button" role="tab" aria-selected="false" aria-controls="hero-preview-img" id="tab-settings">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+              Settings
             </button>
           </div>
         </div>
@@ -347,7 +351,7 @@
             <span class="eyebrow-pill">Step 1: All-In-One Search</span>
             <h2 class="display-section">Search All Top German Portals at Once</h2>
             <p class="lede">
-              Stop jumping between different websites. Search Ausbildung.de, Azubiyo, AUBI-plus, Google, and the German Federal Employment Agency (Bundesagentur f&uuml;r Arbeit) from one simple screen.
+              Stop jumping between different websites. Search Ausbildung.de, Azubiyo, AUBI-plus, Pflegelando, Das &Ouml;rtliche, Google Maps, and the German Federal Employment Agency (Bundesagentur f&uuml;r Arbeit) from one simple screen.
             </p>
 
             <p class="benefit-line">
@@ -592,7 +596,7 @@
               <input type="text" id="sim-input-company" class="sim-input" value="SAP SE" autocomplete="off" />
             </div>
             <div class="sim-input-group">
-              <label for="sim-input-address">Address &bull; Street (New in v1.2.2)</label>
+              <label for="sim-input-address">Street Address (Adresse)</label>
               <input type="text" id="sim-input-address" class="sim-input" value="Dietmar-Hopp-Allee 16" autocomplete="off" />
             </div>
             <div class="sim-input-group">
@@ -611,7 +615,7 @@
           <div class="sim-paper">
             <div class="sim-paper-top">
               <span>Max Mustermann &bull; Musterstraße 1 &bull; 10115 Berlin</span>
-              <span>Berlin, den 11. Oktober 2026</span>
+              <span id="sim-preview-date">Berlin, den 01. Dezember 2026</span>
             </div>
             <div class="sim-address-block">
               <div id="sim-preview-company" class="highlight-token">SAP SE</div>
@@ -743,16 +747,16 @@
             macOS (Mac)
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.0 Latest</span>
+            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.3 Latest</span>
             <span class="download-spec-pill">Apple Silicon (M1–M4)</span>
             <span class="download-spec-pill">Intel 64-bit</span>
-            <span class="download-spec-pill">~85 MB</span>
+            <span class="download-spec-pill">Bundled Chromium</span>
           </div>
           <p class="caption-text">macOS 12 Monterey or later. Ready to run directly from Applications.</p>
-          <a class="btn-primary" href="https://github.com/F0WHB/Zugzwang/releases/latest">
-            Download for Mac (.dmg)
+          <a class="btn-primary" id="dl-link-macos" href="https://github.com/F0WHB/Zugzwang/releases/latest">
+            Download for Mac (.app.zip)
           </a>
-          <span class="download-note">No installer wizard &mdash; just drag to Applications</span>
+          <span class="download-note">Unzip &rarr; move to Applications &bull; Run <code>xattr -cr</code> if Gatekeeper prompts</span>
         </div>
 
         <!-- Windows -->
@@ -764,16 +768,16 @@
             Windows
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.0 Latest</span>
+            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.3 Latest</span>
             <span class="download-spec-pill">Windows 11 &amp; 10</span>
-            <span class="download-spec-pill">64-bit Architecture</span>
-            <span class="download-spec-pill">~92 MB</span>
+            <span class="download-spec-pill">64-bit Installer</span>
+            <span class="download-spec-pill">Bundled Chromium</span>
           </div>
-          <p class="caption-text">Windows 10 / 11 (64-bit). Standalone executable with offline database.</p>
-          <a class="btn-primary" href="https://github.com/F0WHB/Zugzwang/releases/latest">
+          <p class="caption-text">Windows 10 / 11 (64-bit). Standalone setup with offline SQLite storage.</p>
+          <a class="btn-primary" id="dl-link-windows" href="https://github.com/F0WHB/Zugzwang/releases/latest">
             Download for Windows (.exe)
           </a>
-          <span class="download-note">Standard installer &bull; Zero configuration required</span>
+          <span class="download-note">Standard NSIS installer &bull; Zero configuration required</span>
         </div>
 
         <!-- Linux / Python -->
@@ -782,19 +786,19 @@
             <svg viewBox="0 0 24 24" fill="currentColor">
               <path d="M12.504 0c-.13 0-.258.006-.387.017-2.614.234-4.674 2.097-5.116 4.625-.494 2.825.908 5.674 3.473 7.054a.5.5 0 01.242.434v1.87a.5.5 0 01-.5.5h-1.5a2.5 2.5 0 00-2.5 2.5v1a.5.5 0 00.5.5h15a.5.5 0 00.5-.5v-1a2.5 2.5 0 00-2.5-2.5h-1.5a.5.5 0 01-.5-.5v-1.87a.5.5 0 01.242-.434c2.565-1.38 3.967-4.229 3.473-7.054-.442-2.528-2.502-4.391-5.116-4.625A4.475 4.475 0 0012.504 0z"/>
             </svg>
-            Linux &amp; Source Code
+            Linux
             <span class="platform-badge">Open Source</span>
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.0 Latest</span>
+            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.3 Latest</span>
             <span class="download-spec-pill">Ubuntu / Debian / Fedora</span>
             <span class="download-spec-pill">Python 3.11+</span>
           </div>
-          <p class="caption-text">Ubuntu, Fedora &amp; Arch Linux or clone repository from GitHub.</p>
-          <a class="btn-ghost" href="https://github.com/F0WHB/Zugzwang" target="_blank" rel="noopener">
-            View on GitHub
+          <p class="caption-text">Standalone <code>.tar.gz</code> bundle for Linux or clone directly from GitHub.</p>
+          <a class="btn-ghost" id="dl-link-linux" href="https://github.com/F0WHB/Zugzwang/releases/latest">
+            Download for Linux (.tar.gz)
           </a>
-          <span class="download-note">MIT Licensed &bull; Inspect and audit every line of code</span>
+          <span class="download-note">Or inspect &amp; run from <a href="https://github.com/F0WHB/Zugzwang" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: underline;">GitHub source</a></span>
         </div>
       </div>
     </section>
@@ -974,12 +978,12 @@
     </button>
   </aside>
 
-  <!-- Changelog Modal (v1.5.0) -->
+  <!-- Changelog Modal (v1.5.3) -->
   <div id="changelog-modal" class="changelog-modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true">
     <div class="changelog-modal-card">
       <div class="modal-title-row">
         <div>
-          <span class="version-tag">v1.5.0 Release</span>
+          <span class="version-tag">v1.5.3 Release</span>
           <h3 style="font-size: 18px; font-weight: 700; color: #fff; margin-top: 6px;">What's New in ZUGZWANG</h3>
         </div>
         <button type="button" id="changelog-modal-close" class="modal-close-btn" aria-label="Close modal">&times;</button>
@@ -988,42 +992,45 @@
         <div class="changelog-entry">
           <span class="change-item-pill change-new">New</span>
           <div>
-            <strong>Multi-Profile Management:</strong> Instant switching between applicant profiles with isolated cover letters, resume configurations, sender identities, and email copy.
+            <strong>Facility Intelligence (FacilityFactsService):</strong> Extracts clean site content and formal <code>Herr</code> / <code>Frau</code> contacts from Impressum pages with SQLite caching.
           </div>
         </div>
         <div class="changelog-entry">
           <span class="change-item-pill change-new">New</span>
           <div>
-            <strong>Dynamic SMTP Sender Pool:</strong> Distribute outbound campaign outreach across multiple accounts with automated round-robin rotation and hourly rate limits.
-          </div>
-        </div>
-        <div class="changelog-entry">
-          <span class="change-item-pill change-new">New</span>
-          <div>
-            <strong>Dynamic Bewerbung PDF Dossier:</strong> Compiles complete DIN 5008 cover letters, Lebenslauf, and Zeugnisse dynamically on the fly into clean application packets.
+            <strong>Pflegelando &amp; Inspector Copy Email:</strong> Full Pflegelando source support plus a compact Lead Inspector drawer with 1-click Copy Email.
           </div>
         </div>
         <div class="changelog-entry">
           <span class="change-item-pill change-improved">Improved</span>
           <div>
-            <strong>macOS Native Geometry:</strong> Perfectly adapts to screen geometry on startup with smooth maximize/restore transitions.
+            <strong>Obsidian + Emerald Workspace Overhaul:</strong> Unified UI across all 8 views, single-row Results command bar, native Export menu, balanced 3-column Settings, and inline Broadcast Monitor controls.
           </div>
         </div>
         <div class="changelog-entry">
           <span class="change-item-pill change-improved">Improved</span>
           <div>
-            <strong>Typography &amp; UI Polish:</strong> Native system font stack fallbacks, refined status indicators, and clean thread teardown on shutdown.
+            <strong>Cover Letters &amp; PDF Precision:</strong> Clean street-address formatting (<code>clean_street_address</code>) and debounced paginated lead search in the Letters workspace.
+          </div>
+        </div>
+        <div class="changelog-entry">
+          <span class="change-item-pill change-fixed">Fixed</span>
+          <div>
+            <strong>Search Memory &amp; Crawl Caching:</strong> Fixed <code>Ctrl+R</code> history reload, form state persistence, SQLite-seeded domain crawl deduplication, and argv Playwright launching.
           </div>
         </div>
       </div>
-      <div style="margin-top: 24px; text-align: center;">
-        <a href="#downloads" class="btn-primary" style="font-size: 13px; min-height: 38px; height: 38px;" onclick="document.getElementById('changelog-modal').classList.remove('active'); document.body.style.overflow='';">
-          Download v1.5.0 Free
+      <div style="margin-top: 24px; text-align: center; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+        <a href="#downloads" id="changelog-modal-dl" class="btn-primary" style="font-size: 13px; min-height: 38px; height: 38px;">
+          Download v1.5.3 Free
+        </a>
+        <a href="https://github.com/F0WHB/Zugzwang/blob/main/CHANGELOG.md" target="_blank" rel="noopener" class="btn-ghost" style="font-size: 13px; min-height: 38px; height: 38px;">
+          Full Changelog
         </a>
       </div>
     </div>
   </div>
 
-  <script src="app.js?v=1.5.0"></script>
+  <script src="app.js?v=1.5.3"></script>
 </body>
 </html>
