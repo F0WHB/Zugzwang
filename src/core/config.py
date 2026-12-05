@@ -337,6 +337,12 @@ class ConfigManager(QObject):
                 shutil.copy2(self._settings_path, self._settings_backup_path)
             except Exception as backup_error:
                 logger.warning(f"Failed to write settings backup: {backup_error}")
+            if getattr(self, "_isolated", False):
+                try:
+                    from ..services.cloud_sync import get_cloud_sync
+                    get_cloud_sync().sync_file(self._settings_path, _default_base_app_data_dir())
+                except Exception:
+                    pass
         except Exception as e:
             logger.error(f"Failed to save settings: {e}")
         finally:

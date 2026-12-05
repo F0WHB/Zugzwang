@@ -55,6 +55,7 @@ from .bewerbung_pdf_service import (
     export_bewerbungsmappe,
     render_letter_as_pdf_page,
 )
+from .cloud_sync import get_cloud_sync
 from bs4 import BeautifulSoup
 from .email_extractor import (
     _is_valid_email,
@@ -253,6 +254,7 @@ class WebMailerService:
                 mid_path = self._data_dir / "machine_id.txt"
                 if not mid_path.exists():
                     mid_path.write_text(user_mid, encoding="utf-8")
+                    self._sync_local(mid_path, immediate=True)
                 if getattr(self._cm.settings, "machine_id", "") != user_mid:
                     self._cm.settings.machine_id = user_mid
                     self._cm.flush()
@@ -266,6 +268,9 @@ class WebMailerService:
 
     def workspace_ctx(self):
         return workspace_context(self._data_dir, self._cm)
+
+    def _sync_local(self, p: Path, immediate: bool = False) -> None:
+        get_cloud_sync().sync_file(p, _default_base_app_data_dir(), immediate=immediate)
 
     # ── Paths & Config Persistence ────────────────────────────────────────────
 
@@ -304,6 +309,7 @@ class WebMailerService:
         try:
             kp.write_text(key.hex(), encoding="ascii")
             os.chmod(kp, 0o600)
+            self._sync_local(kp, immediate=True)
         except Exception:
             pass
         return key
@@ -501,10 +507,12 @@ class WebMailerService:
         return {}
 
     def _save_web_cfg(self) -> None:
-        self._web_cfg_path().write_text(
+        p = self._web_cfg_path()
+        p.write_text(
             json.dumps(self._web_cfg, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
+        self._sync_local(p)
 
     def _load_queue(self) -> list[QueueRecipient]:
         p = self._queue_path()
@@ -526,10 +534,12 @@ class WebMailerService:
             return []
 
     def _save_queue(self) -> None:
-        self._queue_path().write_text(
+        p = self._queue_path()
+        p.write_text(
             json.dumps([asdict(q) for q in self._queue], indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
+        self._sync_local(p)
 
     def _load_history(self) -> list[dict[str, Any]]:
         p = self._history_path()
@@ -542,10 +552,12 @@ class WebMailerService:
             return []
 
     def _save_history(self) -> None:
-        self._history_path().write_text(
+        p = self._history_path()
+        p.write_text(
             json.dumps(self._history[-500:], indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
+        self._sync_local(p)
 
     def _record_sent_history(self, rec: QueueRecipient, subject: str, provider: str) -> None:
         with self._lock:
@@ -896,6 +908,7 @@ class WebMailerService:
                 self._web_cfg["signature_image_path"] = str(dest)
                 self._save_web_cfg()
                 self._sync_pdf_sender_db()
+                self._sync_local(dest, immediate=True)
             elif kind in ("deckblatt", "lebenslauf", "zeugnis"):
                 dest = self._docs_dir() / safe_name
                 dest.write_bytes(raw_bytes)
@@ -912,9 +925,11 @@ class WebMailerService:
                         cur.append(str(dest))
                     s.bewerbung_zeugnisse_paths = json.dumps(cur)
                 config_manager.save()
+                self._sync_local(dest, immediate=True)
             else:
                 dest = self._attachments_dir() / safe_name
                 dest.write_bytes(raw_bytes)
+                self._sync_local(dest, immediate=True)
             self._log("INFO", f"Uploaded {kind} document: {safe_name}")
             return self.list_attachments()
 
@@ -940,6 +955,7 @@ class WebMailerService:
                 target = self._attachments_dir() / Path(filename).name
                 if target.exists():
                     target.unlink()
+                    get_cloud_sync().delete_file(target, _default_base_app_data_dir())
             config_manager.save()
             return self.list_attachments()
 
@@ -1017,6 +1033,7 @@ class WebMailerService:
                 imported = self._importer.import_from_file(tmp_path)
             if imported:
                 self._export.save_records_to_db(imported, str(get_memory_db_path()))
+                self._sync_local(get_memory_db_path())
             added_q = 0
             if also_queue and imported:
                 added_q = self.queue_add_records(imported)
@@ -1042,6 +1059,7 @@ class WebMailerService:
             website=(payload.get("website") or "").strip() or None,
         ).normalize()
         self._export.save_records_to_db([rec], str(get_memory_db_path()))
+        self._sync_local(get_memory_db_path())
         if payload.get("also_queue"):
             self.queue_add_records([rec])
         return {"id": rec.id or rec.stable_id()}
@@ -1066,6 +1084,7 @@ class WebMailerService:
         if new_id != lead_id:
             self.delete_leads([lead_id])
         self._export.save_records_to_db([target], str(get_memory_db_path()))
+        self._sync_local(get_memory_db_path())
         self._log("INFO", f"Updated lead {target.company_name or target.email or new_id}")
         out = target.to_dict()
         out["id"] = new_id
@@ -1089,6 +1108,8 @@ class WebMailerService:
             return deleted
         finally:
             conn.close()
+            if deleted:
+                self._sync_local(db_path)
 
     def _persist_and_serialize(self, records: list[LeadRecord], limit: int = 1000) -> list[dict[str, Any]]:
         if not records:
@@ -1097,6 +1118,7 @@ class WebMailerService:
             r.normalize()
             r.id = r.stable_id()
         self._export.save_records_to_db(records, str(get_memory_db_path()))
+        self._sync_local(get_memory_db_path())
         out: list[dict[str, Any]] = []
         for r in records[:limit]:
             d = r.to_dict()
@@ -1416,6 +1438,7 @@ class WebMailerService:
                 updated.append(rec)
         if updated:
             self._export.save_records_to_db(updated, str(get_memory_db_path()))
+            self._sync_local(get_memory_db_path())
             self._log("SUCCESS", f"Enriched {len(updated)}/{len(targets)} lead(s) with website emails")
         return {"checked": len(targets), "enriched": len(updated)}
 
@@ -1456,6 +1479,7 @@ class WebMailerService:
             "recent_logs": list(self._logs)[-12:],
             "auth_enabled": self.is_pin_required(),
             "security": self.get_security_status(),
+            "cloud_sync": "supabase" if get_cloud_sync().enabled else "local",
             "data_dir": str(get_app_data_dir()),
         }
 
@@ -1472,6 +1496,7 @@ class WebMailerService:
             return cnt
         finally:
             conn.close()
+            self._sync_local(db_path)
 
     def export_backup_json(self) -> bytes:
         with self._lock:
@@ -1499,6 +1524,7 @@ class WebMailerService:
             recs = [LeadRecord.from_dict(d).normalize() for d in payload["leads"] if isinstance(d, dict)]
             if recs:
                 restored_leads = self._export.save_records_to_db(recs, str(get_memory_db_path()))
+                self._sync_local(get_memory_db_path())
         restored_queue = 0
         if isinstance(payload.get("queue"), list):
             with self._lock:
@@ -2354,6 +2380,7 @@ class WebMailerService:
                     (now_iso, email.strip().lower()),
                 )
             conn.close()
+            self._sync_local(db_path)
         except Exception:
             pass
 
@@ -2390,6 +2417,11 @@ def _save_accounts(accounts: dict[str, dict[str, Any]]) -> None:
         os.chmod(p, 0o600)
     except Exception:
         pass
+    get_cloud_sync().sync_file(p, _default_base_app_data_dir(), immediate=True)
+
+
+def ensure_cloud_pulled() -> None:
+    get_cloud_sync().pull_all(_default_base_app_data_dir())
 
 
 def _master_session_key() -> bytes:
@@ -2409,17 +2441,20 @@ def _master_session_key() -> bytes:
         kp.parent.mkdir(parents=True, exist_ok=True)
         kp.write_text(key.hex(), encoding="ascii")
         os.chmod(kp, 0o600)
+        get_cloud_sync().sync_file(kp, _default_base_app_data_dir(), immediate=True)
     except Exception:
         pass
     return key
 
 
 def has_registered_accounts() -> bool:
+    ensure_cloud_pulled()
     with _ACCOUNTS_LOCK:
         return len(_load_accounts()) > 0
 
 
 def register_user(email: str, password: str, client_ip: str = "") -> dict[str, Any]:
+    ensure_cloud_pulled()
     clean_email = (email or "").strip()
     low_email = clean_email.lower()
     if not _is_valid_email(clean_email):
@@ -2456,6 +2491,7 @@ def register_user(email: str, password: str, client_ip: str = "") -> dict[str, A
 
 
 def authenticate_user(email: str, password: str) -> Optional[dict[str, Any]]:
+    ensure_cloud_pulled()
     low_email = (email or "").strip().lower()
     clean_pw = (password or "").strip()
     if not low_email or not clean_pw:
@@ -2502,6 +2538,7 @@ def verify_user_session(token: str) -> Optional[dict[str, Any]]:
 
 
 def get_web_mailer_service(workspace_id: str = "default", owner_email: str = "") -> WebMailerService:
+    ensure_cloud_pulled()
     base_dir = _default_base_app_data_dir()
     wid = workspace_id or "default"
     key = (str(base_dir.resolve()), wid)

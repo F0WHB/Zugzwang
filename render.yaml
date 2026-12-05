@@ -13,3 +13,9 @@ services:
         value: "1"
       - key: ZUGZWANG_SECRET
         generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: zugzwang-data

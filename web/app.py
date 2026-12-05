@@ -32,9 +32,11 @@ if str(ROOT_DIR) not in sys.path:
 if not os.environ.get("ZUGZWANG_DATA_DIR"):
     os.environ["ZUGZWANG_DATA_DIR"] = str(Path.home() / ".config" / "ZUGZWANG_WEB")
 
+from src.services.cloud_sync import get_cloud_sync  # noqa: E402
 from src.services.web_mailer_service import (  # noqa: E402
     WebMailerService,
     authenticate_user,
+    ensure_cloud_pulled,
     get_web_mailer_service,
     has_registered_accounts,
     is_multiuser_enabled,
@@ -311,7 +313,14 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/health":
-            self._send_json(HTTPStatus.OK, {"ok": True, "app": "ZUGZWANG Web"})
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": True,
+                    "app": "ZUGZWANG Web",
+                    "cloud_sync": "supabase" if get_cloud_sync().enabled else "local",
+                },
+            )
             return
 
         if path == "/api/auth/status":
@@ -835,6 +844,7 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
 
 
 def run_server(host: str | None = None, port: int | None = None) -> None:
+    ensure_cloud_pulled()
     bind_host = host or os.environ.get("HOST", "0.0.0.0")
     bind_port = port if port is not None else int(os.environ.get("PORT", "7860"))
     ThreadingHTTPServer.allow_reuse_address = True

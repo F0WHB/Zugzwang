@@ -1160,7 +1160,9 @@
     if ($("flowSendMeta")) $("flowSendMeta").textContent = `${d.queue_pending || 0} pending in queue`;
     if ($("flowLetterMeta")) $("flowLetterMeta").textContent = $("autoPdfCheck")?.checked ? "Auto-PDF ON" : "DIN 5008 ready";
     if ($("storagePathLabel") && d.data_dir) {
-      $("storagePathLabel").textContent = `Isolated web storage: ${d.data_dir}`;
+      $("storagePathLabel").textContent = d.cloud_sync === "supabase"
+        ? `Cloud-synced storage active (${d.data_dir})`
+        : `Isolated web storage: ${d.data_dir}`;
     }
     if (d.security) {
       renderSecurityUI(d.security);
