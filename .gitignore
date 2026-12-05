@@ -46,6 +46,8 @@ venv/
 env/
 ENV/
 .env/
+.env
+data/
 node_modules/
 
 # Temp files

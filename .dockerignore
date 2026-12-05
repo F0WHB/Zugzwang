@@ -13,3 +13,5 @@ test_results
 tests
 docs/images/screenshot_*.png
 src/local_overrides/
+.env
+data/
