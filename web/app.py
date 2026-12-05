@@ -170,12 +170,17 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
         origin = (self.headers.get("Origin") or "").strip()
         if not origin:
             return True
-        host = (self.headers.get("Host") or "").strip().lower()
+        host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").split(",")[0].strip().lower()
         if not host:
             return True
         try:
             parsed_origin = urlparse(origin)
-            return parsed_origin.netloc.lower() == host
+            orig_netloc = parsed_origin.netloc.lower()
+            def _strip_default_port(h: str) -> str:
+                if h.endswith(":443") or h.endswith(":80"):
+                    return h.rsplit(":", 1)[0]
+                return h
+            return _strip_default_port(orig_netloc) == _strip_default_port(host)
         except Exception:
             return False
 
@@ -207,10 +212,12 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
         data: bytes,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
+        self.close_connection = True
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
         self._send_security_headers()
         if extra_headers:
             for k, v in extra_headers.items():
@@ -223,6 +230,24 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
         self._send_bytes(status, "application/json; charset=utf-8", data, extra_headers)
 
     def _read_body(self) -> bytes:
+        te = (self.headers.get("Transfer-Encoding") or "").lower()
+        if "chunked" in te:
+            buf = bytearray()
+            while True:
+                line = self.rfile.readline(65536).strip()
+                if not line:
+                    break
+                size_hex = line.split(b";", 1)[0]
+                chunk_size = int(size_hex, 16)
+                if chunk_size == 0:
+                    while self.rfile.readline(65536).strip():
+                        pass
+                    break
+                if len(buf) + chunk_size > MAX_UPLOAD_BYTES:
+                    raise ValueError(f"Payload exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit")
+                buf.extend(self.rfile.read(chunk_size))
+                self.rfile.read(2)  # trailing CRLF
+            return bytes(buf)
         raw_len = self.headers.get("Content-Length", "0")
         try:
             length = int(raw_len)
@@ -263,6 +288,7 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
         if mime.startswith("text/") or mime in ("application/javascript", "application/json"):
             mime = f"{mime}; charset=utf-8"
         data = target.read_bytes()
+        self.close_connection = True
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
@@ -270,6 +296,7 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
             "Cache-Control",
             "public, max-age=3600" if clean.endswith(".png") else "no-store",
         )
+        self.send_header("Connection", "close")
         self._send_security_headers()
         self.end_headers()
         self.wfile.write(data)
