@@ -1,0 +1,16 @@
+{
+  "name": "ZUGZWANG Web",
+  "short_name": "ZUGZWANG",
+  "description": "Email Outreach, Lead Discovery & DIN 5008 Bewerbung Cockpit",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1c1c1e",
+  "theme_color": "#1c1c1e",
+  "icons": [
+    {
+      "src": "/logo-mark.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

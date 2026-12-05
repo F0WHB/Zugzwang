@@ -1,5 +1,9 @@
 """ZUGZWANG - Services package."""
-from .orchestrator import orchestrator, ScrapingOrchestrator
+try:
+    from .orchestrator import orchestrator, ScrapingOrchestrator
+except ImportError:
+    orchestrator = None  # type: ignore[assignment]
+    ScrapingOrchestrator = None  # type: ignore[assignment,misc]
 from .export_service import ExportService
 from .email_extractor import (
     extract_emails_from_text,

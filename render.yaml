@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: zugzwang-web
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "7860"
+      - key: ZUGZWANG_DATA_DIR
+        value: /app/data
+      - key: ZUGZWANG_MULTIUSER
+        value: "1"
+      - key: ZUGZWANG_SECRET
+        generateValue: true

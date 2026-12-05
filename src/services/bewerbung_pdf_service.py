@@ -193,16 +193,18 @@ def render_letter_as_pdf_page(
     signature_image_path: str = "",
     pdf_settings: dict | None = None,
     record: LeadRecord | None = None,
+    allow_local_override: bool = True,
 ) -> bytes:
     """Render cover letter text into a single PDF page byte stream using ReportLab."""
-    personalized = _render_local_personal_letter(
-        text=text,
-        sender_name=sender_name,
-        signature_image_path=signature_image_path,
-        record=record,
-    )
-    if personalized:
-        return personalized
+    if allow_local_override:
+        personalized = _render_local_personal_letter(
+            text=text,
+            sender_name=sender_name,
+            signature_image_path=signature_image_path,
+            record=record,
+        )
+        if personalized:
+            return personalized
 
     buffer = io.BytesIO()
 
@@ -278,7 +280,7 @@ def render_letter_as_pdf_page(
     while idx < len(lines) and not lines[idx].strip():
         idx += 1
 
-    if idx < len(lines):
+    while idx < len(lines) and lines[idx].strip():
         story.append(Paragraph(_safe_xml(lines[idx].strip()), style_h2))
         idx += 1
 
@@ -364,6 +366,7 @@ def export_bewerbungsmappe(
     pdf_settings: dict | None = None,
     signature_image_path: str = "",
     profile_id: str | None = None,
+    allow_local_override: bool = True,
 ) -> list[Path]:
     """
     Assemble and write the Bewerbungsmappe PDFs without requiring any UI components.
@@ -435,6 +438,7 @@ def export_bewerbungsmappe(
             signature_image_path=signature_image_path,
             pdf_settings=pdf_settings,
             record=record,
+            allow_local_override=allow_local_override,
         )
         if has_letter
         else None

@@ -4,16 +4,34 @@ Handles persistent settings stored in user's AppData directory.
 """
 
 from __future__ import annotations
+from contextlib import contextmanager
+import contextvars
 import json
 import logging
 import os
 import shutil
 import tempfile
+import threading
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
-from PySide6.QtCore import QObject, Signal
+try:
+    from PySide6.QtCore import QObject, Signal
+except ImportError:
+    class QObject:
+        def __init__(self, *args, **kwargs):
+            pass
+
+    class _HeadlessSignal:
+        def emit(self, *args, **kwargs) -> None:
+            pass
+
+        def connect(self, *args, **kwargs) -> None:
+            pass
+
+    def Signal(*args, **kwargs):  # type: ignore[no-redef]
+        return _HeadlessSignal()
 from .models import AppSettings
 
 logger = logging.getLogger(__name__)
@@ -24,8 +42,8 @@ APP_BUILD = 3
 APP_AUTHOR = "ZUGZWANG"
 
 
-def get_app_data_dir() -> Path:
-    """Return platform-appropriate application data directory."""
+def _default_base_app_data_dir() -> Path:
+    """Return configured/platform base application data directory."""
     custom = os.environ.get("ZUGZWANG_DATA_DIR")
     if custom:
         app_dir = Path(custom)
@@ -38,6 +56,31 @@ def get_app_data_dir() -> Path:
     app_dir = base / APP_NAME
     app_dir.mkdir(parents=True, exist_ok=True)
     return app_dir
+
+
+_WORKSPACE_DIR: contextvars.ContextVar[Path | None] = contextvars.ContextVar("zugzwang_workspace_dir", default=None)
+_WORKSPACE_CM: contextvars.ContextVar[Any] = contextvars.ContextVar("zugzwang_workspace_cm", default=None)
+
+
+@contextmanager
+def workspace_context(data_dir: Path, cm: Any) -> Iterator[None]:
+    """Bind per-request / per-worker workspace directory and ConfigManager."""
+    t_dir = _WORKSPACE_DIR.set(data_dir)
+    t_cm = _WORKSPACE_CM.set(cm)
+    try:
+        yield
+    finally:
+        _WORKSPACE_CM.reset(t_cm)
+        _WORKSPACE_DIR.reset(t_dir)
+
+
+def get_app_data_dir() -> Path:
+    """Return active workspace data directory (multi-tenant safe via ContextVar)."""
+    scoped = _WORKSPACE_DIR.get()
+    if scoped is not None:
+        scoped.mkdir(parents=True, exist_ok=True)
+        return scoped
+    return _default_base_app_data_dir()
 
 
 def get_data_dir() -> Path:
@@ -125,6 +168,26 @@ class ConfigManager(QObject):
         # Initial history load in background
         from .db_worker import db_worker
         db_worker.submit(self._refresh_history_cache_sync)
+
+    @classmethod
+    def create_isolated(cls, data_dir: Path) -> "ConfigManager":
+        """Create an isolated per-user ConfigManager bound to data_dir."""
+        obj = QObject.__new__(cls)
+        QObject.__init__(obj)
+        obj._isolated = True
+        obj._save_lock = threading.RLock()
+        obj._upgrade_state_reset_applied = False
+        data_dir.mkdir(parents=True, exist_ok=True)
+        obj._settings_path = data_dir / "settings.json"
+        obj._settings_backup_path = data_dir / "settings.backup.json"
+        obj._search_history_cache = []
+        obj._history_loaded = False
+        with workspace_context(data_dir, obj):
+            obj._settings = obj._load()
+            if obj._upgrade_state_reset_applied:
+                obj._save_sync()
+        obj._initialized = True
+        return obj
 
     def _load(self) -> AppSettings:
         sources = [self._settings_path, self._settings_backup_path]
@@ -234,6 +297,9 @@ class ConfigManager(QObject):
         return refreshed
 
     def save(self) -> None:
+        if getattr(self, "_isolated", False):
+            self._save_sync()
+            return
         from .db_worker import db_worker
         db_worker.submit(self._save_sync)
 
@@ -242,6 +308,9 @@ class ConfigManager(QObject):
         self._save_sync()
 
     def _save_sync(self) -> None:
+        lock = getattr(self, "_save_lock", None)
+        if lock is not None:
+            lock.acquire()
         try:
             payload = asdict(self._settings)
             self._settings_path.parent.mkdir(parents=True, exist_ok=True)
@@ -270,6 +339,9 @@ class ConfigManager(QObject):
                 logger.warning(f"Failed to write settings backup: {backup_error}")
         except Exception as e:
             logger.error(f"Failed to save settings: {e}")
+        finally:
+            if lock is not None:
+                lock.release()
 
     @property
     def settings(self) -> AppSettings:
@@ -473,7 +545,24 @@ class ConfigManager(QObject):
         self.save()
 
 
-# Global singleton access
-config_manager = ConfigManager()
+class _ConfigManagerProxy:
+    """Thread/context-safe proxy routing config_manager calls to the active workspace."""
+
+    def __init__(self, default: ConfigManager) -> None:
+        object.__setattr__(self, "_default", default)
+
+    def _active(self) -> ConfigManager:
+        scoped = _WORKSPACE_CM.get()
+        return scoped if scoped is not None else object.__getattribute__(self, "_default")
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._active(), name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        setattr(self._active(), name, value)
+
+
+# Global singleton access (scoped per-workspace inside workspace_context)
+config_manager = _ConfigManagerProxy(ConfigManager())
 
 # 1.5.3

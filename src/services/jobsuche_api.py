@@ -10,7 +10,10 @@ This client is intentionally small:
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Optional
@@ -19,16 +22,18 @@ from urllib.parse import urlencode
 import httpx
 
 from ..core.logger import get_logger
-from ..core.models import LeadRecord, SearchConfig, SourceType
+from ..core.models import EmailSource, LeadRecord, SearchConfig, SourceType
+from .email_extractor import deduplicate_emails, extract_emails_from_text
 
 logger = get_logger(__name__)
 
 API_BASE_URL = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service"
-API_SEARCH_PATH = "/pc/v4/app/jobs"
+API_SEARCH_PATH = "/pc/v6/jobs"
+API_DETAIL_PATH = "/pc/v4/jobdetails"
 DEFAULT_API_KEY = "jobboerse-jobsuche"
 DEFAULT_USER_AGENT = (
-    "Jobsuche/2.9.2 (de.arbeitsagentur.jobboerse; build:1077; iOS 15.1.0) "
-    "Alamofire/5.4.4"
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
 )
 
 
@@ -45,7 +50,9 @@ class JobsucheQuery:
 def resolve_offer_type_code(offer_type: str) -> Optional[int]:
     mapping = {
         "arbeit": 1,
+        "ausbildung": 4,
         "ausbildung/duales studium": 4,
+        "praktikum": 34,
         "praktikum/trainee/werkstudent": 34,
         "selbstständigkeit": 2,
         "selbstaendigkeit": 2,
@@ -106,20 +113,61 @@ def _format_address(arbeitsort: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+def _extract_location(payload: dict[str, Any]) -> dict[str, Any]:
+    arbeitsort = payload.get("arbeitsort")
+    if isinstance(arbeitsort, dict) and arbeitsort:
+        return arbeitsort
+    locs = payload.get("stellenlokationen")
+    if isinstance(locs, list) and locs:
+        first = locs[0]
+        if isinstance(first, dict) and isinstance(first.get("adresse"), dict):
+            return first["adresse"]
+    return {}
+
+
+def _clean_description_emails(text: str) -> list[str]:
+    if not text:
+        return []
+    # Separate concatenated labels like ".deTelefon:" or ".comFax" before extraction
+    normalized = re.sub(
+        r"(\.[a-z]{2,4})(Telefon|Tel|Fax|Mobil|Handy|Web|Homepage|E-Mail|Mail|Ansprechpartner)\b",
+        r"\1 \2",
+        text,
+        flags=re.IGNORECASE,
+    )
+    return deduplicate_emails(extract_emails_from_text(normalized))
+
+
 def job_payload_to_record(payload: dict[str, Any], config: SearchConfig) -> LeadRecord:
-    arbeitsort = payload.get("arbeitsort") or {}
+    arbeitsort = _extract_location(payload)
     city = str(arbeitsort.get("ort") or arbeitsort.get("region") or "").strip()
     postal_code = str(arbeitsort.get("plz") or "").strip() or None
     region = str(arbeitsort.get("region") or "").strip() or None
     country = str(arbeitsort.get("land") or config.country or "").strip() or None
 
+    company = str(payload.get("firma") or payload.get("arbeitgeber") or "").strip() or None
+    title = str(
+        payload.get("stellenangebotsTitel")
+        or payload.get("beruf")
+        or payload.get("titel")
+        or payload.get("hauptberuf")
+        or ""
+    ).strip() or None
+    pub_date = str(
+        payload.get("datumErsteVeroeffentlichung")
+        or payload.get("aktuelleVeroeffentlichungsdatum")
+        or ""
+    ).strip() or None
+    ext_url = str(payload.get("externeURL") or "").strip() or None
+
     record = LeadRecord(
         source_type=SourceType.JOBSUCHE,
         source_url=None,
         search_query=" · ".join(filter(None, [config.job_title, config.city or config.region, config.country])),
-        company_name=str(payload.get("arbeitgeber") or "").strip() or None,
-        job_title=str(payload.get("beruf") or payload.get("titel") or "").strip() or None,
-        publication_date=str(payload.get("aktuelleVeroeffentlichungsdatum") or "").strip() or None,
+        company_name=company,
+        job_title=title,
+        website=ext_url,
+        publication_date=pub_date,
         address=_format_address(arbeitsort) or None,
         city=city or None,
         region=region,
@@ -132,14 +180,17 @@ def job_payload_to_record(payload: dict[str, Any], config: SearchConfig) -> Lead
 
 def _build_notes(payload: dict[str, Any]) -> Optional[str]:
     notes: list[str] = []
-    if payload.get("refnr"):
-        notes.append(f"refnr={payload['refnr']}")
+    refnr = payload.get("referenznummer") or payload.get("refnr")
+    if refnr:
+        notes.append(f"refnr={refnr}")
     if payload.get("hashId"):
         notes.append(f"hashId={payload['hashId']}")
-    if payload.get("eintrittsdatum"):
-        notes.append(f"eintrittsdatum={payload['eintrittsdatum']}")
-    if payload.get("modifikationsTimestamp"):
-        notes.append(f"modifikationsTimestamp={payload['modifikationsTimestamp']}")
+    eintritt = payload.get("eintrittsdatum") or (payload.get("eintrittszeitraum") or {}).get("von")
+    if eintritt:
+        notes.append(f"eintrittsdatum={eintritt}")
+    mod_ts = payload.get("aenderungsdatum") or payload.get("modifikationsTimestamp")
+    if mod_ts:
+        notes.append(f"modifikationsTimestamp={mod_ts}")
     return " | ".join(notes) if notes else None
 
 
@@ -157,8 +208,41 @@ class JobsucheAPIClient:
             "Accept": "application/json",
         }
 
-    async def fetch_records(self, config: SearchConfig) -> list[LeadRecord]:
+    async def _enrich_detail(
+        self,
+        client: httpx.AsyncClient,
+        sem: asyncio.Semaphore,
+        record: LeadRecord,
+        refnr: str,
+    ) -> None:
+        if not refnr:
+            return
+        encoded = base64.b64encode(refnr.encode("utf-8")).decode("ascii")
+        async with sem:
+            try:
+                resp = await client.get(f"{API_DETAIL_PATH}/{encoded}")
+                if resp.status_code != 200:
+                    return
+                detail = resp.json()
+                desc = str(detail.get("stellenangebotsBeschreibung") or "").strip()
+                if desc and not record.description:
+                    clean_desc = re.sub(r"[*_`#]+", "", desc)
+                    clean_desc = re.sub(r"\s+", " ", clean_desc).strip()
+                    record.description = clean_desc[:1200]
+                emails = _clean_description_emails(desc)
+                if emails and not record.email:
+                    record.email = emails[0]
+                    record.email_source = EmailSource.JOB_LISTING
+            except Exception:
+                pass
+
+    async def fetch_records(
+        self,
+        config: SearchConfig,
+        include_details: bool = False,
+    ) -> list[LeadRecord]:
         records: list[LeadRecord] = []
+        refnrs: list[str] = []
         seen: set[str] = set()
         max_results = max(1, int(config.max_results or 100))
         page_size = min(100, max_results)
@@ -176,9 +260,12 @@ class JobsucheAPIClient:
                 response.raise_for_status()
 
                 payload = response.json()
-                items = payload.get("stellenangebote") or []
+                raw_items = payload.get("ergebnisliste")
+                if raw_items is None:
+                    raw_items = payload.get("stellenangebote")
+                items = raw_items or []
                 if not isinstance(items, list):
-                    raise JobsucheAPIError("Unexpected Jobsuche API response: 'stellenangebote' is not a list")
+                    raise JobsucheAPIError("Unexpected Jobsuche API response: job list missing")
 
                 if not items:
                     break
@@ -194,12 +281,19 @@ class JobsucheAPIClient:
                         continue
                     seen.add(dedupe_key)
                     records.append(record)
+                    refnrs.append(str(item.get("referenznummer") or item.get("refnr") or "").strip())
                     if len(records) >= max_results:
                         break
 
                 if len(items) < page_size:
                     break
                 page += 1
+
+            if include_details and records:
+                sem = asyncio.Semaphore(8)
+                await asyncio.gather(
+                    *(self._enrich_detail(client, sem, rec, ref) for rec, ref in zip(records, refnrs))
+                )
 
         if config.latest_offers_only:
             records.sort(

@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1c1c1e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ZUGZWANG Web — Email &amp; Bewerbung Cockpit</title>
+  <link rel="icon" type="image/png" href="/logo-mark.png" />
+  <link rel="apple-touch-icon" href="/logo-mark.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("zugzwang_web_theme");
+        if (t === "light") {
+          document.documentElement.dataset.theme = "light";
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", "#f4f6f8");
+        } else {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css?v=1.6.9" />
+</head>
+<body>
+  <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
+  <div id="authOverlay" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card auth-card">
+      <div class="brand-row">
+        <img src="/logo-mark.png" alt="ZUGZWANG" class="brand-logo" />
+        <div>
+          <div class="brand-name">ZUGZWANG Web</div>
+          <div id="authSubtitle" class="muted small">Enter workspace PIN to unlock</div>
+        </div>
+      </div>
+      <div id="authModeTabs" class="segmented segmented-sm hidden" style="margin-bottom:12px;">
+        <button type="button" class="seg-btn active" data-auth-mode="signin">Sign In</button>
+        <button type="button" class="seg-btn" data-auth-mode="register">Create Free Account</button>
+      </div>
+      <form id="authForm" class="stack gap-md">
+        <label id="authEmailWrap" class="field hidden">
+          <span>Email Address</span>
+          <input id="authEmailInput" type="email" autocomplete="email" placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span id="authPassLabel">Passcode / PIN</span>
+          <input id="pinInput" type="password" autocomplete="current-password" placeholder="••••••••" required />
+        </label>
+        <div id="authError" class="error-banner hidden"></div>
+        <button id="authSubmitBtn" type="submit" class="btn btn-primary full-width">Unlock Workspace</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Live Email Preview + Inline Personalize Modal -->
+  <div id="previewEmailModal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3>Rendered Email Preview</h3>
+          <p id="previewTargetMeta" class="muted small">Previewing personalized variables for recipient</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="previewEmailModal">Close</button>
+      </div>
+      <div class="stack gap-sm">
+        <div id="previewEditBox" class="preview-edit-grid hidden">
+          <input id="prevEditCompany" type="text" placeholder="Company ({{FIRMA}})" />
+          <input id="prevEditContact" type="text" placeholder="Contact (Herr/Frau ...)" />
+          <input id="prevEditJob" type="text" placeholder="Job Title ({{BERUF}})" />
+          <input id="prevEditCity" type="text" placeholder="City ({{ORT}})" />
+          <button id="prevApplyEditBtn" type="button" class="btn btn-emerald-tint btn-xs">Update</button>
+        </div>
+        <div class="preview-meta-box">
+          <div><span class="label-cap">TO</span> <code id="previewToVal">—</code></div>
+          <div><span class="label-cap">SUBJECT</span> <strong id="previewSubjVal">—</strong></div>
+          <div><span class="label-cap">ATTACHMENTS</span> <span id="previewAttachVal" class="muted small">None</span></div>
+        </div>
+        <pre id="previewBodyVal" class="preview-body-box"></pre>
+        <div class="row-end gap-sm">
+          <button id="previewOpenPdfBtn" type="button" class="btn btn-secondary btn-sm">Open DIN 5008 PDF</button>
+          <button type="button" class="btn btn-primary btn-sm" data-close-modal="previewEmailModal">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sent Outreach History Modal -->
+  <div id="historyModal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3>Sent Outreach History</h3>
+          <p class="muted small">Previously emailed contacts across sessions so you avoid duplicate applications.</p>
+        </div>
+        <div class="row-xs">
+          <a href="/api/history/export.csv" class="btn btn-secondary btn-sm">Export CSV</a>
+          <button id="clearHistoryBtn" type="button" class="btn btn-danger-tint btn-sm">Clear History</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="historyModal">Close</button>
+        </div>
+      </div>
+      <div id="historyList" class="pool-list"></div>
+    </div>
+  </div>
+
+  <!-- Delivery Settings Modal (Full SMTP / Resend configuration) -->
+  <div id="deliveryModal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Mail Delivery Settings</h3>
+          <p class="muted small">Choose SMTP (App Password) or Resend HTTPS (port 443 for strict free tiers).</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="deliveryModal">Close</button>
+      </div>
+
+      <div class="stack gap-sm">
+        <div class="segmented">
+          <button type="button" class="seg-btn active" data-provider="smtp">SMTP</button>
+          <button type="button" class="seg-btn" data-provider="resend">Resend (HTTPS)</button>
+        </div>
+
+        <div id="smtpFields" class="stack gap-sm">
+          <label class="field">
+            <span>Provider Preset</span>
+            <select id="smtpPresetSelect">
+              <option value="">Custom SMTP</option>
+              <option value="gmail">Gmail (smtp.gmail.com:587)</option>
+              <option value="outlook">Outlook / M365 (smtp.office365.com:587)</option>
+              <option value="gmx">GMX (mail.gmx.net:587)</option>
+              <option value="webde">WEB.DE (smtp.web.de:587)</option>
+              <option value="ionos">IONOS (smtp.ionos.de:587)</option>
+            </select>
+          </label>
+          <div class="grid-2">
+            <label class="field">
+              <span>SMTP Host</span>
+              <input id="smtpHostInput" type="text" placeholder="smtp.gmail.com" />
+            </label>
+            <label class="field">
+              <span>Port</span>
+              <input id="smtpPortInput" type="number" value="587" />
+            </label>
+          </div>
+          <div class="row-wrap gap-md">
+            <label class="checkbox-row">
+              <input id="smtpStarttlsCheck" type="checkbox" checked />
+              <span>STARTTLS (587)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="smtpSslCheck" type="checkbox" />
+              <span>SSL/TLS (465)</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="resendFields" class="stack gap-sm hidden">
+          <label class="field">
+            <span>Resend API Key</span>
+            <input id="resendKeyInput" type="password" placeholder="re_..." />
+          </label>
+          <label class="field">
+            <span>Verified From Email</span>
+            <input id="resendFromInput" type="email" placeholder="bewerbung@yourdomain.com" />
+          </label>
+          <p class="muted tiny">Resend sends over HTTPS port 443 and works on free hosts (like Render Free) that block ports 465/587.</p>
+        </div>
+
+        <div class="row-end gap-sm">
+          <button id="sendTestEmailBtn" type="button" class="btn btn-secondary">Send Test Email</button>
+          <button id="modalTestConnBtn" type="button" class="btn btn-secondary">Test Connection</button>
+          <button id="saveSettingsBtn" type="button" class="btn btn-primary">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attachments Drawer Modal -->
+  <div id="attachmentsModal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Application Attachments</h3>
+          <p class="muted small">Attached cleanly to every outgoing application (and merged when Full Mappe is selected).</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="attachmentsModal">Close</button>
+      </div>
+      <div class="stack gap-sm">
+        <div class="attach-slot">
+          <div>
+            <div class="slot-title">Deckblatt (PDF)</div>
+            <div id="slotDeckblatt" class="muted tiny">None uploaded</div>
+          </div>
+          <div class="row-xs">
+            <label class="btn btn-secondary btn-xs file-btn">Upload
+              <input type="file" data-upload-kind="deckblatt" accept=".pdf" hidden />
+            </label>
+            <button type="button" class="btn btn-ghost btn-xs hidden" data-del-kind="deckblatt">×</button>
+          </div>
+        </div>
+
+        <div class="attach-slot">
+          <div>
+            <div class="slot-title">Lebenslauf / CV (PDF)</div>
+            <div id="slotLebenslauf" class="muted tiny">None uploaded</div>
+          </div>
+          <div class="row-xs">
+            <label class="btn btn-secondary btn-xs file-btn">Upload
+              <input type="file" data-upload-kind="lebenslauf" accept=".pdf" hidden />
+            </label>
+            <button type="button" class="btn btn-ghost btn-xs hidden" data-del-kind="lebenslauf">×</button>
+          </div>
+        </div>
+
+        <div class="attach-block">
+          <div class="attach-slot">
+            <div class="slot-title">Zeugnisse (PDFs)</div>
+            <label class="btn btn-secondary btn-xs file-btn">+ Add PDF
+              <input type="file" data-upload-kind="zeugnis" accept=".pdf" hidden />
+            </label>
+          </div>
+          <div id="listZeugnisse" class="chip-list"></div>
+        </div>
+
+        <div class="attach-block">
+          <div class="attach-slot">
+            <div class="slot-title">Extra Files</div>
+            <label class="btn btn-secondary btn-xs file-btn">+ Add File
+              <input type="file" data-upload-kind="extra" hidden />
+            </label>
+          </div>
+          <div id="listExtra" class="chip-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sender Pool Modal -->
+  <div id="poolModal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3>Sender Pool</h3>
+          <p class="muted small">Rotate across multiple SMTP / Gmail accounts automatically.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="poolModal">Close</button>
+      </div>
+      <form id="poolAddForm" class="pool-form">
+        <input id="poolName" type="text" placeholder="Sender name (optional)" />
+        <input id="poolEmail" type="email" placeholder="account@gmail.com" required />
+        <input id="poolPass" type="password" placeholder="App Password" required />
+        <input id="poolLimit" type="number" min="1" max="2000" value="100" title="Daily limit" />
+        <button type="submit" class="btn btn-primary">Add</button>
+      </form>
+      <div id="poolList" class="pool-list"></div>
+    </div>
+  </div>
+
+  <!-- Manual Lead Modal -->
+  <div id="manualLeadModal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Add Lead</h3>
+          <p class="muted small">Save a contact to the database and optionally queue it right away.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="manualLeadModal">Close</button>
+      </div>
+      <form id="manualLeadForm" class="stack gap-sm">
+        <div class="grid-2">
+          <label class="field">
+            <span>Company *</span>
+            <input name="company_name" type="text" required placeholder="Klinikum Musterstadt" />
+          </label>
+          <label class="field">
+            <span>Email *</span>
+            <input name="email" type="email" required placeholder="bewerbung@klinik.de" />
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>Contact Person</span>
+            <input name="contact_person" type="text" placeholder="Frau Dr. Weber" />
+          </label>
+          <label class="field">
+            <span>Job Title</span>
+            <input name="job_title" type="text" placeholder="Pflegefachkraft (m/w/d)" />
+          </label>
+        </div>
+        <div class="grid-3">
+          <label class="field">
+            <span>Street Address</span>
+            <input name="address" type="text" placeholder="Musterstraße 12" />
+          </label>
+          <label class="field">
+            <span>Postal Code</span>
+            <input name="postal_code" type="text" placeholder="10115" />
+          </label>
+          <label class="field">
+            <span>City</span>
+            <input name="city" type="text" placeholder="Berlin" />
+          </label>
+        </div>
+        <label class="checkbox-row">
+          <input name="also_queue" type="checkbox" checked />
+          <span>Add immediately to Send Queue</span>
+        </label>
+        <div class="row-end gap-sm">
+          <button type="button" class="btn btn-ghost" data-close-modal="manualLeadModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Lead</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/logo-mark.png" alt="ZUGZWANG" class="brand-logo" />
+        <span class="brand-name">ZUGZWANG</span>
+        <span id="versionBadge" class="badge">v1.5.3</span>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button type="button" class="tab" data-tab="dashboard">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="tab-full">Dashboard</span><span class="tab-short">Home</span>
+        </button>
+        <button type="button" class="tab" data-tab="search">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span class="tab-full">Search</span><span class="tab-short">Search</span>
+        </button>
+        <button type="button" class="tab" data-tab="leads">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="tab-full">Leads</span><span class="tab-short">Leads</span> <span id="leadsCountBadge" class="pill">0</span>
+        </button>
+        <button type="button" class="tab" data-tab="letters">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span class="tab-full">Letters</span><span class="tab-short">Letters</span>
+        </button>
+        <button type="button" class="tab active" data-tab="send">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4 20-7z"/></svg>
+          <span class="tab-full">Send</span><span class="tab-short">Send</span>
+        </button>
+        <button type="button" class="tab" data-tab="settings">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="tab-full">Settings</span><span class="tab-short">Config</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button id="themeToggleBtn" type="button" class="btn btn-ghost btn-xs theme-toggle-btn" title="Switch to Light Mode" aria-label="Toggle Light/Dark Mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+        <span id="saveStatePill" class="save-pill">Synced</span>
+        <span id="queueStatusPill" class="status-pill">0 pending</span>
+        <button id="logoutBtn" type="button" class="btn btn-ghost btn-sm hidden">Lock</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- TAB: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel">
+      <div class="stack gap-md">
+        <div class="card flow-strip">
+          <button type="button" class="flow-step" data-jump-tab="search">
+            <span class="step-num">1</span>
+            <span class="flow-text"><strong>Find Companies</strong><span class="muted tiny" id="flowSearchMeta">Jobs, directory &amp; sites</span></span>
+          </button>
+          <span class="flow-arrow">→</span>
+          <button type="button" class="flow-step" data-jump-tab="leads">
+            <span class="step-num">2</span>
+            <span class="flow-text"><strong>Review Leads</strong><span class="muted tiny" id="flowLeadsMeta">0 saved contacts</span></span>
+          </button>
+          <span class="flow-arrow">→</span>
+          <button type="button" class="flow-step" data-jump-tab="letters">
+            <span class="step-num">3</span>
+            <span class="flow-text"><strong>Prepare Letter</strong><span class="muted tiny" id="flowLetterMeta">DIN 5008 cover letter</span></span>
+          </button>
+          <span class="flow-arrow">→</span>
+          <button type="button" class="flow-step" data-jump-tab="send">
+            <span class="step-num">4</span>
+            <span class="flow-text"><strong>Send Applications</strong><span class="muted tiny" id="flowSendMeta">0 pending in queue</span></span>
+          </button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="cockpit-head" style="margin-bottom:0;"><span class="label-cap">SAVED LEADS</span><span class="badge-status badge-sent">READY</span></div>
+            <div id="dashTotalLeads" class="kpi-value">0</div>
+            <div id="dashWithEmail" class="muted tiny">0 with email</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="cockpit-head" style="margin-bottom:0;"><span class="label-cap">QUEUE PENDING</span><span class="badge-status badge-pending">LIVE</span></div>
+            <div id="dashQueuePending" class="kpi-value text-emerald">0</div>
+            <div id="dashQueueStatus" class="muted tiny">0 sent · 0 failed</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="cockpit-head" style="margin-bottom:0;"><span class="label-cap">OUTREACH HISTORY</span><span class="badge-status badge-sent">LOGGED</span></div>
+            <div id="dashHistoryTotal" class="kpi-value">0</div>
+            <div class="muted tiny">Recorded across campaigns</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="cockpit-head" style="margin-bottom:0;"><span class="label-cap">SENDER POOL QUOTA</span><span class="badge-status badge-pending">POOL</span></div>
+            <div id="dashPoolUsage" class="kpi-value">0 / 0</div>
+            <div id="dashPoolActive" class="muted tiny">0 active account(s)</div>
+          </div>
+        </div>
+
+        <div class="letters-layout">
+          <div class="card cockpit-card stack gap-sm">
+            <div class="cockpit-head">
+              <div>
+                <h2>Recent Searches &amp; Sources</h2>
+                <p class="muted small">Standalone workspace — independent from any desktop install.</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-xs" data-jump-tab="search">+ New Search</button>
+            </div>
+            <div id="dashSourcesList" class="chip-list"></div>
+            <div id="dashSearchList" class="pool-list"></div>
+            <div class="row-wrap gap-sm" style="margin-top:4px;">
+              <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="send">Open Send Cockpit</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="letters">Build Cover Letter PDF</button>
+            </div>
+          </div>
+
+          <div class="card cockpit-card stack gap-sm">
+            <div class="cockpit-head">
+              <div>
+                <h2>Activity Log &amp; Recent Outreach</h2>
+                <p class="muted small">Latest workspace events and delivered emails.</p>
+              </div>
+            </div>
+            <div id="dashActivityLog" class="activity-box"></div>
+            <div id="dashRecentList" class="pool-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: SEND COCKPIT -->
+    <section id="tab-send" class="tab-panel active">
+      <div id="sendReadinessBar" class="readiness-strip"></div>
+      <div class="cockpit-grid">
+        <!-- LEFT COLUMN: 1 ZUGZWANG IDENTITY + 2 AUDIENCE & PAYLOAD -->
+        <div class="stack gap-md">
+          <!-- 1 SENDER ACCOUNT -->
+          <div class="card cockpit-card">
+            <div class="cockpit-head">
+              <div class="step-label"><span class="step-num">1</span> Sender Account</div>
+              <div class="row-xs">
+                <span id="connDotWrap" class="conn-status"><span class="dot"></span> <span id="connStatusLabel">Ready</span></span>
+                <select id="quickProviderSelect" class="compact-select" title="Switch Mail Provider">
+                  <option value="gmail">Gmail</option>
+                  <option value="outlook">Outlook</option>
+                  <option value="gmx">GMX</option>
+                  <option value="webde">WEB.DE</option>
+                  <option value="ionos">IONOS</option>
+                  <option value="custom">Custom</option>
+                  <option value="resend">Resend</option>
+                </select>
+                <button id="toggleAccountPanelBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">Configure ▾</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <label class="field">
+                <span id="quickUserLabel">Email Address</span>
+                <input id="smtpUserInput" type="email" placeholder="you@gmail.com" />
+              </label>
+              <label class="field">
+                <span id="quickPassLabel">App Password</span>
+                <div class="pass-wrap">
+                  <input id="smtpPassInput" type="password" placeholder="•••• •••• •••• ••••" />
+                  <button id="togglePassVisBtn" type="button" class="icon-inline-btn" title="Show/Hide">◉</button>
+                </div>
+              </label>
+            </div>
+
+            <div id="accountAdvancedBar" class="drawer-box hidden">
+              <div class="identity-bar" style="padding:0 0 8px;">
+                <strong id="providerSummaryText" class="mono tiny muted">SMTP.GMAIL.COM:587</strong>
+                <div class="row-xs">
+                  <button id="openPoolBtn" type="button" class="btn btn-emerald-tint btn-xs">Pool (0)</button>
+                  <button id="openDeliveryModalBtn" type="button" class="btn btn-secondary btn-xs">SMTP / Resend</button>
+                  <button id="testConnBtn" type="button" class="btn btn-secondary btn-xs">Test Connection</button>
+                </div>
+              </div>
+              <div id="identityMetaStrip" class="meta-strip" style="margin-top:0;padding-top:8px;">
+                <span>SMTP <strong id="metaHost">smtp.gmail.com</strong></span>
+                <span>PORT <strong id="metaPort">587</strong></span>
+                <span>TLS <strong id="metaTls" class="text-emerald">Enabled</strong></span>
+                <span>POOL <strong id="metaPool" class="text-emerald">Primary</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2 EMAIL MESSAGE -->
+          <div class="card cockpit-card">
+            <div class="cockpit-head">
+              <div class="step-label"><span class="step-num">2</span> Email Message</div>
+              <div class="row-xs">
+                <select id="emailPresetSelect" class="compact-select" title="Load a quick email template">
+                  <option value="">Templates…</option>
+                  <option value="ausbildung">Ausbildung</option>
+                  <option value="initiativ">Initiativ</option>
+                  <option value="kurz">Kurz &amp; Direkt</option>
+                  <option value="followup">Follow-Up</option>
+                </select>
+                <button id="openAttachBtn" type="button" class="btn btn-secondary btn-xs">Files (0)</button>
+                <button id="previewEmailBtn" type="button" class="btn btn-secondary btn-xs" title="Preview personalized email">Preview</button>
+                <button id="toggleComposerMoreBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">More ▾</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <label class="field">
+                <span>Your Name</span>
+                <input id="fromNameInput" type="text" placeholder="Max Mustermann" />
+              </label>
+              <label class="field">
+                <span>Subject</span>
+                <input id="emailSubjectInput" type="text" placeholder="Bewerbung als {{BERUF}}" />
+              </label>
+            </div>
+
+            <div id="composerMorePanel" class="drawer-box hidden">
+              <div class="row-wrap gap-md" style="justify-content:space-between;">
+                <label class="field" style="flex:1 1 180px;margin-bottom:0;">
+                  <span>Reply-To Email</span>
+                  <input id="replyToInput" type="email" placeholder="reply@domain.com" />
+                </label>
+                <div class="row-sm" style="padding-top:14px;">
+                  <label class="switch-label" title="Send formatted HTML email alongside plain text">
+                    <span class="tiny muted">HTML Email</span>
+                    <input id="htmlBodyCheck" type="checkbox" class="toggle-switch" />
+                  </label>
+                  <button id="saveComposerBtn" type="button" class="btn btn-secondary btn-xs">Save Now</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="payload-toolbar">
+              <div class="var-chips" style="margin-bottom:0;" aria-label="Insert template variable">
+                <button type="button" class="var-chip" data-var="{{ANREDE}}">{{ANREDE}}</button>
+                <button type="button" class="var-chip" data-var="{{FIRMA}}">{{FIRMA}}</button>
+                <button type="button" class="var-chip" data-var="{{BERUF}}">{{BERUF}}</button>
+                <button type="button" class="var-chip" data-var="{{ORT}}">{{ORT}}</button>
+                <button type="button" class="var-chip" data-var="{{DATUM}}">{{DATUM}}</button>
+                <button type="button" class="var-chip" data-var="{{SENDER_NAME}}">{{SENDER_NAME}}</button>
+              </div>
+              <label class="switch-label" title="Auto-attach personalized DIN 5008 PDF cover letter">
+                <span class="tiny muted">Auto-PDF</span>
+                <input id="autoPdfCheck" type="checkbox" class="toggle-switch" />
+              </label>
+            </div>
+
+            <textarea id="emailBodyInput" rows="8" placeholder="{{ANREDE}}..."></textarea>
+
+            <div id="inlineAttachStrip" class="inline-attach-strip">
+              <span class="label-cap">Attached</span>
+              <div id="inlineAttachChips" class="chip-list">
+                <span class="muted tiny">No files attached</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: 3 BROADCAST QUEUE -->
+        <div class="card cockpit-card monitor-card">
+          <div class="cockpit-head">
+            <div class="row-xs">
+              <div class="step-label"><span class="step-num">3</span> Send Queue</div>
+              <span id="monitorStateBadge" class="state-badge">READY</span>
+            </div>
+            <div class="row-xs">
+              <button id="toggleMonitorOptsBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">Options ▾</button>
+              <button id="sendOneBtn" type="button" class="btn btn-secondary btn-sm">Send One</button>
+              <button id="stopBtn" type="button" class="btn btn-danger-tint btn-sm hidden" disabled>Stop</button>
+              <button id="sendAllBtn" type="button" class="btn btn-primary btn-sm">Send All</button>
+            </div>
+          </div>
+
+          <div id="monitorOptionsPanel" class="drawer-box hidden">
+            <div class="monitor-params" style="padding-bottom:0;">
+              <div class="param-group">
+                <span class="label-cap">Delay (s)</span>
+                <input id="intervalInput" type="text" value="45" class="compact-input" title="Seconds between emails or min-max like 30-60" />
+                <span class="param-sep">|</span>
+                <span class="label-cap">Batch</span>
+                <input id="batchSizeInput" type="number" min="1" max="1000" value="50" class="compact-input" />
+              </div>
+              <div class="row-xs" style="flex-wrap:wrap;">
+                <button id="openHistoryBtn" type="button" class="btn btn-secondary btn-xs" title="View previously sent outreach">History (0)</button>
+                <a href="/api/queue/export.csv" id="exportQueueBtn" class="btn btn-ghost btn-xs" title="Export queue to CSV">Export</a>
+                <button id="dedupQueueBtn" type="button" class="btn btn-ghost btn-xs" title="Remove exact & same-company duplicate recipients">Clean</button>
+                <button id="retryFailedBtn" type="button" class="btn btn-secondary btn-xs hidden" title="Reset failed recipients back to pending">Retry Failed</button>
+                <button id="purgeSentBtn" type="button" class="btn btn-ghost btn-xs">Purge Sent</button>
+                <button id="clearQueueBtn" type="button" class="btn btn-danger-tint btn-xs">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="monitor-subbar">
+            <div class="segmented segmented-sm">
+              <button type="button" class="seg-btn active" data-mon-pane="queue">Queue (<span id="cntPending">0</span>)</button>
+              <button type="button" class="seg-btn" data-mon-pane="log">Activity Log</button>
+            </div>
+            <div class="row-xs">
+              <span class="muted tiny"><span id="queueCountText" class="text-emerald strong">0</span> total · <span id="cntSent">0</span> sent · <span id="cntFailed">0</span> failed</span>
+              <label class="btn btn-secondary btn-xs file-btn" title="Import .db / .csv / .xlsx / .txt">+ Import
+                <input id="queueImportInput" type="file" accept=".db,.sqlite,.sqlite3,.csv,.xlsx,.txt" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <!-- Queue View (Full Width by Default) -->
+          <div id="queuePane" class="monitor-pane" style="flex:1;">
+            <div class="quick-add-row">
+              <input id="quickAddInput" type="text" placeholder="Paste email(s) to add (comma or space separated)…" />
+              <button id="quickAddBtn" type="button" class="btn btn-secondary btn-xs">Add</button>
+            </div>
+            <div class="queue-filter-row row-xs">
+              <input id="queueFilterInput" type="search" placeholder="Filter queue…" />
+              <div class="status-tabs" role="group" aria-label="Filter queue status">
+                <button type="button" class="st-chip active" data-qstatus="all">All</button>
+                <button type="button" class="st-chip" data-qstatus="pending">Pending</button>
+                <button type="button" class="st-chip" data-qstatus="sent">Sent</button>
+                <button type="button" class="st-chip" data-qstatus="failed">Failed</button>
+              </div>
+            </div>
+
+            <div id="queueList" class="queue-list" title="Click a row to preview, or drag &amp; drop a .db/.csv/.xlsx/.txt file here"></div>
+          </div>
+
+          <!-- Log View (On Demand or While Sending) -->
+          <div id="logPane" class="monitor-pane hidden" style="flex:1;">
+            <div class="pane-head">
+              <div id="broadcastSummary" class="muted tiny">Idle · 0 pending, 0 sent, 0 failed</div>
+              <div class="row-xs">
+                <button id="copyLogBtn" type="button" class="btn btn-ghost btn-xs">Copy</button>
+                <button id="clearLogBtn" type="button" class="btn btn-ghost btn-xs">Clear</button>
+              </div>
+            </div>
+            <div id="logConsole" class="log-console"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: LEADS (Results + Detail Inspector) -->
+    <section id="tab-leads" class="tab-panel">
+      <div class="leads-workspace">
+        <div class="card cockpit-card">
+          <div class="leads-toolbar">
+            <div class="leads-stats">
+              <span id="statLeadsTotal" class="stat-pill">0 Leads</span>
+              <span id="statLeadsEmail" class="stat-pill">0 Emails</span>
+              <span id="statLeadsPhone" class="stat-pill">0 Phones</span>
+            </div>
+            <div class="leads-filters">
+              <input id="leadsSearchInput" type="search" placeholder="Search leads…" />
+              <select id="leadsSourceFilter">
+                <option value="">All Sources</option>
+                <option value="jobsuche">Arbeitsagentur</option>
+                <option value="dasoertliche">Das Örtliche</option>
+                <option value="file">File Import</option>
+                <option value="maps">Maps</option>
+                <option value="manual">Manual / Crawl</option>
+              </select>
+              <select id="leadsEmailFilter" title="Filter by email availability">
+                <option value="has">Has Email</option>
+                <option value="all">All Leads</option>
+                <option value="missing">Missing Email</option>
+              </select>
+            </div>
+            <div class="row-xs">
+              <button id="openManualLeadBtn" type="button" class="btn btn-secondary btn-sm">+ Add</button>
+              <button id="queueSelectedLeadsBtn" type="button" class="btn btn-primary btn-sm">Queue Selected</button>
+              <button id="toggleLeadsMoreBtn" type="button" class="btn btn-ghost btn-sm" aria-expanded="false">More ▾</button>
+            </div>
+          </div>
+
+          <div id="leadsMorePanel" class="drawer-box hidden" style="margin-bottom:12px;">
+            <div class="row-xs" style="flex-wrap:wrap;">
+              <label class="btn btn-secondary btn-xs file-btn">+ Import
+                <input id="leadsImportInput" type="file" accept=".db,.sqlite,.sqlite3,.csv,.xlsx,.txt" hidden />
+              </label>
+              <a href="/api/leads/export.csv" class="btn btn-secondary btn-xs">Export CSV</a>
+              <button id="enrichLeadsBtn" type="button" class="btn btn-secondary btn-xs" title="Crawl websites of leads missing an email">Enrich Emails</button>
+              <button id="queueAllLeadsBtn" type="button" class="btn btn-emerald-tint btn-xs">Queue All</button>
+              <button id="deleteSelectedLeadsBtn" type="button" class="btn btn-danger-tint btn-xs">Delete Selected</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th><input id="selectAllLeads" type="checkbox" /></th>
+                  <th>Company</th>
+                  <th>Job / Category</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>City</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody id="leadsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right-hand Lead Inspector Panel -->
+        <aside id="leadInspector" class="card cockpit-card inspector-card">
+          <div id="inspectorEmpty" class="queue-empty">Select a lead row to inspect contact details, copy info, or preview its PDF cover letter.</div>
+          <div id="inspectorBody" class="stack gap-md hidden">
+            <div class="inspector-head">
+              <div id="inspMonogram" class="monogram">Z</div>
+              <div class="stack gap-xs" style="min-width:0;flex:1;">
+                <strong id="inspCompany" class="insp-title">—</strong>
+                <div id="inspJob" class="muted small">—</div>
+                <div class="row-xs">
+                  <span id="inspSourceBadge" class="badge-status badge-pending">—</span>
+                  <span id="inspCitySmall" class="muted tiny"></span>
+                </div>
+              </div>
+              <button id="mobBackToLeadsBtn" type="button" class="btn btn-ghost btn-xs mobile-only-btn">↑ List</button>
+            </div>
+
+            <div class="grid-3">
+              <a id="inspVisitBtn" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Website</a>
+              <button id="inspCopyEmailBtn" type="button" class="btn btn-secondary btn-sm">Copy Email</button>
+              <button id="inspToggleEditBtn" type="button" class="btn btn-secondary btn-sm">Edit</button>
+            </div>
+
+            <form id="inspEditForm" class="stack gap-xs hidden">
+              <input id="inspEditCompany" type="text" placeholder="Company name" />
+              <input id="inspEditJob" type="text" placeholder="Job / Category" />
+              <input id="inspEditEmail" type="email" placeholder="Email" />
+              <input id="inspEditPhone" type="text" placeholder="Phone" />
+              <input id="inspEditContact" type="text" placeholder="Contact person" />
+              <input id="inspEditWebsite" type="text" placeholder="Website" />
+              <input id="inspEditCity" type="text" placeholder="City" />
+              <div class="row-end gap-xs">
+                <button id="inspCancelEditBtn" type="button" class="btn btn-ghost btn-xs">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-xs">Save Changes</button>
+              </div>
+            </form>
+
+            <div class="contact-card">
+              <div class="contact-row">
+                <div><div class="label-cap">EMAIL</div><div id="inspEmail" class="text-emerald mono small">—</div></div>
+                <button type="button" class="btn btn-ghost btn-xs" data-copy-el="inspEmail">Copy</button>
+              </div>
+              <div class="contact-row">
+                <div><div class="label-cap">PHONE</div><div id="inspPhone" class="small">—</div></div>
+                <button type="button" class="btn btn-ghost btn-xs" data-copy-el="inspPhone">Copy</button>
+              </div>
+              <div class="contact-row">
+                <div><div class="label-cap">CONTACT PERSON</div><div id="inspContact" class="small">—</div></div>
+              </div>
+              <div class="contact-row">
+                <div><div class="label-cap">WEBSITE</div><div id="inspWebsite" class="small muted">—</div></div>
+              </div>
+              <div class="contact-row">
+                <div><div class="label-cap">ADDRESS</div><div id="inspAddress" class="small">—</div></div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <button id="inspQueueBtn" type="button" class="btn btn-primary btn-sm">Add to Queue</button>
+              <button id="inspPdfBtn" type="button" class="btn btn-secondary btn-sm">Preview PDF</button>
+            </div>
+            <button id="inspDeleteBtn" type="button" class="btn btn-danger-tint btn-sm full-width">Delete Lead</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB: FIND & CRAWL -->
+    <section id="tab-search" class="tab-panel">
+      <div class="stack gap-md">
+        <div class="card cockpit-card">
+          <div class="cockpit-head">
+            <div>
+              <h2 id="searchSourceHeading">Arbeitsagentur Jobsuche</h2>
+              <p id="searchSourceDesc" class="muted small">Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.</p>
+            </div>
+            <div class="segmented segmented-sm">
+              <button type="button" class="seg-btn active" data-search-mode="jobsuche">Jobs</button>
+              <button type="button" class="seg-btn" data-search-mode="dasoertliche">Local Businesses</button>
+              <button type="button" class="seg-btn" data-search-mode="crawler">Website URLs</button>
+            </div>
+          </div>
+
+          <form id="jobSearchForm" class="search-grid">
+            <label class="field">
+              <span id="searchKeywordLabel">Job Title / Keyword *</span>
+              <input id="searchJobInput" type="text" required placeholder="Pflegefachkraft" />
+            </label>
+            <label class="field">
+              <span>City / Postal Code</span>
+              <input id="searchCityInput" type="text" placeholder="Berlin" />
+            </label>
+            <label id="searchOfferWrap" class="field">
+              <span>Offer Type</span>
+              <select id="searchOfferSelect">
+                <option value="Arbeit">Arbeit</option>
+                <option value="Ausbildung">Ausbildung</option>
+                <option value="Praktikum">Praktikum</option>
+                <option value="Selbstständigkeit">Selbstständigkeit</option>
+              </select>
+            </label>
+            <label id="searchRadiusWrap" class="field">
+              <span>Radius (km)</span>
+              <select id="searchRadiusSelect">
+                <option value="10">10 km</option>
+                <option value="25" selected>25 km</option>
+                <option value="50">50 km</option>
+                <option value="100">100 km</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Max Results</span>
+              <input id="searchMaxInput" type="number" min="5" max="100" value="30" />
+            </label>
+            <div class="field align-end">
+              <button id="runSearchBtn" type="submit" class="btn btn-primary full-width">Search Jobs</button>
+            </div>
+          </form>
+
+          <form id="crawlSitesForm" class="stack gap-sm hidden">
+            <textarea id="crawlUrlsInput" rows="3" placeholder="https://example-klinik.de, beispiel-pflege.de (up to 30 URLs or domains)"></textarea>
+            <div class="row-wrap gap-md" style="justify-content:space-between;">
+              <label class="checkbox-row">
+                <input id="crawlAutoQueueCheck" type="checkbox" checked />
+                <span>Queue extracted emails automatically</span>
+              </label>
+              <button id="runCrawlBtn" type="submit" class="btn btn-primary">Extract Emails</button>
+            </div>
+          </form>
+
+          <div id="searchHistoryChips" class="search-history-strip hidden" aria-label="Recent searches"></div>
+        </div>
+
+        <div id="searchResultsWrap" class="card cockpit-card hidden">
+          <div id="searchResultsBar" class="search-results-bar">
+            <div class="row-sm">
+              <span id="searchSummaryText" class="muted small"></span>
+              <label class="checkbox-row">
+                <input id="searchEmailOnlyCheck" type="checkbox" />
+                <span class="tiny">With email only</span>
+              </label>
+            </div>
+            <div class="row-xs">
+              <button id="jumpToSendBtn" type="button" class="btn btn-secondary btn-sm hidden">Go to Send Queue →</button>
+              <button id="queueSearchResultsBtn" type="button" class="btn btn-primary btn-sm">Add Results with Email to Queue</button>
+            </div>
+          </div>
+          <div id="searchResultsList" class="search-results"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: LETTERS & PDF -->
+    <section id="tab-letters" class="tab-panel">
+      <div class="letters-layout">
+        <div class="card cockpit-card stack gap-sm">
+          <div class="cockpit-head">
+            <div>
+              <h2>Cover Letter &amp; Profile</h2>
+              <p class="muted small">Personalized DIN 5008 Anschreiben &amp; merged Bewerbungsmappe.</p>
+            </div>
+            <div class="row-xs">
+              <div class="segmented segmented-sm">
+                <button type="button" class="seg-btn active" data-letter-pane="editor">Cover Letter</button>
+                <button type="button" class="seg-btn" data-letter-pane="profile">Profile &amp; PDF</button>
+              </div>
+              <button id="mobJumpPreviewBtn" type="button" class="btn btn-secondary btn-xs mobile-only-btn">Preview ↓</button>
+            </div>
+          </div>
+
+          <div id="lettersProfilePane" class="stack gap-sm hidden">
+            <div class="grid-2">
+              <label class="field">
+                <span>Full Name</span>
+                <input id="profNameInput" type="text" placeholder="Max Mustermann" />
+              </label>
+              <label class="field">
+                <span>Sender Email</span>
+                <input id="profEmailInput" type="email" placeholder="max@domain.de" />
+              </label>
+              <label class="field">
+                <span>Phone</span>
+                <input id="profPhoneInput" type="text" placeholder="+49 170 1234567" />
+              </label>
+              <label class="field">
+                <span>Target Job Title ({{BERUF}})</span>
+                <input id="profBerufInput" type="text" placeholder="Pflegefachkraft (m/w/d)" />
+              </label>
+              <label class="field">
+                <span>Street Address</span>
+                <input id="profAddrInput" type="text" placeholder="Beispielstraße 10" />
+              </label>
+              <label class="field">
+                <span>Postal &amp; City</span>
+                <input id="profCityInput" type="text" placeholder="10115 Berlin" />
+              </label>
+            </div>
+
+            <div class="attach-slot">
+              <div>
+                <div class="slot-title">Handwritten Signature (PNG / JPG)</div>
+                <div id="slotSignature" class="muted tiny">Optional — embedded into DIN 5008 PDFs</div>
+              </div>
+              <div class="row-xs">
+                <img id="signatureThumb" class="sig-thumb-inline hidden" alt="Signature preview" />
+                <label class="btn btn-secondary btn-xs file-btn">Upload Signature
+                  <input id="signatureUploadInput" type="file" accept=".png,.jpg,.jpeg" hidden />
+                </label>
+                <button id="clearSignatureBtn" type="button" class="btn btn-ghost btn-xs hidden" data-del-kind="signature">×</button>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>PDF Attachment Mode</span>
+              <select id="pdfExportModeSelect">
+                <option value="full">Full Bewerbungsmappe (Deckblatt + Anschreiben + CV + Zeugnisse)</option>
+                <option value="letter_only">Anschreiben Only (+ separate CV/Zeugnisse attachments)</option>
+              </select>
+            </label>
+
+            <div class="field">
+              <span>Bewerbungsmappe Merge Order</span>
+              <div id="docOrderList" class="doc-order-row"></div>
+            </div>
+          </div>
+
+          <div id="lettersEditorPane" class="stack gap-sm">
+            <div class="cockpit-head" style="margin-bottom:0;">
+              <span class="label-cap">Template</span>
+              <div class="row-xs">
+                <button id="toggleFindReplaceBtn" type="button" class="btn btn-ghost btn-xs" title="Find & Replace in template">Find &amp; Replace</button>
+                <select id="letterPresetSelect" class="compact-select" title="Load role letter template">
+                  <option value="">Role Presets…</option>
+                  <option value="pflege">Pflegefachkraft</option>
+                  <option value="ausbildung">Ausbildung</option>
+                  <option value="buero">Büro / Verwaltung</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="findReplaceBar" class="find-replace-bar hidden">
+              <input id="frFindInput" type="text" placeholder="Find…" />
+              <input id="frReplaceInput" type="text" placeholder="Replace…" />
+              <span id="frMatchCount" class="muted tiny" style="min-width:62px;"></span>
+              <button id="frNextBtn" type="button" class="btn btn-secondary btn-xs">Next</button>
+              <button id="frReplaceBtn" type="button" class="btn btn-secondary btn-xs">Replace</button>
+              <button id="frReplaceAllBtn" type="button" class="btn btn-emerald-tint btn-xs">Replace All</button>
+              <button id="frCloseBtn" type="button" class="btn btn-ghost btn-xs">✕</button>
+            </div>
+
+            <div class="var-chips" aria-label="Insert letter placeholder">
+              <button type="button" class="var-chip" data-letter-var="{{SENDER_NAME}}">{{SENDER_NAME}}</button>
+              <button type="button" class="var-chip" data-letter-var="{{FIRMA}}">{{FIRMA}}</button>
+              <button type="button" class="var-chip" data-letter-var="{{EMPFAENGER_ZEILE}}">{{EMPFAENGER_ZEILE}}</button>
+              <button type="button" class="var-chip" data-letter-var="{{ADRESSE}}">{{ADRESSE}}</button>
+              <button type="button" class="var-chip" data-letter-var="{{PLZ}} {{ORT}}">{{PLZ}} {{ORT}}</button>
+              <button type="button" class="var-chip" data-letter-var="{{BERUF}}">{{BERUF}}</button>
+              <button type="button" class="var-chip" data-letter-var="{{ANREDE}}">{{ANREDE}}</button>
+            </div>
+
+            <label class="field">
+              <textarea id="letterTemplateInput" rows="13"></textarea>
+            </label>
+          </div>
+
+          <div class="row-wrap gap-sm" style="justify-content:space-between;">
+            <button id="refreshPreviewBtn" type="button" class="btn btn-secondary btn-sm">Refresh Preview</button>
+            <div class="row-xs">
+              <button id="saveLetterBtn" type="button" class="btn btn-secondary btn-sm">Save</button>
+              <button type="button" class="btn btn-primary btn-sm" data-jump-tab="send">Next: Send →</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card cockpit-card pdf-preview-card">
+          <div class="cockpit-head">
+            <div>
+              <h2>Live DIN 5008 Preview</h2>
+              <p id="paperTargetSubtitle" class="muted small">Formatted A4 Anschreiben &amp; downloadable ReportLab PDF.</p>
+            </div>
+            <div class="row-xs">
+              <select id="pdfLeadSelect" class="compact-select" title="Preview for specific recipient">
+                <option value="">Sample / First Lead</option>
+              </select>
+              <div class="segmented segmented-sm">
+                <button type="button" class="seg-btn active" data-pdf-view="obsidian">Dark</button>
+                <button type="button" class="seg-btn" data-pdf-view="paper">Paper</button>
+                <button type="button" class="seg-btn" data-pdf-view="embed">PDF</button>
+              </div>
+              <button id="copyLetterBtn" type="button" class="btn btn-secondary btn-sm">Copy</button>
+              <a id="openPdfLink" href="/api/letter/preview.pdf" target="_blank" class="btn btn-ghost btn-sm">Mappe PDF</a>
+              <a id="openLetterOnlyPdfLink" href="/api/letter/preview.pdf?letter_only=1" target="_blank" class="btn btn-ghost btn-sm">Letter PDF</a>
+            </div>
+          </div>
+
+          <div id="paperPreviewWrap" class="paper-stage paper-obsidian">
+            <div class="a4-sheet a4-obsidian">
+              <div id="paperSenderHeader" class="a4-sender"></div>
+              <div id="paperReturnLine" class="a4-return-line"></div>
+              <pre id="paperBody" class="a4-body">Loading preview…</pre>
+              <div id="paperSigWrap" class="a4-sig-wrap hidden">
+                <img id="paperSigImg" alt="Handwritten signature" />
+              </div>
+            </div>
+          </div>
+
+          <div id="mobilePdfOpenBar" class="drawer-box hidden mobile-only-btn" style="justify-content:space-between;align-items:center;">
+            <span class="muted small">Mobile browsers may crop embedded PDFs.</span>
+            <a id="mobilePdfOpenLink" href="/api/letter/preview.pdf" target="_blank" class="btn btn-primary btn-xs">Open Fullscreen PDF ↗</a>
+          </div>
+          <iframe id="pdfFrame" class="hidden" title="Cover Letter PDF Preview" src="about:blank"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: SETTINGS & BACKUP -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-grid-3">
+        <div class="card cockpit-card stack gap-sm">
+          <div class="cockpit-head">
+            <div class="step-label"><span class="step-num">1</span> DISCOVERY &amp; CRAWLER</div>
+          </div>
+          <label class="field">
+            <span>Discovery Subpages (comma-separated)</span>
+            <textarea id="discoveryPathsInput" rows="3" placeholder="impressum, kontakt, contact, karriere, jobs, bewerbung"></textarea>
+          </label>
+          <label class="field">
+            <span>Domain Blacklist (skipped during crawl)</span>
+            <textarea id="domainBlacklistInput" rows="3" placeholder="indeed.de, stepstone.de, monster.de"></textarea>
+          </label>
+        </div>
+
+        <div class="card cockpit-card stack gap-sm">
+          <div class="cockpit-head">
+            <div class="step-label"><span class="step-num">2</span> MAIL DELIVERY &amp; POOL</div>
+          </div>
+          <label class="field">
+            <span>Sender Pool Rotation Mode</span>
+            <select id="rotationModeSelect">
+              <option value="pairs">Pairs (2 emails per account before rotating)</option>
+              <option value="round_robin">Round Robin (1 email per account)</option>
+              <option value="fill_first">Fill First (exhaust daily quota per account)</option>
+              <option value="none">Primary Account Only (no pool rotation)</option>
+            </select>
+          </label>
+          <div class="stack gap-xs">
+            <button id="settingsOpenDeliveryBtn" type="button" class="btn btn-secondary">Edit SMTP / Resend Config</button>
+            <button id="settingsOpenPoolBtn" type="button" class="btn btn-secondary">Manage Sender Pool</button>
+            <button id="settingsOpenAttachBtn" type="button" class="btn btn-secondary">Manage PDF Attachments</button>
+          </div>
+        </div>
+
+        <div class="card cockpit-card stack gap-sm">
+          <div class="cockpit-head">
+            <div class="step-label"><span class="step-num">3</span> STORAGE &amp; BACKUP</div>
+            <span id="authModeBadge" class="badge-status badge-pending">Local Mode</span>
+          </div>
+          <p id="storagePathLabel" class="muted small">Isolated storage active</p>
+          <div class="stack gap-xs">
+            <a href="/api/backup.json" class="btn btn-primary btn-sm">Download Full Backup (.json)</a>
+            <label class="btn btn-secondary btn-sm file-btn">Restore Backup (.json)
+              <input id="restoreBackupInput" type="file" accept=".json" hidden />
+            </label>
+            <button id="clearAllLeadsBtn" type="button" class="btn btn-danger-tint btn-sm">Wipe Leads Database</button>
+          </div>
+        </div>
+
+        <div class="card cockpit-card stack gap-sm">
+          <div class="cockpit-head">
+            <div class="step-label"><span class="step-num">4</span> SECURITY &amp; LICENSE</div>
+            <span id="licenseStateBadge" class="badge-status badge-pending">Trial Mode</span>
+          </div>
+
+          <div id="accountOwnerBanner" class="drawer-box hidden" style="padding:10px 12px;justify-content:space-between;align-items:center;">
+            <div style="min-width:0;">
+              <strong style="font-size:12px;">Isolated Account Workspace</strong>
+              <div id="accountOwnerEmail" class="muted tiny mono" style="overflow-wrap:anywhere;">—</div>
+            </div>
+          </div>
+
+          <div id="workspacePinSection" class="drawer-box stack gap-xs" style="padding:10px 12px;">
+            <div class="row-xs" style="justify-content:space-between;">
+              <strong style="font-size:12px;">Workspace PIN Lock</strong>
+              <span id="pinStatusText" class="muted tiny">Checking…</span>
+            </div>
+            <label id="secCurrentPinWrap" class="field hidden">
+              <span>Current PIN</span>
+              <input id="secCurrentPinInput" type="password" autocomplete="current-password" placeholder="Current PIN" />
+            </label>
+            <div class="row-xs">
+              <input id="secNewPinInput" type="password" autocomplete="new-password" minlength="4" placeholder="New PIN / Passcode (min 4 chars)" style="flex:1 1 160px;" />
+              <button id="savePinBtn" type="button" class="btn btn-secondary btn-sm">Set PIN</button>
+              <button id="clearPinBtn" type="button" class="btn btn-danger-tint btn-sm hidden">Remove</button>
+            </div>
+          </div>
+
+          <div id="accountOwnerBanner" class="drawer-box hidden" style="padding:10px 12px;justify-content:space-between;align-items:center;">
+            <div style="min-width:0;">
+              <strong style="font-size:12px;">Isolated Account Workspace</strong>
+              <div id="accountOwnerEmail" class="muted tiny mono" style="overflow-wrap:anywhere;">—</div>
+            </div>
+          </div>
+
+          <div id="workspacePinSection" class="drawer-box stack gap-xs" style="padding:10px 12px;">
+            <div class="row-xs" style="justify-content:space-between;">
+              <strong style="font-size:12px;">ZUGZWANG License</strong>
+              <button id="copyMachineIdBtn" type="button" class="btn btn-ghost btn-xs" title="Copy Machine ID">
+                ID: <span id="secMachineId" class="mono">…</span>
+              </button>
+            </div>
+            <div id="trialQuotasRow" class="quota-grid"></div>
+            <div id="secLicenseActivateWrap" class="row-xs">
+              <input id="secLicenseKeyInput" type="text" placeholder="ZUG-XXXX-XXXX-XXXX" class="mono" style="flex:1 1 180px;" />
+              <button id="activateLicenseBtn" type="button" class="btn btn-primary btn-sm">Activate</button>
+            </div>
+            <p id="secLicenseActivatedInfo" class="muted tiny hidden"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js?v=1.6.9"></script>
+</body>
+</html>
