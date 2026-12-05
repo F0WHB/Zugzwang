@@ -24,7 +24,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=1.6.9" />
+  <link rel="stylesheet" href="/styles.css?v=1.7.0" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -834,7 +834,7 @@
             </label>
             <label class="field">
               <span>Max Results</span>
-              <input id="searchMaxInput" type="number" min="5" max="100" value="30" />
+              <input id="searchMaxInput" type="number" min="5" max="1000" value="30" />
             </label>
             <div class="field align-end">
               <button id="runSearchBtn" type="submit" class="btn btn-primary full-width">Search Jobs</button>
@@ -870,6 +870,7 @@
             </div>
           </div>
           <div id="searchResultsList" class="search-results"></div>
+          <div id="searchResultsPager" class="row-xs hidden" style="justify-content:center;padding-top:12px;"></div>
         </div>
       </div>
     </section>
@@ -1144,6 +1145,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.6.9"></script>
+  <script src="/app.js?v=1.7.0"></script>
 </body>
 </html>

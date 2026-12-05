@@ -989,11 +989,13 @@
 
   function renderSearchResults() {
     const list = $("searchResultsList");
+    const pager = $("searchResultsPager");
     const items = state.searchResults || [];
     const emailOnly = $("searchEmailOnlyCheck").checked;
     const withEmail = items.filter((x) => x.email);
     const shown = emailOnly ? withEmail : items;
     const qMap = queueStatusMap();
+    const limit = state.searchRenderLimit || 20;
 
     if ($("searchResultsWrap")) $("searchResultsWrap").classList.toggle("hidden", items.length === 0);
     $("searchResultsBar").classList.toggle("hidden", items.length === 0);
@@ -1005,10 +1007,12 @@
 
     if (!shown.length) {
       list.innerHTML = `<div class="queue-empty">No matching search results.</div>`;
+      if (pager) pager.classList.add("hidden");
       return;
     }
 
-    list.innerHTML = shown.map((r) => {
+    const visible = shown.slice(0, limit);
+    list.innerHTML = visible.map((r) => {
       const cleanDesc = (r.description || "").replace(/[*_`#]+/g, "").replace(/\s+/g, " ").trim();
       const qst = r.email ? qMap.get(String(r.email).trim().toLowerCase()) : "";
       const qLabel = qst === "pending" ? "✓ In Queue" : (qst ? `Re-queue (${qst})` : "+ Queue");
@@ -1031,6 +1035,27 @@
         </div>
       </div>`;
     }).join("");
+
+    if (pager) {
+      const remaining = shown.length - visible.length;
+      if (remaining > 0) {
+        pager.classList.remove("hidden");
+        pager.innerHTML = `
+          <button id="searchShowMoreBtn" type="button" class="btn btn-secondary btn-sm">Show 20 More (${remaining} left)</button>
+          <button id="searchShowAllBtn" type="button" class="btn btn-ghost btn-sm">Show All (${shown.length})</button>`;
+        $("searchShowMoreBtn")?.addEventListener("click", () => {
+          state.searchRenderLimit = (state.searchRenderLimit || 20) + 20;
+          renderSearchResults();
+        });
+        $("searchShowAllBtn")?.addEventListener("click", () => {
+          state.searchRenderLimit = shown.length + 100;
+          renderSearchResults();
+        });
+      } else {
+        pager.classList.add("hidden");
+        pager.innerHTML = "";
+      }
+    }
   }
 
   // ── Previews & Helper Actions ──────────────────────────────────────────────
@@ -2260,6 +2285,7 @@
         const res = await api("/api/crawl-websites", {
           json: { urls, also_queue: $("crawlAutoQueueCheck").checked },
         });
+        state.searchRenderLimit = 20;
         state.searchResults = res.leads || [];
         renderSearchResults();
         await refreshState();
@@ -2424,6 +2450,7 @@
             },
           });
         }
+        state.searchRenderLimit = 20;
         state.searchResults = res.leads || [];
         renderSearchResults();
         await refreshState();
@@ -2437,7 +2464,10 @@
       }
     });
 
-    $("searchEmailOnlyCheck").addEventListener("change", renderSearchResults);
+    $("searchEmailOnlyCheck").addEventListener("change", () => {
+      state.searchRenderLimit = 20;
+      renderSearchResults();
+    });
     if ($("jumpToSendBtn")) {
       $("jumpToSendBtn").addEventListener("click", () => switchTab("send"));
     }

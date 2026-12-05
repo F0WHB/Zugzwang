@@ -1090,7 +1090,7 @@ class WebMailerService:
         finally:
             conn.close()
 
-    def _persist_and_serialize(self, records: list[LeadRecord], limit: int = 100) -> list[dict[str, Any]]:
+    def _persist_and_serialize(self, records: list[LeadRecord], limit: int = 1000) -> list[dict[str, Any]]:
         if not records:
             return []
         for r in records:
@@ -1102,7 +1102,7 @@ class WebMailerService:
             d = r.to_dict()
             d["id"] = r.id
             out.append(d)
-        self._web_cfg["last_search_results"] = out
+        self._web_cfg["last_search_results"] = out[:250]
         self._save_web_cfg()
         return out
 
@@ -1128,8 +1128,8 @@ class WebMailerService:
     ) -> dict[str, Any]:
         if not LicenseManager.can_extract():
             raise ValueError("Daily free trial search quota reached (20/day). Activate a ZUGZWANG License Key in Settings.")
-        trial_cap = None if LicenseManager.is_active() else LicenseManager.get_trial_status()["remaining"]
-        req_limit = max(1, min(100, int(max_results or 30)))
+        trial_cap = None if self.is_license_active() else LicenseManager.get_trial_status()["remaining"]
+        req_limit = max(1, min(1000, int(max_results or 30)))
         if trial_cap is not None:
             req_limit = max(1, min(req_limit, trial_cap))
         cfg = SearchConfig(
@@ -1143,7 +1143,9 @@ class WebMailerService:
         )
         client = JobsucheAPIClient()
         records = asyncio.run(client.fetch_records(cfg, include_details=True))
-        leads = self._persist_and_serialize(records, limit=100)
+        for _ in records:
+            LicenseManager.record_extraction()
+        leads = self._persist_and_serialize(records, limit=1000)
         found_mail = sum(1 for r in records if r.email)
         self._record_search("Jobsuche", f"{cfg.job_title} · {cfg.city}".strip(" ·"), len(records), found_mail)
         self._log("INFO", f"Jobsuche search returned {len(records)} listing(s) for '{cfg.job_title}'")
@@ -1162,8 +1164,8 @@ class WebMailerService:
             raise ValueError("Search keyword is required")
         if not LicenseManager.can_extract():
             raise ValueError("Daily free trial search quota reached (20/day). Activate a ZUGZWANG License Key in Settings.")
-        limit = max(1, min(50, int(max_results or 25)))
-        if not LicenseManager.is_active():
+        limit = max(1, min(200, int(max_results or 25)))
+        if not self.is_license_active():
             limit = max(1, min(limit, LicenseManager.get_trial_status()["remaining"]))
         headers = {
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
