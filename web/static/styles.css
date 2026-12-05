@@ -701,7 +701,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Segmented & Attachments */
-.segmented { display: grid; grid-template-columns: 1fr 1fr; background: var(--input-bg); padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--input-bg); padding: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
 .segmented-sm { display: inline-grid; grid-auto-flow: column; grid-template-columns: none; padding: 2px; white-space: nowrap; }
 .segmented-sm .seg-btn { padding: 4px 9px; font-size: 11.5px; }
 .seg-btn { border: 0; background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 6px; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }

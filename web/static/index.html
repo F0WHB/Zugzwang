@@ -24,7 +24,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=1.7.1" />
+  <link rel="stylesheet" href="/styles.css?v=1.7.2" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -159,6 +159,13 @@
         </div>
 
         <div id="resendFields" class="stack gap-sm hidden">
+          <div class="drawer-box stack gap-xs" style="padding:10px 12px;">
+            <span class="muted tiny">Easy Setup: Create an API key (needs a verified domain to email external recipients).</span>
+            <div class="row-xs">
+              <a class="btn btn-secondary btn-sm" href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer">Open Resend API Keys ↗</a>
+              <a class="btn btn-secondary btn-sm" href="https://resend.com/domains" target="_blank" rel="noopener noreferrer">Verify Domain ↗</a>
+            </div>
+          </div>
           <label class="field">
             <span>Resend API Key</span>
             <input id="resendKeyInput" type="password" placeholder="re_..." />
@@ -167,10 +174,17 @@
             <span>Verified From Email</span>
             <input id="resendFromInput" type="email" placeholder="onboarding@resend.dev" />
           </label>
-          <p class="muted tiny">Resend sends over HTTPS port 443 (requires verified custom domain for external recipients).</p>
         </div>
 
         <div id="brevoFields" class="stack gap-sm hidden">
+          <div class="drawer-box stack gap-xs" style="padding:10px 12px;">
+            <span class="muted tiny">Easy Setup (300/day Free over HTTPS — works with Gmail on Render Free):</span>
+            <div class="row-xs">
+              <a class="btn btn-secondary btn-sm" href="https://onboarding.brevo.com/account/register" target="_blank" rel="noopener noreferrer">1. Free Account ↗</a>
+              <a class="btn btn-secondary btn-sm" href="https://app.brevo.com/senders" target="_blank" rel="noopener noreferrer">2. Verify Gmail ↗</a>
+              <a class="btn btn-secondary btn-sm" href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noopener noreferrer">3. Get v3 API Key ↗</a>
+            </div>
+          </div>
           <label class="field">
             <span>Brevo API Key (v3)</span>
             <input id="brevoKeyInput" type="password" placeholder="xkeysib-..." />
@@ -179,7 +193,6 @@
             <span>Verified Sender Email (Gmail / Any)</span>
             <input id="brevoFromInput" type="email" placeholder="you@gmail.com" />
           </label>
-          <p class="muted tiny">Brevo sends over HTTPS port 443 (300 free emails/day on Render Free — works with a 1-click verified Gmail address at brevo.com).</p>
         </div>
 
         <div class="row-end gap-sm">
@@ -1159,6 +1172,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.7.1"></script>
+  <script src="/app.js?v=1.7.2"></script>
 </body>
 </html>
