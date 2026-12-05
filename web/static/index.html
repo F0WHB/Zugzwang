@@ -24,7 +24,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=1.7.0" />
+  <link rel="stylesheet" href="/styles.css?v=1.7.1" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -112,7 +112,7 @@
       <div class="modal-head">
         <div>
           <h3>Mail Delivery Settings</h3>
-          <p class="muted small">Choose SMTP (App Password) or Resend HTTPS (port 443 for strict free tiers).</p>
+          <p class="muted small">Choose SMTP (App Password), Brevo (300/day HTTPS + Gmail), or Resend HTTPS.</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" data-close-modal="deliveryModal">Close</button>
       </div>
@@ -120,6 +120,7 @@
       <div class="stack gap-sm">
         <div class="segmented">
           <button type="button" class="seg-btn active" data-provider="smtp">SMTP</button>
+          <button type="button" class="seg-btn" data-provider="brevo">Brevo (300/day)</button>
           <button type="button" class="seg-btn" data-provider="resend">Resend (HTTPS)</button>
         </div>
 
@@ -164,9 +165,21 @@
           </label>
           <label class="field">
             <span>Verified From Email</span>
-            <input id="resendFromInput" type="email" placeholder="bewerbung@yourdomain.com" />
+            <input id="resendFromInput" type="email" placeholder="onboarding@resend.dev" />
           </label>
-          <p class="muted tiny">Resend sends over HTTPS port 443 and works on free hosts (like Render Free) that block ports 465/587.</p>
+          <p class="muted tiny">Resend sends over HTTPS port 443 (requires verified custom domain for external recipients).</p>
+        </div>
+
+        <div id="brevoFields" class="stack gap-sm hidden">
+          <label class="field">
+            <span>Brevo API Key (v3)</span>
+            <input id="brevoKeyInput" type="password" placeholder="xkeysib-..." />
+          </label>
+          <label class="field">
+            <span>Verified Sender Email (Gmail / Any)</span>
+            <input id="brevoFromInput" type="email" placeholder="you@gmail.com" />
+          </label>
+          <p class="muted tiny">Brevo sends over HTTPS port 443 (300 free emails/day on Render Free — works with a 1-click verified Gmail address at brevo.com).</p>
         </div>
 
         <div class="row-end gap-sm">
@@ -464,6 +477,7 @@
                   <option value="webde">WEB.DE</option>
                   <option value="ionos">IONOS</option>
                   <option value="custom">Custom</option>
+                  <option value="brevo">Brevo (300/day Free)</option>
                   <option value="resend">Resend</option>
                 </select>
                 <button id="toggleAccountPanelBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">Configure ▾</button>
@@ -1145,6 +1159,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.7.0"></script>
+  <script src="/app.js?v=1.7.1"></script>
 </body>
 </html>

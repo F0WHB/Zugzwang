@@ -353,6 +353,9 @@ class WebMailerService:
     def _decrypted_resend_key(self) -> str:
         return self._decrypt_secret(self._web_cfg.get("resend_api_key") or "")
 
+    def _decrypted_brevo_key(self) -> str:
+        return self._decrypt_secret(self._web_cfg.get("brevo_api_key") or "")
+
     def _serialize_pool(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for a in get_sender_accounts():
@@ -593,6 +596,7 @@ class WebMailerService:
             s.email_body = _DEFAULT_EMAIL_BODY
         self._web_cfg.setdefault("delivery_provider", os.getenv("ZUGZWANG_DELIVERY_PROVIDER", "smtp"))
         self._web_cfg.setdefault("resend_api_key", os.getenv("RESEND_API_KEY", ""))
+        self._web_cfg.setdefault("brevo_api_key", os.getenv("BREVO_API_KEY", ""))
         self._web_cfg.setdefault("batch_size", 50)
         self._web_cfg.setdefault("auto_generate_pdf", True)
         self._web_cfg.setdefault("letter_template", _DEFAULT_LETTER_TEMPLATE)
@@ -612,6 +616,9 @@ class WebMailerService:
         rk = str(self._web_cfg.get("resend_api_key") or "")
         if rk and not rk.startswith(_ENC_PREFIX):
             self._web_cfg["resend_api_key"] = self._encrypt_secret(rk)
+        bk = str(self._web_cfg.get("brevo_api_key") or "")
+        if bk and not bk.startswith(_ENC_PREFIX):
+            self._web_cfg["brevo_api_key"] = self._encrypt_secret(bk)
         self._save_web_cfg()
 
     def _log(self, level: str, message: str) -> None:
@@ -642,12 +649,15 @@ class WebMailerService:
 
             smtp_pass_set = bool(self._decrypted_smtp_pass())
             resend_key_set = bool(self._decrypted_resend_key())
+            brevo_key_set = bool(self._decrypted_brevo_key())
             return {
                 "app": {"version": APP_VERSION, "build": APP_BUILD},
                 "settings": {
                     "delivery_provider": self._web_cfg.get("delivery_provider", "smtp"),
                     "resend_api_key": _MASK_SENTINEL if resend_key_set else "",
                     "resend_api_key_set": resend_key_set,
+                    "brevo_api_key": _MASK_SENTINEL if brevo_key_set else "",
+                    "brevo_api_key_set": brevo_key_set,
                     "email_smtp_host": s.email_smtp_host,
                     "email_smtp_port": s.email_smtp_port,
                     "email_smtp_user": s.email_smtp_user,
@@ -733,6 +743,10 @@ class WebMailerService:
                 raw_rk = str(data["resend_api_key"])
                 if raw_rk != _MASK_SENTINEL:
                     self._web_cfg["resend_api_key"] = self._encrypt_secret(raw_rk)
+            if "brevo_api_key" in data and data["brevo_api_key"] is not None:
+                raw_bk = str(data["brevo_api_key"])
+                if raw_bk != _MASK_SENTINEL:
+                    self._web_cfg["brevo_api_key"] = self._encrypt_secret(raw_bk)
 
             if "batch_size" in data:
                 try:
@@ -807,6 +821,23 @@ class WebMailerService:
                 return False, f"Resend API returned HTTP {resp.status_code}: {resp.text[:160]}"
             except Exception as e:
                 return False, f"Resend connection error: {e}"
+        if provider == "brevo":
+            api_key = self._decrypted_brevo_key().strip()
+            if not api_key:
+                return False, "Brevo API key is required."
+            base_url = os.getenv("ZUGZWANG_BREVO_URL", "https://api.brevo.com").rstrip("/")
+            try:
+                resp = httpx.get(
+                    f"{base_url}/v3/account",
+                    headers={"api-key": api_key, "Accept": "application/json"},
+                    timeout=10.0,
+                )
+                if resp.status_code == 200:
+                    self._log("SUCCESS", "Brevo HTTPS API connection verified")
+                    return True, "Brevo HTTPS API verified."
+                return False, f"Brevo API returned HTTP {resp.status_code}: {resp.text[:160]}"
+            except Exception as e:
+                return False, f"Brevo connection error: {e}"
 
         s = config_manager.settings
         try:
@@ -1503,6 +1534,7 @@ class WebMailerService:
             settings_snap = dict(self.get_state()["settings"])
             settings_snap["email_smtp_pass"] = self._decrypted_smtp_pass()
             settings_snap["resend_api_key"] = self._decrypted_resend_key()
+            settings_snap["brevo_api_key"] = self._decrypted_brevo_key()
             payload = {
                 "app": "ZUGZWANG_WEB",
                 "version": APP_VERSION,
@@ -2021,6 +2053,9 @@ class WebMailerService:
             if provider == "resend":
                 if not self._decrypted_resend_key().strip():
                     return False, "Resend API key is not configured."
+            elif provider == "brevo":
+                if not self._decrypted_brevo_key().strip():
+                    return False, "Brevo API key is not configured."
             else:
                 if not config_manager.settings.email_smtp_user or not self._decrypted_smtp_pass():
                     if not get_active_pool(config_manager.settings.email_rotation_mode):
@@ -2111,11 +2146,12 @@ class WebMailerService:
                         from_email = current_acc.email if current_acc else s.email_smtp_user.strip()
                         from_name = (current_acc.name if current_acc and current_acc.name else s.email_from_name).strip()
 
-                        if provider == "resend":
-                            resend_from = (self._web_cfg.get("sender_email") or from_email or s.email_smtp_user).strip()
-                            self._send_via_resend(
+                        if provider in ("resend", "brevo"):
+                            api_from = (self._web_cfg.get("sender_email") or from_email or s.email_smtp_user).strip()
+                            sender_fn = self._send_via_brevo if provider == "brevo" else self._send_via_resend
+                            sender_fn(
                                 to_email=rec.email,
-                                from_email=resend_from,
+                                from_email=api_from,
                                 from_name=from_name,
                                 reply_to=s.email_reply_to.strip(),
                                 subject=subj,
@@ -2194,10 +2230,13 @@ class WebMailerService:
             f"If you received this message in your inbox, your sender settings are working properly."
         )
         try:
-            if provider == "resend":
-                if not self._decrypted_resend_key().strip():
-                    return False, "Resend API key is required."
-                self._send_via_resend(
+            if provider in ("resend", "brevo"):
+                api_key = self._decrypted_brevo_key().strip() if provider == "brevo" else self._decrypted_resend_key().strip()
+                if not api_key:
+                    label = "Brevo" if provider == "brevo" else "Resend"
+                    return False, f"{label} API key is required."
+                sender_fn = self._send_via_brevo if provider == "brevo" else self._send_via_resend
+                sender_fn(
                     to_email=to_email,
                     from_email=to_email,
                     from_name=from_name,
@@ -2319,6 +2358,14 @@ class WebMailerService:
             except Exception:
                 pass
 
+    def _text_to_html(self, body_text: str) -> str:
+        """Convert plain-text body lines into escaped HTML paragraphs."""
+        html_paragraphs = "".join(
+            f"<p>{html_lib.escape(line) or '&nbsp;'}</p>"
+            for line in body_text.splitlines()
+        )
+        return f"<div>{html_paragraphs}</div>"
+
     def _send_via_resend(
         self,
         *,
@@ -2340,11 +2387,7 @@ class WebMailerService:
             "text": body_text,
         }
         if is_html:
-            html_paragraphs = "".join(
-                f"<p>{html_lib.escape(line) or '&nbsp;'}</p>"
-                for line in body_text.splitlines()
-            )
-            payload["html"] = f"<div>{html_paragraphs}</div>"
+            payload["html"] = self._text_to_html(body_text)
         if reply_to:
             payload["reply_to"] = reply_to
         if attachments:
@@ -2367,6 +2410,54 @@ class WebMailerService:
         )
         if resp.status_code not in (200, 201):
             raise RuntimeError(f"Resend HTTP {resp.status_code}: {resp.text[:200]}")
+
+    def _send_via_brevo(
+        self,
+        *,
+        to_email: str,
+        from_email: str,
+        from_name: str,
+        reply_to: str,
+        subject: str,
+        body_text: str,
+        is_html: bool,
+        attachments: list[Path],
+    ) -> None:
+        """Send an email through the Brevo v3 HTTPS transactional API."""
+        api_key = self._decrypted_brevo_key().strip()
+        base_url = os.getenv("ZUGZWANG_BREVO_URL", "https://api.brevo.com").rstrip("/")
+        payload: dict[str, Any] = {
+            "sender": {"name": from_name or from_email, "email": from_email},
+            "to": [{"email": to_email}],
+            "subject": subject,
+            "textContent": body_text,
+        }
+        if is_html:
+            payload["htmlContent"] = self._text_to_html(body_text)
+        if reply_to:
+            payload["replyTo"] = {"email": reply_to}
+        att_list = [
+            {
+                "name": p.name,
+                "content": base64.b64encode(p.read_bytes()).decode("ascii"),
+            }
+            for p in attachments
+            if p.exists() and p.is_file()
+        ]
+        if att_list:
+            payload["attachment"] = att_list
+        resp = httpx.post(
+            f"{base_url}/v3/smtp/email",
+            headers={
+                "api-key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            json=payload,
+            timeout=25.0,
+        )
+        if resp.status_code not in (200, 201, 202):
+            raise RuntimeError(f"Brevo HTTP {resp.status_code}: {resp.text[:200]}")
 
     def _mark_lead_contacted(self, email: str) -> None:
         db_path = get_memory_db_path()

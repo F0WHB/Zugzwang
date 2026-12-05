@@ -173,12 +173,25 @@
   // ── Provider, Identity & Settings ──────────────────────────────────────────
 
   function setProviderUI(provider) {
-    const isResend = provider === "resend";
+    const p = (provider === "resend" || provider === "brevo") ? provider : "smtp";
     document.querySelectorAll(".seg-btn[data-provider]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.provider === provider);
+      btn.classList.toggle("active", btn.dataset.provider === p);
     });
-    $("smtpFields").classList.toggle("hidden", isResend);
-    $("resendFields").classList.toggle("hidden", !isResend);
+    $("smtpFields").classList.toggle("hidden", p !== "smtp");
+    $("resendFields").classList.toggle("hidden", p !== "resend");
+    $("brevoFields")?.classList.toggle("hidden", p !== "brevo");
+
+    if (p === "brevo") {
+      if ($("brevoFromInput")?.value) $("smtpUserInput").value = $("brevoFromInput").value;
+      if ($("brevoKeyInput")?.value) $("smtpPassInput").value = $("brevoKeyInput").value;
+    } else if (p === "resend") {
+      if ($("resendFromInput")?.value) $("smtpUserInput").value = $("resendFromInput").value;
+      if ($("resendKeyInput")?.value) $("smtpPassInput").value = $("resendKeyInput").value;
+    } else if (state.settings) {
+      if (state.settings.email_smtp_user !== undefined) $("smtpUserInput").value = state.settings.email_smtp_user || "";
+      if (state.settings.email_smtp_pass !== undefined) $("smtpPassInput").value = state.settings.email_smtp_pass || "";
+    }
+
     syncQuickProviderSelect();
     updateIdentitySummary();
   }
@@ -191,8 +204,9 @@
   function syncQuickProviderSelect() {
     const sel = $("quickProviderSelect");
     if (!sel) return;
-    if (activeProvider() === "resend") {
-      sel.value = "resend";
+    const prov = activeProvider();
+    if (prov === "resend" || prov === "brevo") {
+      sel.value = prov;
       return;
     }
     const host = ($("smtpHostInput").value || "").trim().toLowerCase();
@@ -206,7 +220,14 @@
     const port = $("smtpPortInput").value || "587";
     const activePoolCount = (state.pool || []).filter((a) => a.is_enabled !== false).length;
 
-    if (provider === "resend") {
+    if (provider === "brevo") {
+      $("providerSummaryText").textContent = "BREVO.COM (HTTPS:443)";
+      $("quickUserLabel").textContent = "VERIFIED SENDER EMAIL";
+      $("quickPassLabel").textContent = "BREVO API KEY";
+      $("metaHost").textContent = "api.brevo.com";
+      $("metaPort").textContent = "443";
+      $("metaTls").textContent = "HTTPS";
+    } else if (provider === "resend") {
       $("providerSummaryText").textContent = "RESEND.COM (HTTPS:443)";
       $("quickUserLabel").textContent = "VERIFIED FROM EMAIL";
       $("quickPassLabel").textContent = "RESEND API KEY";
@@ -233,9 +254,11 @@
     if (!bar) return;
     const provider = activeProvider();
     const hasPool = (state.pool || []).some((a) => a.is_enabled !== false);
-    const hasCreds = provider === "resend"
-      ? Boolean($("resendKeyInput")?.value.trim() || $("smtpPassInput")?.value.trim())
-      : Boolean(($("smtpUserInput")?.value.trim() && $("smtpPassInput")?.value.trim()) || hasPool);
+    const hasCreds = provider === "brevo"
+      ? Boolean($("brevoKeyInput")?.value.trim() || $("smtpPassInput")?.value.trim())
+      : (provider === "resend"
+        ? Boolean($("resendKeyInput")?.value.trim() || $("smtpPassInput")?.value.trim())
+        : Boolean(($("smtpUserInput")?.value.trim() && $("smtpPassInput")?.value.trim()) || hasPool));
     const pending = (state.queue || []).filter((i) => i.status === "pending").length;
     const autoPdf = Boolean($("autoPdfCheck")?.checked);
     const exportMode = $("pdfExportModeSelect")?.value || "full";
@@ -259,13 +282,20 @@
 
     $("smtpHostInput").value = s.email_smtp_host || "";
     $("smtpPortInput").value = s.email_smtp_port || 587;
-    $("smtpUserInput").value = provider === "resend" ? (s.sender_email || s.email_smtp_user || "") : (s.email_smtp_user || "");
-    $("smtpPassInput").value = provider === "resend" ? (s.resend_api_key || "") : (s.email_smtp_pass || "");
     $("smtpStarttlsCheck").checked = s.email_use_starttls !== false;
     $("smtpSslCheck").checked = Boolean(s.email_use_ssl);
 
     $("resendKeyInput").value = s.resend_api_key || "";
     $("resendFromInput").value = s.sender_email || s.email_smtp_user || "";
+    if ($("brevoKeyInput")) $("brevoKeyInput").value = s.brevo_api_key || "";
+    if ($("brevoFromInput")) $("brevoFromInput").value = s.sender_email || s.email_smtp_user || "";
+
+    $("smtpUserInput").value = (provider === "resend" || provider === "brevo")
+      ? (s.sender_email || s.email_smtp_user || "")
+      : (s.email_smtp_user || "");
+    $("smtpPassInput").value = provider === "brevo"
+      ? (s.brevo_api_key || "")
+      : (provider === "resend" ? (s.resend_api_key || "") : (s.email_smtp_pass || ""));
 
     $("fromNameInput").value = s.email_from_name || s.sender_name || "";
     $("replyToInput").value = s.email_reply_to || "";
@@ -464,10 +494,13 @@
     const quickPass = $("smtpPassInput").value;
     const resendFrom = $("resendFromInput").value.trim() || quickUser;
     const resendKey = $("resendKeyInput").value.trim() || (provider === "resend" ? quickPass.trim() : "");
+    const brevoFrom = ($("brevoFromInput")?.value.trim() || "") || quickUser;
+    const brevoKey = ($("brevoKeyInput")?.value.trim() || "") || (provider === "brevo" ? quickPass.trim() : "");
 
     return {
       delivery_provider: provider,
       resend_api_key: resendKey,
+      brevo_api_key: brevoKey,
       email_smtp_host: $("smtpHostInput").value.trim(),
       email_smtp_port: parseInt($("smtpPortInput").value, 10) || 587,
       email_smtp_user: provider === "smtp" ? quickUser : (state.settings.email_smtp_user || quickUser),
@@ -487,7 +520,7 @@
       bewerbung_doc_order: JSON.stringify(state.docOrder || ["deckblatt", "anschreiben", "lebenslauf", "zeugnisse"]),
       letter_template: $("letterTemplateInput").value,
       sender_name: $("profNameInput").value.trim() || $("fromNameInput").value.trim(),
-      sender_email: provider === "resend" ? resendFrom : ($("profEmailInput").value.trim() || quickUser),
+      sender_email: provider === "brevo" ? brevoFrom : (provider === "resend" ? resendFrom : ($("profEmailInput").value.trim() || quickUser)),
       sender_phone: $("profPhoneInput").value.trim(),
       sender_address: $("profAddrInput").value.trim(),
       sender_city: $("profCityInput").value.trim(),
@@ -1370,16 +1403,18 @@
       prevFromName = val;
     });
 
-    // Bidirectional sync for Resend quick fields & autosave triggers
+    // Bidirectional sync for Resend / Brevo quick fields & autosave triggers
     $("smtpUserInput").addEventListener("input", () => {
       const val = $("smtpUserInput").value;
       if (activeProvider() === "resend") $("resendFromInput").value = val;
+      if (activeProvider() === "brevo" && $("brevoFromInput")) $("brevoFromInput").value = val;
       if ($("profEmailInput") && (!$("profEmailInput").value.trim())) $("profEmailInput").value = val;
       renderReadinessBar();
       scheduleAutosave();
     });
     $("smtpPassInput").addEventListener("input", () => {
       if (activeProvider() === "resend") $("resendKeyInput").value = $("smtpPassInput").value;
+      if (activeProvider() === "brevo" && $("brevoKeyInput")) $("brevoKeyInput").value = $("smtpPassInput").value;
       renderReadinessBar();
       scheduleAutosave();
     });
@@ -1390,6 +1425,16 @@
     });
     $("resendKeyInput").addEventListener("input", () => {
       if (activeProvider() === "resend") $("smtpPassInput").value = $("resendKeyInput").value;
+      renderReadinessBar();
+      scheduleAutosave();
+    });
+    $("brevoFromInput")?.addEventListener("input", () => {
+      if (activeProvider() === "brevo") $("smtpUserInput").value = $("brevoFromInput").value;
+      renderReadinessBar();
+      scheduleAutosave();
+    });
+    $("brevoKeyInput")?.addEventListener("input", () => {
+      if (activeProvider() === "brevo") $("smtpPassInput").value = $("brevoKeyInput").value;
       renderReadinessBar();
       scheduleAutosave();
     });
@@ -1564,8 +1609,8 @@
 
     $("quickProviderSelect").addEventListener("change", async (e) => {
       const val = e.target.value;
-      if (val === "resend") {
-        setProviderUI("resend");
+      if (val === "resend" || val === "brevo") {
+        setProviderUI(val);
       } else {
         setProviderUI("smtp");
         if (SMTP_PRESETS[val]) {
