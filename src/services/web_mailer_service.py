@@ -2112,9 +2112,10 @@ class WebMailerService:
                         from_name = (current_acc.name if current_acc and current_acc.name else s.email_from_name).strip()
 
                         if provider == "resend":
+                            resend_from = (self._web_cfg.get("sender_email") or from_email or s.email_smtp_user).strip()
                             self._send_via_resend(
                                 to_email=rec.email,
-                                from_email=from_email,
+                                from_email=resend_from,
                                 from_name=from_name,
                                 reply_to=s.email_reply_to.strip(),
                                 subject=subj,
