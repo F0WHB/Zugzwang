@@ -6,6 +6,8 @@ persistent across ephemeral free hosts (Render Free, HF Spaces) with zero extra 
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
 import os
 from pathlib import Path
@@ -51,13 +53,35 @@ class CloudSyncManager:
         url, key, _ = self._config()
         return bool(url and key)
 
+    def _key_hint(self, key: str) -> str:
+        """Return an actionable message when a public/anon key is supplied instead of a secret/service_role key."""
+        if key.startswith("sb_publishable_"):
+            return "Wrong key: sb_publishable_ is a public key. Use your 'sb_secret_' or legacy 'service_role' key in SUPABASE_SERVICE_KEY."
+        if key.startswith("eyJ") and key.count(".") >= 2:
+            try:
+                seg = key.split(".")[1]
+                seg += "=" * (-len(seg) % 4)
+                claims = json.loads(base64.urlsafe_b64decode(seg.encode("ascii")).decode("utf-8"))
+                if isinstance(claims, dict) and claims.get("role") == "anon":
+                    return "Wrong key: SUPABASE_SERVICE_KEY is the public 'anon' key. Paste your Supabase 'service_role' (or 'sb_secret_') key instead."
+            except Exception:
+                pass
+        return ""
+
     def _headers(self, key: str) -> dict[str, str]:
+        # New opaque sb_secret_ keys are not JWTs: sending them in Authorization: Bearer
+        # causes Supabase Storage to fall back to anon and fail with RLS 403.
+        if key.startswith("sb_secret_"):
+            return {"apikey": key}
         return {
             "Authorization": f"Bearer {key}",
             "apikey": key,
         }
 
     def _ensure_bucket(self, client: httpx.Client, url: str, key: str, bucket: str) -> None:
+        hint = self._key_hint(key)
+        if hint:
+            raise RuntimeError(hint)
         cfg_key = (url, bucket)
         if self._verified_bucket == cfg_key:
             return
