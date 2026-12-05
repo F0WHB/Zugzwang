@@ -1193,9 +1193,17 @@
     if ($("flowSendMeta")) $("flowSendMeta").textContent = `${d.queue_pending || 0} pending in queue`;
     if ($("flowLetterMeta")) $("flowLetterMeta").textContent = $("autoPdfCheck")?.checked ? "Auto-PDF ON" : "DIN 5008 ready";
     if ($("storagePathLabel") && d.data_dir) {
-      $("storagePathLabel").textContent = d.cloud_sync === "supabase"
-        ? `Cloud-synced storage active (${d.data_dir})`
-        : `Isolated web storage: ${d.data_dir}`;
+      const lbl = $("storagePathLabel");
+      if (d.cloud_sync === "supabase" && d.sync_ok) {
+        lbl.textContent = `Cloud disk active · Supabase "${d.sync_bucket || "zugzwang-data"}" (${d.restored_files || 0} restored, ${d.uploaded_files || 0} synced)`;
+        lbl.style.color = "";
+      } else if (d.cloud_sync === "supabase") {
+        lbl.textContent = `Supabase sync error: ${d.sync_error || "Verify SUPABASE_URL & service_role/sb_secret key (not anon)"}`;
+        lbl.style.color = "var(--danger, #f87171)";
+      } else {
+        lbl.textContent = `Ephemeral local disk (${d.data_dir}) — set SUPABASE_URL + SUPABASE_SERVICE_KEY to persist`;
+        lbl.style.color = "";
+      }
     }
     if (d.security) {
       renderSecurityUI(d.security);

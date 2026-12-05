@@ -31,6 +31,11 @@ class CloudSyncManager:
         self._pulled_dir: Optional[str] = None
         self._idle_event = threading.Event()
         self._idle_event.set()
+        self._last_error: str = ""
+        self._last_sync_ok: bool = False
+        self._verified_bucket: Optional[tuple[str, str]] = None
+        self._restored_files: int = 0
+        self._uploaded_files: int = 0
 
     def _config(self) -> tuple[str, str, str]:
         url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
@@ -53,9 +58,13 @@ class CloudSyncManager:
         }
 
     def _ensure_bucket(self, client: httpx.Client, url: str, key: str, bucket: str) -> None:
+        cfg_key = (url, bucket)
+        if self._verified_bucket == cfg_key:
+            return
         hdrs = self._headers(key)
         resp = client.get(f"{url}/storage/v1/bucket/{quote(bucket, safe='')}", headers=hdrs)
         if resp.status_code == 200:
+            self._verified_bucket = cfg_key
             return
         if resp.status_code in (400, 404):
             create_resp = client.post(
@@ -63,8 +72,11 @@ class CloudSyncManager:
                 headers={**hdrs, "Content-Type": "application/json"},
                 json={"id": bucket, "name": bucket, "public": False},
             )
-            if create_resp.status_code not in (200, 201, 409):
-                logger.warning("Supabase bucket creation status %s: %s", create_resp.status_code, create_resp.text[:160])
+            if create_resp.status_code in (200, 201, 409):
+                self._verified_bucket = cfg_key
+                return
+            raise RuntimeError(f"Bucket create HTTP {create_resp.status_code}: {create_resp.text[:140]}")
+        raise RuntimeError(f"Bucket check HTTP {resp.status_code}: {resp.text[:140]}")
 
     def _list_recursive(self, client: httpx.Client, url: str, key: str, bucket: str, prefix: str = "") -> list[str]:
         files: list[str] = []
@@ -77,7 +89,7 @@ class CloudSyncManager:
                 json={"prefix": prefix, "limit": 200, "offset": offset},
             )
             if resp.status_code != 200:
-                break
+                raise RuntimeError(f"Bucket list HTTP {resp.status_code}: {resp.text[:140]}")
             rows = resp.json()
             if not isinstance(rows, list) or not rows:
                 break
@@ -103,8 +115,10 @@ class CloudSyncManager:
             return 0
         resolved = str(base_dir.resolve())
         with self._lock:
-            if not force and self._pulled_dir == resolved:
+            if not force and self._pulled_dir == resolved and self._last_sync_ok:
                 return 0
+            if force:
+                self._verified_bucket = None
         url, key, bucket = self._config()
         base_dir.mkdir(parents=True, exist_ok=True)
         restored = 0
@@ -128,11 +142,20 @@ class CloudSyncManager:
                         target.parent.mkdir(parents=True, exist_ok=True)
                         target.write_bytes(resp.content)
                         restored += 1
+                    else:
+                        raise RuntimeError(f"Download {safe_rel} HTTP {resp.status_code}: {resp.text[:120]}")
             with self._lock:
                 self._pulled_dir = resolved
+                self._last_error = ""
+                self._last_sync_ok = True
+                self._restored_files = restored
             if restored:
                 logger.info("Restored %d file(s) from Supabase Storage", restored)
         except Exception as exc:
+            with self._lock:
+                self._last_error = str(exc)[:200]
+                self._last_sync_ok = False
+                self._verified_bucket = None
             logger.warning("Supabase pull_all failed: %s", exc)
         return restored
 
@@ -150,14 +173,30 @@ class CloudSyncManager:
                 "Content-Type": "application/octet-stream",
             }
             with httpx.Client(timeout=30.0) as client:
+                self._ensure_bucket(client, url, key, bucket)
                 resp = client.post(
                     f"{url}/storage/v1/object/{quote(bucket, safe='')}/{quote(rel_path, safe='/')}",
                     headers=hdrs,
                     content=data,
                 )
-                if resp.status_code not in (200, 201):
-                    logger.warning("Supabase upload failed (%s) HTTP %s: %s", rel_path, resp.status_code, resp.text[:140])
+                if resp.status_code in (200, 201):
+                    with self._lock:
+                        self._last_error = ""
+                        self._last_sync_ok = True
+                        self._uploaded_files += 1
+                else:
+                    err = f"Upload {rel_path} HTTP {resp.status_code}: {resp.text[:140]}"
+                    with self._lock:
+                        self._last_error = err[:200]
+                        self._last_sync_ok = False
+                        if resp.status_code in (400, 401, 403, 404):
+                            self._verified_bucket = None
+                    logger.warning("Supabase %s", err)
         except Exception as exc:
+            with self._lock:
+                self._last_error = str(exc)[:200]
+                self._last_sync_ok = False
+                self._verified_bucket = None
             logger.warning("Supabase upload error (%s): %s", rel_path, exc)
 
     def _delete_one(self, rel_path: str) -> None:
@@ -243,6 +282,28 @@ class CloudSyncManager:
             return
         self._wake_event.set()
         self._idle_event.wait(timeout=timeout)
+
+    def diagnostic_status(self) -> dict[str, Any]:
+        """Return non-secret Supabase sync health diagnostics."""
+        if not self.enabled:
+            return {
+                "mode": "local",
+                "ok": False,
+                "error": "",
+                "bucket": "",
+                "restored_files": 0,
+                "uploaded_files": 0,
+            }
+        _, _, bucket = self._config()
+        with self._lock:
+            return {
+                "mode": "supabase",
+                "ok": self._last_sync_ok and not self._last_error,
+                "error": self._last_error,
+                "bucket": bucket,
+                "restored_files": self._restored_files,
+                "uploaded_files": self._uploaded_files,
+            }
 
 
 _cloud_sync: Optional[CloudSyncManager] = None

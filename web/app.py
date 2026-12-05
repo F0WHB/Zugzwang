@@ -15,6 +15,7 @@ import io
 import json
 import mimetypes
 import os
+import signal
 import sys
 import threading
 import time
@@ -313,12 +314,18 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/health":
+            sync_diag = get_cloud_sync().diagnostic_status()
             self._send_json(
                 HTTPStatus.OK,
                 {
                     "ok": True,
                     "app": "ZUGZWANG Web",
-                    "cloud_sync": "supabase" if get_cloud_sync().enabled else "local",
+                    "cloud_sync": sync_diag["mode"],
+                    "sync_ok": sync_diag["ok"],
+                    "sync_error": sync_diag["error"],
+                    "sync_bucket": sync_diag["bucket"],
+                    "restored_files": sync_diag["restored_files"],
+                    "uploaded_files": sync_diag["uploaded_files"],
                 },
             )
             return
@@ -850,12 +857,23 @@ def run_server(host: str | None = None, port: int | None = None) -> None:
     ThreadingHTTPServer.allow_reuse_address = True
     ThreadingHTTPServer.daemon_threads = True
     server = ThreadingHTTPServer((bind_host, bind_port), ZugzwangWebHandler)
+
+    def _graceful_stop(_signum: int, _frame: Any) -> None:
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _graceful_stop)
+        except Exception:
+            pass
+
     print(f"ZUGZWANG Web running on http://{bind_host}:{bind_port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        get_cloud_sync().flush(timeout=8.0)
         server.server_close()
 
 

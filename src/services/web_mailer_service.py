@@ -270,6 +270,16 @@ class WebMailerService:
         return workspace_context(self._data_dir, self._cm)
 
     def _sync_local(self, p: Path, immediate: bool = False) -> None:
+        if p.suffix.lower() == ".db" and p.exists():
+            try:
+                conn = sqlite3.connect(str(p), timeout=5.0)
+                try:
+                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                    conn.commit()
+                finally:
+                    conn.close()
+            except Exception:
+                pass
         get_cloud_sync().sync_file(p, _default_base_app_data_dir(), immediate=immediate)
 
     # ── Paths & Config Persistence ────────────────────────────────────────────
@@ -515,7 +525,7 @@ class WebMailerService:
             json.dumps(self._web_cfg, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
-        self._sync_local(p)
+        self._sync_local(p, immediate=True)
 
     def _load_queue(self) -> list[QueueRecipient]:
         p = self._queue_path()
@@ -1492,6 +1502,7 @@ class WebMailerService:
         active_accs = [a for a in accounts if getattr(a, "is_enabled", True)]
         daily_cap = sum(int(a.daily_limit or 0) for a in active_accs)
         sent_today = sum(int(a.sent_today or 0) for a in active_accs)
+        sync_diag = get_cloud_sync().diagnostic_status()
         return {
             "total_leads": len(records),
             "with_email": with_email,
@@ -1510,7 +1521,12 @@ class WebMailerService:
             "recent_logs": list(self._logs)[-12:],
             "auth_enabled": self.is_pin_required(),
             "security": self.get_security_status(),
-            "cloud_sync": "supabase" if get_cloud_sync().enabled else "local",
+            "cloud_sync": sync_diag["mode"],
+            "sync_ok": sync_diag["ok"],
+            "sync_error": sync_diag["error"],
+            "sync_bucket": sync_diag["bucket"],
+            "restored_files": sync_diag["restored_files"],
+            "uploaded_files": sync_diag["uploaded_files"],
             "data_dir": str(get_app_data_dir()),
         }
 
@@ -2205,6 +2221,7 @@ class WebMailerService:
         finally:
             with self._lock:
                 self._broadcast_running = False
+            get_cloud_sync().flush(timeout=8.0)
             self._log(
                 "INFO",
                 f"Broadcast finished ({self._progress_sent} sent, {self._progress_failed} failed)",
@@ -2520,6 +2537,7 @@ def _master_session_key() -> bytes:
     env_sec = os.environ.get("ZUGZWANG_SECRET", "").strip()
     if env_sec:
         return hashlib.sha256(env_sec.encode("utf-8")).digest()
+    ensure_cloud_pulled()
     kp = _default_base_app_data_dir() / "web_master_secret.key"
     if kp.exists():
         try:
@@ -2598,6 +2616,7 @@ def authenticate_user(email: str, password: str) -> Optional[dict[str, Any]]:
 
 
 def get_account_by_id(user_id: str) -> Optional[dict[str, Any]]:
+    ensure_cloud_pulled()
     with _ACCOUNTS_LOCK:
         for acc in _load_accounts().values():
             if acc.get("id") == user_id:
@@ -2615,6 +2634,7 @@ def sign_user_session(user_id: str) -> str:
 def verify_user_session(token: str) -> Optional[dict[str, Any]]:
     if not token or "." not in token or ":" not in token:
         return None
+    ensure_cloud_pulled()
     payload, sig = token.rsplit(".", 1)
     user_id, ts_str = payload.split(":", 1)
     try:
