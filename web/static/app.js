@@ -116,13 +116,14 @@
     return data;
   }
 
-  function applyAuthOverlayMode(multiuser) {
+  function applyAuthOverlayMode(multiuser, hasAccounts = true) {
     state.multiuser = Boolean(multiuser);
     $("authModeTabs")?.classList.toggle("hidden", !state.multiuser);
     $("authEmailWrap")?.classList.toggle("hidden", !state.multiuser);
     if ($("authEmailInput")) $("authEmailInput").required = state.multiuser;
     if (state.multiuser) {
-      setAuthFormMode(state.authTab || "signin");
+      const defTab = hasAccounts ? "signin" : "register";
+      setAuthFormMode(state.authTab || defTab);
     } else {
       if ($("authSubtitle")) $("authSubtitle").textContent = "Enter workspace PIN to unlock";
       if ($("authPassLabel")) $("authPassLabel").textContent = "Passcode / PIN";
@@ -2558,7 +2559,7 @@
     bindEvents();
     try {
       const auth = await api("/api/auth/status");
-      applyAuthOverlayMode(Boolean(auth.multiuser));
+      applyAuthOverlayMode(Boolean(auth.multiuser), auth.has_accounts !== false);
       state.authRequired = Boolean(auth.auth_required);
       if (auth.auth_required && !auth.authenticated) {
         showAuthOverlay(true);

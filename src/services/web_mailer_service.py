@@ -2414,6 +2414,11 @@ def _master_session_key() -> bytes:
     return key
 
 
+def has_registered_accounts() -> bool:
+    with _ACCOUNTS_LOCK:
+        return len(_load_accounts()) > 0
+
+
 def register_user(email: str, password: str, client_ip: str = "") -> dict[str, Any]:
     clean_email = (email or "").strip()
     low_email = clean_email.lower()

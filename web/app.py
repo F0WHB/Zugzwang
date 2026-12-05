@@ -36,6 +36,7 @@ from src.services.web_mailer_service import (  # noqa: E402
     WebMailerService,
     authenticate_user,
     get_web_mailer_service,
+    has_registered_accounts,
     is_multiuser_enabled,
     register_user,
     sign_user_session,
@@ -294,6 +295,7 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "multiuser": multi,
+                    "has_accounts": has_registered_accounts() if multi else True,
                     "auth_required": True if multi else (svc.is_pin_required() if svc else False),
                     "pin_mode": "account" if multi else (svc.pin_mode() if svc else "open"),
                     "authenticated": authed,
@@ -502,7 +504,10 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                                 {"ok": False, "error": f"Too many wrong attempts. Locked for {locked}s.", "retry_after": locked},
                             )
                         else:
-                            self._send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Invalid email or password"})
+                            self._send_json(
+                                HTTPStatus.UNAUTHORIZED,
+                                {"ok": False, "error": "Invalid email or password — new here? Tap 'Create Free Account' above."},
+                            )
                         return
                     _reset_login_failures(ip)
                     token = sign_user_session(user["id"])
