@@ -24,7 +24,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=1.7.2" />
+  <link rel="stylesheet" href="/styles.css?v=1.7.3" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -1067,111 +1067,150 @@
 
     <!-- TAB: SETTINGS & BACKUP -->
     <section id="tab-settings" class="tab-panel">
-      <div class="settings-grid-3">
-        <div class="card cockpit-card stack gap-sm">
-          <div class="cockpit-head">
-            <div class="step-label"><span class="step-num">1</span> DISCOVERY &amp; CRAWLER</div>
+      <div class="settings-shell stack gap-md">
+        <div class="card settings-hero">
+          <div class="settings-hero-main">
+            <h2 class="settings-title">Workspace Settings</h2>
+            <p class="muted small">Configure mail delivery, crawler filters, cloud persistence, and workspace access.</p>
           </div>
-          <label class="field">
-            <span>Discovery Subpages (comma-separated)</span>
-            <textarea id="discoveryPathsInput" rows="3" placeholder="impressum, kontakt, contact, karriere, jobs, bewerbung"></textarea>
-          </label>
-          <label class="field">
-            <span>Domain Blacklist (skipped during crawl)</span>
-            <textarea id="domainBlacklistInput" rows="3" placeholder="indeed.de, stepstone.de, monster.de"></textarea>
-          </label>
-        </div>
-
-        <div class="card cockpit-card stack gap-sm">
-          <div class="cockpit-head">
-            <div class="step-label"><span class="step-num">2</span> MAIL DELIVERY &amp; POOL</div>
-          </div>
-          <label class="field">
-            <span>Sender Pool Rotation Mode</span>
-            <select id="rotationModeSelect">
-              <option value="pairs">Pairs (2 emails per account before rotating)</option>
-              <option value="round_robin">Round Robin (1 email per account)</option>
-              <option value="fill_first">Fill First (exhaust daily quota per account)</option>
-              <option value="none">Primary Account Only (no pool rotation)</option>
-            </select>
-          </label>
-          <div class="stack gap-xs">
-            <button id="settingsOpenDeliveryBtn" type="button" class="btn btn-secondary">Edit SMTP / Resend Config</button>
-            <button id="settingsOpenPoolBtn" type="button" class="btn btn-secondary">Manage Sender Pool</button>
-            <button id="settingsOpenAttachBtn" type="button" class="btn btn-secondary">Manage PDF Attachments</button>
-          </div>
-        </div>
-
-        <div class="card cockpit-card stack gap-sm">
-          <div class="cockpit-head">
-            <div class="step-label"><span class="step-num">3</span> STORAGE &amp; BACKUP</div>
+          <div class="settings-hero-meta">
+            <div id="accountOwnerBanner" class="account-pill hidden">
+              <span class="account-dot" aria-hidden="true"></span>
+              <span id="accountOwnerEmail" class="mono">—</span>
+            </div>
             <span id="authModeBadge" class="badge-status badge-pending">Local Mode</span>
           </div>
-          <p id="storagePathLabel" class="muted small">Isolated storage active</p>
-          <div class="stack gap-xs">
-            <a href="/api/backup.json" class="btn btn-primary btn-sm">Download Full Backup (.json)</a>
-            <label class="btn btn-secondary btn-sm file-btn">Restore Backup (.json)
-              <input id="restoreBackupInput" type="file" accept=".json" hidden />
-            </label>
-            <button id="clearAllLeadsBtn" type="button" class="btn btn-danger-tint btn-sm">Wipe Leads Database</button>
-          </div>
         </div>
 
-        <div class="card cockpit-card stack gap-sm">
-          <div class="cockpit-head">
-            <div class="step-label"><span class="step-num">4</span> SECURITY &amp; LICENSE</div>
-            <span id="licenseStateBadge" class="badge-status badge-pending">Trial Mode</span>
+        <div class="settings-columns">
+          <div class="stack gap-md">
+            <div class="card cockpit-card stack gap-sm">
+              <div class="cockpit-head">
+                <div class="step-label"><span class="step-num">1</span> MAIL DELIVERY &amp; POOL</div>
+                <span class="muted tiny">HTTPS · SMTP</span>
+              </div>
+
+              <label class="field">
+                <span>Sender Pool Rotation Mode</span>
+                <select id="rotationModeSelect">
+                  <option value="pairs">Pairs (2 emails per account before rotating)</option>
+                  <option value="round_robin">Round Robin (1 email per account)</option>
+                  <option value="fill_first">Fill First (exhaust daily quota per account)</option>
+                  <option value="none">Primary Account Only (no pool rotation)</option>
+                </select>
+              </label>
+
+              <div class="settings-action-list">
+                <button id="settingsOpenDeliveryBtn" type="button" class="setting-tile">
+                  <span class="setting-tile-copy">
+                    <strong>Mail Delivery Provider</strong>
+                    <small>Brevo (300/day + Gmail), Resend HTTPS, or SMTP</small>
+                  </span>
+                  <span class="setting-tile-cta">Configure →</span>
+                </button>
+                <button id="settingsOpenPoolBtn" type="button" class="setting-tile">
+                  <span class="setting-tile-copy">
+                    <strong>Sender Pool Accounts</strong>
+                    <small>Add multiple sender accounts &amp; daily quotas</small>
+                  </span>
+                  <span class="setting-tile-cta">Manage →</span>
+                </button>
+                <button id="settingsOpenAttachBtn" type="button" class="setting-tile">
+                  <span class="setting-tile-copy">
+                    <strong>PDF Application Attachments</strong>
+                    <small>Lebenslauf, certificates &amp; handwritten signature</small>
+                  </span>
+                  <span class="setting-tile-cta">Files →</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="card cockpit-card stack gap-sm">
+              <div class="cockpit-head">
+                <div class="step-label"><span class="step-num">2</span> DISCOVERY &amp; CRAWLER</div>
+                <span class="muted tiny">Auto-saved</span>
+              </div>
+              <label class="field">
+                <span>Discovery Subpages (comma-separated)</span>
+                <textarea id="discoveryPathsInput" class="compact-textarea" rows="2" placeholder="impressum, kontakt, contact, karriere, jobs, bewerbung"></textarea>
+              </label>
+              <label class="field">
+                <span>Domain Blacklist (skipped during crawl)</span>
+                <textarea id="domainBlacklistInput" class="compact-textarea" rows="2" placeholder="indeed.de, stepstone.de, monster.de"></textarea>
+              </label>
+            </div>
           </div>
 
-          <div id="accountOwnerBanner" class="drawer-box hidden" style="padding:10px 12px;justify-content:space-between;align-items:center;">
-            <div style="min-width:0;">
-              <strong style="font-size:12px;">Isolated Account Workspace</strong>
-              <div id="accountOwnerEmail" class="muted tiny mono" style="overflow-wrap:anywhere;">—</div>
-            </div>
-          </div>
+          <div class="stack gap-md">
+            <div class="card cockpit-card stack gap-sm">
+              <div class="cockpit-head">
+                <div class="step-label"><span class="step-num">3</span> SECURITY &amp; LICENSE</div>
+                <span id="licenseStateBadge" class="badge-status badge-pending">Trial Mode</span>
+              </div>
 
-          <div id="workspacePinSection" class="drawer-box stack gap-xs" style="padding:10px 12px;">
-            <div class="row-xs" style="justify-content:space-between;">
-              <strong style="font-size:12px;">Workspace PIN Lock</strong>
-              <span id="pinStatusText" class="muted tiny">Checking…</span>
-            </div>
-            <label id="secCurrentPinWrap" class="field hidden">
-              <span>Current PIN</span>
-              <input id="secCurrentPinInput" type="password" autocomplete="current-password" placeholder="Current PIN" />
-            </label>
-            <div class="row-xs">
-              <input id="secNewPinInput" type="password" autocomplete="new-password" minlength="4" placeholder="New PIN / Passcode (min 4 chars)" style="flex:1 1 160px;" />
-              <button id="savePinBtn" type="button" class="btn btn-secondary btn-sm">Set PIN</button>
-              <button id="clearPinBtn" type="button" class="btn btn-danger-tint btn-sm hidden">Remove</button>
-            </div>
-          </div>
+              <div id="workspacePinSection" class="drawer-box stack gap-xs" style="padding:12px;">
+                <div class="row-xs" style="justify-content:space-between;">
+                  <strong style="font-size:12.5px;">Workspace PIN Lock</strong>
+                  <span id="pinStatusText" class="muted tiny">Checking…</span>
+                </div>
+                <label id="secCurrentPinWrap" class="field hidden">
+                  <span>Current PIN</span>
+                  <input id="secCurrentPinInput" type="password" autocomplete="current-password" placeholder="Current PIN" />
+                </label>
+                <div class="row-xs">
+                  <input id="secNewPinInput" type="password" autocomplete="new-password" minlength="4" placeholder="New PIN / Passcode (min 4 chars)" style="flex:1 1 160px;" />
+                  <button id="savePinBtn" type="button" class="btn btn-secondary btn-sm">Set PIN</button>
+                  <button id="clearPinBtn" type="button" class="btn btn-danger-tint btn-sm hidden">Remove</button>
+                </div>
+              </div>
 
-          <div id="accountOwnerBanner" class="drawer-box hidden" style="padding:10px 12px;justify-content:space-between;align-items:center;">
-            <div style="min-width:0;">
-              <strong style="font-size:12px;">Isolated Account Workspace</strong>
-              <div id="accountOwnerEmail" class="muted tiny mono" style="overflow-wrap:anywhere;">—</div>
+              <div id="licenseBoxSection" class="drawer-box stack gap-sm" style="padding:12px;">
+                <div class="row-xs" style="justify-content:space-between;">
+                  <strong style="font-size:12.5px;">ZUGZWANG License</strong>
+                  <button id="copyMachineIdBtn" type="button" class="btn btn-ghost btn-xs" title="Copy Machine ID">
+                    ID: <span id="secMachineId" class="mono">…</span>
+                  </button>
+                </div>
+                <div id="trialQuotasRow" class="quota-grid"></div>
+                <div id="secLicenseActivateWrap" class="row-xs">
+                  <input id="secLicenseKeyInput" type="text" placeholder="ZUG-XXXX-XXXX-XXXX" class="mono" style="flex:1 1 180px;" />
+                  <button id="activateLicenseBtn" type="button" class="btn btn-primary btn-sm">Activate</button>
+                </div>
+                <p id="secLicenseActivatedInfo" class="muted tiny hidden"></p>
+              </div>
             </div>
-          </div>
 
-          <div id="workspacePinSection" class="drawer-box stack gap-xs" style="padding:10px 12px;">
-            <div class="row-xs" style="justify-content:space-between;">
-              <strong style="font-size:12px;">ZUGZWANG License</strong>
-              <button id="copyMachineIdBtn" type="button" class="btn btn-ghost btn-xs" title="Copy Machine ID">
-                ID: <span id="secMachineId" class="mono">…</span>
-              </button>
+            <div class="card cockpit-card stack gap-sm">
+              <div class="cockpit-head">
+                <div class="step-label"><span class="step-num">4</span> STORAGE &amp; BACKUP</div>
+                <span class="muted tiny">JSON Snapshot</span>
+              </div>
+
+              <div class="storage-status-box">
+                <p id="storagePathLabel" class="muted small">Isolated storage active</p>
+              </div>
+
+              <div class="settings-backup-row">
+                <a href="/api/backup.json" class="btn btn-secondary">Download Backup (.json)</a>
+                <label class="btn btn-secondary file-btn">Restore Backup (.json)
+                  <input id="restoreBackupInput" type="file" accept=".json" hidden />
+                </label>
+              </div>
+
+              <div class="danger-zone-box">
+                <div class="danger-zone-copy">
+                  <strong>Danger Zone</strong>
+                  <small class="muted tiny">Permanently delete saved leads from this workspace.</small>
+                </div>
+                <button id="clearAllLeadsBtn" type="button" class="btn btn-danger-tint btn-sm">Wipe Leads</button>
+              </div>
             </div>
-            <div id="trialQuotasRow" class="quota-grid"></div>
-            <div id="secLicenseActivateWrap" class="row-xs">
-              <input id="secLicenseKeyInput" type="text" placeholder="ZUG-XXXX-XXXX-XXXX" class="mono" style="flex:1 1 180px;" />
-              <button id="activateLicenseBtn" type="button" class="btn btn-primary btn-sm">Activate</button>
-            </div>
-            <p id="secLicenseActivatedInfo" class="muted tiny hidden"></p>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <script src="/app.js?v=1.7.2"></script>
+  <script src="/app.js?v=1.7.3"></script>
 </body>
 </html>
