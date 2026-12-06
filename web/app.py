@@ -739,6 +739,37 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, {"ok": True, **res})
                 return
 
+            if path == "/api/search-ausbildung":
+                res = svc.search_ausbildung(
+                    keyword=str(data.get("keyword", "")),
+                    city=str(data.get("city", "")),
+                    radius=int(data.get("radius", 25) or 25),
+                    max_results=int(data.get("max_results", 25) or 25),
+                    crawl_websites=bool(data.get("crawl_websites", True)),
+                )
+                self._send_json(HTTPStatus.OK, {"ok": True, **res})
+                return
+
+            if path == "/api/search-azubiyo":
+                res = svc.search_azubiyo(
+                    keyword=str(data.get("keyword", "")),
+                    city=str(data.get("city", "")),
+                    max_results=int(data.get("max_results", 25) or 25),
+                    crawl_websites=bool(data.get("crawl_websites", True)),
+                )
+                self._send_json(HTTPStatus.OK, {"ok": True, **res})
+                return
+
+            if path == "/api/search-maps":
+                res = svc.search_maps(
+                    keyword=str(data.get("keyword", "")),
+                    city=str(data.get("city", "")),
+                    max_results=int(data.get("max_results", 25) or 25),
+                    crawl_websites=bool(data.get("crawl_websites", True)),
+                )
+                self._send_json(HTTPStatus.OK, {"ok": True, **res})
+                return
+
             if path == "/api/search-jobsuche":
                 res = svc.search_jobsuche(
                     job_title=str(data.get("job_title", "")),

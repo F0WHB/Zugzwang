@@ -54,22 +54,29 @@ class ImportService:
         records = []
         with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
             reader = csv.DictReader(f)
-            # Find closest matching columns
             if not reader.fieldnames:
                 return records
-            
-            headers = [h.lower() for h in reader.fieldnames]
-            col_map = self._map_columns(headers)
-            
+
+            # Preserve exact original header keys while ignoring blank/None columns (e.g. Scrabb extension exports)
+            header_lookup = {
+                h.strip().lower(): h
+                for h in reader.fieldnames
+                if h and h.strip()
+            }
+            col_map = self._map_columns(list(header_lookup.keys()))
+
             for row in reader:
                 record_data = {}
-                for key, mapped_field in col_map.items():
-                    val = row.get(next(h for h in reader.fieldnames if h.lower() == key), "")
-                    record_data[mapped_field] = val.strip() if val else None
-                
-                if any(record_data.values()): # Only if not entirely empty
+                for low_key, mapped_field in col_map.items():
+                    orig_col = header_lookup.get(low_key)
+                    if not orig_col:
+                        continue
+                    val = row.get(orig_col, "")
+                    record_data[mapped_field] = val.strip() if isinstance(val, str) and val.strip() else None
+
+                if any(record_data.values()):
                     records.append(self._build_record_from_dict(record_data))
-                    
+
         return self._dedupe_records(records)
         
     def _parse_xlsx(self, file_path: str) -> list[LeadRecord]:
@@ -168,12 +175,13 @@ class ImportService:
         header_patterns = {
             "company_name": ["company", "name", "firma", "business", "unternehmen", "organization"],
             "email": ["email", "e-mail", "mail", "contact_email"],
-            "phone": ["phone", "tel", "telefon", "mobile", "cell"],
+            "phone": ["phone", "tel", "telefon", "telephone", "mobile", "cell"],
             "website": ["website", "web", "url", "site", "domain"],
             "address": ["address", "adresse", "street", "straße", "str"],
             "city": ["city", "stadt", "ort", "location"],
             "postal_code": ["zip", "postal", "plz", "postcode"],
-            "contact_person": ["contact", "person", "ansprechpartner", "name"],
+            "contact_person": ["contact", "person", "ansprechpartner"],
+            "anrede": ["anrede", "salutation", "title_prefix"],
             "linkedin": ["linkedin", "li"],
             "job_title": ["job", "title", "position"]
         }
@@ -194,9 +202,12 @@ class ImportService:
             search_query=settings.last_search_city if settings.last_search_city else "Imported",
             country=settings.last_search_country if settings.last_search_country else "Import"
         )
+        anrede = str(data.get("anrede") or "").strip()
         for k, v in data.items():
             if hasattr(record, k) and v:
                 setattr(record, k, v)
+        if anrede and record.contact_person and not record.contact_person.lower().startswith(anrede.lower()):
+            record.contact_person = f"{anrede} {record.contact_person}".strip()
                 
         if not record.company_name:
             if record.website:

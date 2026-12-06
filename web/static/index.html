@@ -24,7 +24,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=1.7.3" />
+  <link rel="stylesheet" href="/styles.css?v=1.7.4" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -701,9 +701,11 @@
               <select id="leadsSourceFilter">
                 <option value="">All Sources</option>
                 <option value="jobsuche">Arbeitsagentur</option>
+                <option value="ausbildung">Ausbildung.de</option>
+                <option value="azubiyo">Azubiyo</option>
                 <option value="dasoertliche">Das Örtliche</option>
+                <option value="maps">Maps (OSM / GS)</option>
                 <option value="file">File Import</option>
-                <option value="maps">Maps</option>
                 <option value="manual">Manual / Crawl</option>
               </select>
               <select id="leadsEmailFilter" title="Filter by email availability">
@@ -825,9 +827,12 @@
               <h2 id="searchSourceHeading">Arbeitsagentur Jobsuche</h2>
               <p id="searchSourceDesc" class="muted small">Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.</p>
             </div>
-            <div class="segmented segmented-sm">
+            <div class="segmented segmented-sm search-mode-tabs">
               <button type="button" class="seg-btn active" data-search-mode="jobsuche">Jobs</button>
-              <button type="button" class="seg-btn" data-search-mode="dasoertliche">Local Businesses</button>
+              <button type="button" class="seg-btn" data-search-mode="ausbildung">Ausbildung.de</button>
+              <button type="button" class="seg-btn" data-search-mode="azubiyo">Azubiyo</button>
+              <button type="button" class="seg-btn" data-search-mode="dasoertliche">Das Örtliche</button>
+              <button type="button" class="seg-btn" data-search-mode="maps">Maps</button>
               <button type="button" class="seg-btn" data-search-mode="crawler">Website URLs</button>
             </div>
           </div>
@@ -1211,6 +1216,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.7.3"></script>
+  <script src="/app.js?v=1.7.4"></script>
 </body>
 </html>

@@ -422,27 +422,79 @@
     };
   }
 
+  const SEARCH_MODE_META = {
+    jobsuche: {
+      heading: "Arbeitsagentur Jobsuche",
+      desc: "Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.",
+      kwLabel: "Job Title / Keyword *",
+      placeholder: "Pflegefachkraft",
+      btn: "Search Jobs",
+      showOffer: true,
+      showRadius: true,
+      endpoint: "/api/search-jobsuche",
+    },
+    ausbildung: {
+      heading: "Ausbildung.de Apprenticeships",
+      desc: "Searches apprenticeships & dual studies on Ausbildung.de and crawls company websites for emails.",
+      kwLabel: "Ausbildung / Beruf *",
+      placeholder: "Pflegefachmann, Fachinformatiker…",
+      btn: "Search Ausbildung",
+      showOffer: false,
+      showRadius: true,
+      endpoint: "/api/search-ausbildung",
+    },
+    azubiyo: {
+      heading: "Azubiyo.de Apprenticeships",
+      desc: "Searches Ausbildungsplätze & dual study programs on Azubiyo and extracts contact emails.",
+      kwLabel: "Ausbildung / Keyword *",
+      placeholder: "Pflege, Kaufmann, IT…",
+      btn: "Search Azubiyo",
+      showOffer: false,
+      showRadius: false,
+      endpoint: "/api/search-azubiyo",
+    },
+    dasoertliche: {
+      heading: "Local Directory (Das Örtliche)",
+      desc: "Finds local German businesses with phone, address, website, and automatically extracts contact emails.",
+      kwLabel: "Business / Category *",
+      placeholder: "Pflegedienst, Apotheke…",
+      btn: "Search Businesses",
+      showOffer: false,
+      showRadius: false,
+      endpoint: "/api/search-dasoertliche",
+    },
+    maps: {
+      heading: "Maps Directory (OpenStreetMap + Gelbe Seiten)",
+      desc: "Finds local companies via Gelbe Seiten & OpenStreetMap (no CAPTCHAs) and crawls websites for emails.",
+      kwLabel: "Business / Map Query *",
+      placeholder: "Pflegedienst, Handwerk, Klinik…",
+      btn: "Search Maps",
+      showOffer: false,
+      showRadius: false,
+      endpoint: "/api/search-maps",
+    },
+    crawler: {
+      heading: "Website Email Extractor",
+      desc: "Paste company domains or URLs to extract Impressum / Kontakt / Karriere emails directly.",
+      isCrawl: true,
+    },
+  };
+
   function applySearchModeUI(mode) {
-    const m = (mode === "dasoertliche" || mode === "crawler") ? mode : "jobsuche";
+    const m = SEARCH_MODE_META[mode] ? mode : "jobsuche";
+    const meta = SEARCH_MODE_META[m];
     document.querySelectorAll("[data-search-mode]").forEach((b) => b.classList.toggle("active", b.dataset.searchMode === m));
-    const isDir = m === "dasoertliche";
-    const isCrawl = m === "crawler";
+    const isCrawl = Boolean(meta.isCrawl);
     $("jobSearchForm")?.classList.toggle("hidden", isCrawl);
     $("crawlSitesForm")?.classList.toggle("hidden", !isCrawl);
-    $("searchOfferWrap")?.classList.toggle("hidden", isDir || isCrawl);
-    $("searchRadiusWrap")?.classList.toggle("hidden", isDir || isCrawl);
-    if (isCrawl) {
-      $("searchSourceHeading").textContent = "Website Email Extractor";
-      $("searchSourceDesc").textContent = "Paste company domains or URLs to extract Impressum / Kontakt / Karriere emails directly.";
-      return;
-    }
-    $("searchKeywordLabel").textContent = isDir ? "Business / Category *" : "Job Title / Keyword *";
-    $("searchJobInput").placeholder = isDir ? "Pflegedienst, Apotheke…" : "Pflegefachkraft";
-    $("searchSourceHeading").textContent = isDir ? "Local Directory (Das Örtliche)" : "Arbeitsagentur Jobsuche";
-    $("searchSourceDesc").textContent = isDir
-      ? "Finds local German businesses with phone, address, website, and automatically extracts contact emails."
-      : "Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.";
-    $("runSearchBtn").textContent = isDir ? "Search Businesses" : "Search Jobs";
+    $("searchSourceHeading").textContent = meta.heading;
+    $("searchSourceDesc").textContent = meta.desc;
+    if (isCrawl) return;
+    $("searchOfferWrap")?.classList.toggle("hidden", !meta.showOffer);
+    $("searchRadiusWrap")?.classList.toggle("hidden", !meta.showRadius);
+    $("searchKeywordLabel").textContent = meta.kwLabel;
+    $("searchJobInput").placeholder = meta.placeholder;
+    $("runSearchBtn").textContent = meta.btn;
   }
 
   function applyUIState(ui, lastResults) {
@@ -2485,27 +2537,15 @@
       btn.disabled = true;
       btn.textContent = "Searching…";
       try {
-        let res;
-        if (mode === "dasoertliche") {
-          res = await api("/api/search-dasoertliche", {
-            json: {
-              keyword: $("searchJobInput").value.trim(),
-              city: $("searchCityInput").value.trim(),
-              max_results: parseInt($("searchMaxInput").value, 10) || 25,
-              crawl_websites: true,
-            },
-          });
-        } else {
-          res = await api("/api/search-jobsuche", {
-            json: {
-              job_title: $("searchJobInput").value.trim(),
-              city: $("searchCityInput").value.trim(),
-              offer_type: $("searchOfferSelect").value,
-              radius: parseInt($("searchRadiusSelect").value, 10) || 25,
-              max_results: parseInt($("searchMaxInput").value, 10) || 30,
-            },
-          });
-        }
+        const kwVal = $("searchJobInput").value.trim();
+        const cityVal = $("searchCityInput").value.trim();
+        const radVal = parseInt($("searchRadiusSelect").value, 10) || 25;
+        const maxVal = parseInt($("searchMaxInput").value, 10) || 25;
+        const meta = SEARCH_MODE_META[mode] || SEARCH_MODE_META.jobsuche;
+        const payload = mode === "jobsuche"
+          ? { job_title: kwVal, city: cityVal, offer_type: $("searchOfferSelect").value, radius: radVal, max_results: maxVal }
+          : { keyword: kwVal, city: cityVal, radius: radVal, max_results: maxVal, crawl_websites: true };
+        const res = await api(meta.endpoint, { json: payload });
         state.searchRenderLimit = 20;
         state.searchResults = res.leads || [];
         renderSearchResults();

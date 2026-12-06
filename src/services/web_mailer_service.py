@@ -34,6 +34,7 @@ import tempfile
 import threading
 import time
 from typing import Any, Optional
+from urllib.parse import quote, urljoin, urlparse
 
 import httpx
 
@@ -1330,6 +1331,493 @@ class WebMailerService:
         self._record_search("Das Örtliche", f"{kw} · {ci}".strip(" ·"), len(records), found_mail)
         self._log("INFO", f"Directory search found {len(records)} business(es) ({found_mail} with email)")
         return {"count": len(records), "found_emails": found_mail, "leads": leads}
+
+    def _prepare_search_limit(
+        self, keyword: str, max_results: int, default_max: int = 25, hard_cap: int = 200
+    ) -> int:
+        if not keyword.strip():
+            raise ValueError("Search keyword is required")
+        if not LicenseManager.can_extract():
+            raise ValueError("Daily free trial search quota reached (20/day). Activate a ZUGZWANG License Key in Settings.")
+        limit = max(1, min(hard_cap, int(max_results or default_max)))
+        if not self.is_license_active():
+            limit = max(1, min(limit, LicenseManager.get_trial_status()["remaining"]))
+        return limit
+
+    def _finalize_search(
+        self, source_label: str, query_label: str, records: list[LeadRecord], persist_limit: int = 200
+    ) -> dict[str, Any]:
+        for _ in records:
+            LicenseManager.record_extraction()
+        leads = self._persist_and_serialize(records, limit=persist_limit)
+        found_mail = sum(1 for r in records if r.email)
+        self._record_search(source_label, query_label, len(records), found_mail)
+        self._log("INFO", f"{source_label} search found {len(records)} result(s) ({found_mail} with email)")
+        return {"count": len(records), "found_emails": found_mail, "leads": leads}
+
+    @staticmethod
+    def _slugify_de(text: str) -> str:
+        s = (text or "").strip().lower()
+        s = s.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+        return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+    @staticmethod
+    def _looks_like_challenge(html: str) -> bool:
+        low = (html or "")[:6000].lower()
+        return any(
+            sig in low
+            for sig in ("cf-browser-verification", "g-recaptcha", "h-captcha", "turnstile/v0", "verify you are human")
+        )
+
+    @staticmethod
+    def _parse_jsonld_jobposting(soup: BeautifulSoup) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for sc in soup.find_all("script", type="application/ld+json"):
+            try:
+                raw = json.loads(sc.string or "{}")
+            except Exception:
+                continue
+            nodes = raw.get("@graph", [raw]) if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+            for node in nodes:
+                if not isinstance(node, dict) or node.get("@type") != "JobPosting":
+                    continue
+                out["title"] = str(node.get("title") or node.get("name") or "").strip()
+                org = node.get("hiringOrganization")
+                if isinstance(org, dict):
+                    out["company"] = str(org.get("name") or "").strip()
+                    same_as = str(org.get("sameAs") or "").strip()
+                    org_id = str(org.get("@id") or "").split("#")[0].strip()
+                    out["company_url"] = same_as or org_id
+                loc = node.get("jobLocation")
+                if isinstance(loc, list) and loc:
+                    loc = loc[0]
+                addr = loc.get("address") if isinstance(loc, dict) else None
+                if isinstance(addr, dict):
+                    out["street"] = str(addr.get("streetAddress") or "").strip()
+                    out["postal_code"] = str(addr.get("postalCode") or "").strip()
+                    out["city"] = str(addr.get("addressLocality") or "").strip()
+                break
+            if out:
+                break
+        return out
+
+    def search_ausbildung(
+        self,
+        keyword: str,
+        city: str = "",
+        radius: int = 25,
+        max_results: int = 25,
+        crawl_websites: bool = True,
+    ) -> dict[str, Any]:
+        """Search Ausbildung.de over HTTP + JSON-LD + website email crawling (no Playwright)."""
+        kw = keyword.strip()
+        ci = city.strip()
+        limit = self._prepare_search_limit(kw, max_results, default_max=25, hard_cap=100)
+        rad = max(5, min(200, int(radius or 25)))
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+            "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
+        }
+        q_str = f"{kw}|{ci}" if ci else kw
+
+        async def _runner() -> list[LeadRecord]:
+            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=14.0) as client:
+                detail_urls: list[str] = []
+                seen_u: set[str] = set()
+                for page_num in range(1, max(2, (limit // 15) + 2)):
+                    if len(detail_urls) >= limit:
+                        break
+                    params = {"search": q_str, "radius": rad}
+                    if page_num > 1:
+                        params["page"] = page_num
+                    resp = await client.get("https://www.ausbildung.de/suche/", params=params)
+                    if resp.status_code >= 400 or self._looks_like_challenge(resp.text):
+                        break
+                    soup = BeautifulSoup(resp.text, "html.parser")
+                    added = 0
+                    for a in soup.select('a[href*="/stellen/"]'):
+                        href = urljoin("https://www.ausbildung.de", str(a.get("href") or ""))
+                        if "/suche/" in href or href in seen_u:
+                            continue
+                        seen_u.add(href)
+                        detail_urls.append(href)
+                        added += 1
+                        if len(detail_urls) >= limit:
+                            break
+                    if added == 0:
+                        break
+
+                sem = asyncio.Semaphore(8)
+
+                async def _parse_one(url: str) -> Optional[LeadRecord]:
+                    async with sem:
+                        try:
+                            dr = await client.get(url)
+                            if dr.status_code >= 400 or self._looks_like_challenge(dr.text):
+                                return None
+                        except Exception:
+                            return None
+                    ds = BeautifulSoup(dr.text, "html.parser")
+                    jp = self._parse_jsonld_jobposting(ds)
+                    company = jp.get("company") or ""
+                    title = jp.get("title") or (ds.select_one("h1").get_text(" ", strip=True) if ds.select_one("h1") else kw)
+                    email = ""
+                    mail_el = ds.select_one("a#t-link-email-contact, a[href^='mailto:']")
+                    if mail_el and mail_el.get("href"):
+                        cand = str(mail_el["href"]).replace("mailto:", "").split("?")[0].strip()
+                        if cand and "@" in cand and "ausbildung.de" not in cand.lower():
+                            email = cand
+                    if not email:
+                        mails = [
+                            m for m in deduplicate_emails(extract_emails_from_html(dr.text))
+                            if not any(b in m.lower() for b in ("ausbildung.de", "sentry", "cookie"))
+                        ]
+                        if mails:
+                            email = max(mails, key=_role_score)
+                    phone = ""
+                    tel_el = ds.select_one("a[href^='tel:']")
+                    if tel_el:
+                        phone = tel_el.get_text(" ", strip=True)
+                    cp_el = ds.select_one(".job-posting-contact-person__name")
+                    contact_person = cp_el.get_text(" ", strip=True) if cp_el else extract_contact_person_from_html(dr.text)
+
+                    website = ""
+                    comp_profile = jp.get("company_url") or ""
+                    if comp_profile.startswith("http") and "ausbildung.de" not in comp_profile.lower():
+                        website = comp_profile
+                    elif not email and crawl_websites and comp_profile.startswith("https://www.ausbildung.de/unternehmen/"):
+                        async with sem:
+                            try:
+                                cr = await client.get(comp_profile)
+                                if cr.status_code == 200:
+                                    cs = BeautifulSoup(cr.text, "html.parser")
+                                    for a in cs.select("a[href^='http']"):
+                                        href = str(a.get("href") or "").strip()
+                                        low = href.lower()
+                                        if not any(b in low for b in (
+                                            "ausbildung.de", "meinpraktikum.de", "trainee.de",
+                                            "youtube.", "instagram.", "facebook.", "linkedin.", "tiktok.", "xing.",
+                                        )):
+                                            website = href
+                                            break
+                            except Exception:
+                                pass
+
+                    if not email and website and crawl_websites:
+                        crawled = await self._crawl_single_site(client, sem, website)
+                        if crawled["email"]:
+                            email = crawled["email"]
+                        if not contact_person and crawled["contact_person"]:
+                            contact_person = crawled["contact_person"]
+
+                    if not company and not email:
+                        return None
+                    return LeadRecord(
+                        source_type=SourceType.AUSBILDUNG_DE,
+                        source_url=url,
+                        search_query=f"{kw} · {ci}".strip(" ·"),
+                        company_name=company or None,
+                        job_title=title or kw,
+                        email=email or None,
+                        phone=phone or None,
+                        website=normalize_website(website) if website else None,
+                        contact_person=contact_person or None,
+                        address=jp.get("street") or None,
+                        postal_code=jp.get("postal_code") or None,
+                        city=jp.get("city") or ci or None,
+                        country="Germany",
+                    ).normalize()
+
+                parsed = await asyncio.gather(*(_parse_one(u) for u in detail_urls))
+                return [r for r in parsed if r is not None]
+
+        records = asyncio.run(_runner())
+        return self._finalize_search("Ausbildung.de", f"{kw} · {ci}".strip(" ·"), records, persist_limit=100)
+
+    def search_azubiyo(
+        self,
+        keyword: str,
+        city: str = "",
+        max_results: int = 25,
+        crawl_websites: bool = True,
+    ) -> dict[str, Any]:
+        """Search Azubiyo.de Ausbildung listings over HTTP + JSON-LD + website crawling."""
+        kw = keyword.strip()
+        ci = city.strip()
+        limit = self._prepare_search_limit(kw, max_results, default_max=25, hard_cap=100)
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+            "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
+        }
+        kw_slug = self._slugify_de(kw)
+        ci_slug = self._slugify_de(re.sub(r"\s+(?:am\s+Main|a\.M\.|im\s+.*)$", "", ci, flags=re.IGNORECASE)) if ci else ""
+        candidates = (
+            [f"https://www.azubiyo.de/ausbildung/{ci_slug}/{kw_slug}/", f"https://www.azubiyo.de/stellenmarkt/?query={quote(kw)}&location={quote(ci)}"]
+            if ci_slug
+            else [f"https://www.azubiyo.de/ausbildung/{kw_slug}/", f"https://www.azubiyo.de/stellenmarkt/?query={quote(kw)}"]
+        )
+
+        async def _runner() -> list[LeadRecord]:
+            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=14.0) as client:
+                detail_urls: list[str] = []
+                seen_u: set[str] = set()
+                for base_url in candidates:
+                    if detail_urls:
+                        break
+                    try:
+                        resp = await client.get(base_url)
+                        if resp.status_code >= 400 or self._looks_like_challenge(resp.text):
+                            continue
+                        soup = BeautifulSoup(resp.text, "html.parser")
+                        for a in soup.select('a[href*="/stellenanzeigen/"]'):
+                            href = urljoin("https://www.azubiyo.de", str(a.get("href") or "")).split("#")[0]
+                            if href not in seen_u:
+                                seen_u.add(href)
+                                detail_urls.append(href)
+                                if len(detail_urls) >= limit:
+                                    break
+                    except Exception:
+                        continue
+
+                sem = asyncio.Semaphore(8)
+
+                async def _parse_one(url: str) -> Optional[LeadRecord]:
+                    async with sem:
+                        try:
+                            dr = await client.get(url)
+                            if dr.status_code >= 400 or self._looks_like_challenge(dr.text):
+                                return None
+                        except Exception:
+                            return None
+                    ds = BeautifulSoup(dr.text, "html.parser")
+                    jp = self._parse_jsonld_jobposting(ds)
+                    company = jp.get("company") or ""
+                    title = jp.get("title") or (ds.select_one("h1").get_text(" ", strip=True) if ds.select_one("h1") else kw)
+                    email = ""
+                    mail_el = ds.select_one("a[href^='mailto:']")
+                    if mail_el and mail_el.get("href"):
+                        cand = str(mail_el["href"]).replace("mailto:", "").split("?")[0].strip()
+                        if cand and "@" in cand and "azubiyo.de" not in cand.lower():
+                            email = cand
+                    if not email:
+                        mails = [
+                            m for m in deduplicate_emails(extract_emails_from_html(dr.text))
+                            if not any(b in m.lower() for b in ("azubiyo.de", "funkeworks", "sentry", "consentmanager"))
+                        ]
+                        if mails:
+                            email = max(mails, key=_role_score)
+                    phone = ""
+                    tel_el = ds.select_one("a[href^='tel:']")
+                    if tel_el:
+                        phone = tel_el.get_text(" ", strip=True)
+                    contact_person = extract_contact_person_from_html(dr.text)
+
+                    website = jp.get("company_url") or ""
+                    if "azubiyo.de" in website.lower():
+                        website = ""
+                    if not website:
+                        for a in ds.select("a[href^='http']"):
+                            href = str(a.get("href") or "").strip()
+                            low = href.lower()
+                            if not any(b in low for b in (
+                                "azubiyo.de", "funkeworks.de", "consentmanager", "facebook.", "instagram.",
+                                "linkedin.", "youtube.", "tiktok.", "twitter.", "x.com", "schema.org", "google.", "apple.",
+                            )):
+                                website = href
+                                break
+
+                    if not email and website and crawl_websites:
+                        crawled = await self._crawl_single_site(client, sem, website)
+                        if crawled["email"]:
+                            email = crawled["email"]
+                        if not contact_person and crawled["contact_person"]:
+                            contact_person = crawled["contact_person"]
+
+                    if not company and not email:
+                        return None
+                    return LeadRecord(
+                        source_type=SourceType.AZUBIYO,
+                        source_url=url,
+                        search_query=f"{kw} · {ci}".strip(" ·"),
+                        company_name=company or None,
+                        job_title=title or kw,
+                        email=email or None,
+                        phone=phone or None,
+                        website=normalize_website(website) if website else None,
+                        contact_person=contact_person or None,
+                        address=jp.get("street") or None,
+                        postal_code=jp.get("postal_code") or None,
+                        city=jp.get("city") or ci or None,
+                        country="Germany",
+                    ).normalize()
+
+                parsed = await asyncio.gather(*(_parse_one(u) for u in detail_urls))
+                return [r for r in parsed if r is not None]
+
+        records = asyncio.run(_runner())
+        return self._finalize_search("Azubiyo", f"{kw} · {ci}".strip(" ·"), records, persist_limit=100)
+
+    def search_maps(
+        self,
+        keyword: str,
+        city: str = "",
+        max_results: int = 25,
+        crawl_websites: bool = True,
+    ) -> dict[str, Any]:
+        """Search OpenStreetMap Nominatim + Gelbe Seiten directory without Playwright or CAPTCHAs."""
+        kw = keyword.strip()
+        ci = city.strip()
+        limit = self._prepare_search_limit(kw, max_results, default_max=25, hard_cap=100)
+        headers = {
+            "User-Agent": "ZugzwangWeb/1.5 (business-directory-lookup)",
+            "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
+        }
+
+        async def _runner() -> list[LeadRecord]:
+            items: list[dict[str, str]] = []
+            seen_keys: set[str] = set()
+            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=14.0) as client:
+                # 1. Gelbe Seiten (Germany local businesses)
+                try:
+                    gs_kw = quote(kw.lower())
+                    gs_ci = quote(ci.lower()) if ci else "bundesweit"
+                    gs_resp = await client.get(f"https://www.gelbeseiten.de/suche/{gs_kw}/{gs_ci}")
+                    if gs_resp.status_code == 200 and not self._looks_like_challenge(gs_resp.text):
+                        gs_soup = BeautifulSoup(gs_resp.text, "html.parser")
+                        for art in gs_soup.select("article.mod-Treffer")[:limit]:
+                            link = art.select_one("a[href*='/gsbiz/']")
+                            name_el = art.select_one("h2")
+                            name = (name_el.get_text(" ", strip=True) if name_el else (link.get_text(" ", strip=True) if link else "")).strip()
+                            if not name:
+                                continue
+                            detail_url = urljoin("https://www.gelbeseiten.de", str(link.get("href") or "")) if link else ""
+                            tel_el = art.select_one("a[href^='tel:'], [data-wipe-name='Telefon']")
+                            phone = re.sub(r"^Tel\.?\s*", "", tel_el.get_text(" ", strip=True)).strip() if tel_el else ""
+                            addr_el = art.select_one("address, .mod-AdresseKompakt")
+                            addr = addr_el.get_text(" ", strip=True) if addr_el else ""
+                            key = name.lower()
+                            if key not in seen_keys:
+                                seen_keys.add(key)
+                                items.append({
+                                    "name": name,
+                                    "detail_url": detail_url,
+                                    "phone": phone,
+                                    "address": addr,
+                                    "city": ci,
+                                    "postal_code": "",
+                                    "website": "",
+                                    "email": "",
+                                })
+                except Exception:
+                    pass
+
+                # 2. OpenStreetMap Nominatim (POIs with address, phone & website worldwide)
+                if len(items) < limit:
+                    try:
+                        q_parts = [kw] + ([ci] if ci else [])
+                        nom_resp = await client.get(
+                            "https://nominatim.openstreetmap.org/search",
+                            params={
+                                "q": " ".join(q_parts),
+                                "format": "jsonv2",
+                                "addressdetails": 1,
+                                "extratags": 1,
+                                "limit": min(40, limit),
+                            },
+                        )
+                        if nom_resp.status_code == 200:
+                            for poi in nom_resp.json():
+                                name = str(poi.get("name") or "").strip()
+                                if not name:
+                                    continue
+                                extra = poi.get("extratags") or {}
+                                addr_d = poi.get("address") or {}
+                                street = " ".join(x for x in (addr_d.get("road"), addr_d.get("house_number")) if x).strip()
+                                poi_city = str(addr_d.get("city") or addr_d.get("town") or addr_d.get("village") or ci).strip()
+                                plz = str(addr_d.get("postcode") or "").strip()
+                                website = str(extra.get("website") or extra.get("contact:website") or extra.get("url") or "").strip()
+                                phone = str(extra.get("phone") or extra.get("contact:phone") or "").strip()
+                                email = str(extra.get("email") or extra.get("contact:email") or "").strip()
+                                key = name.lower()
+                                if key not in seen_keys:
+                                    seen_keys.add(key)
+                                    items.append({
+                                        "name": name,
+                                        "detail_url": f"https://www.openstreetmap.org/{poi.get('osm_type', 'node')}/{poi.get('osm_id', '')}",
+                                        "phone": phone,
+                                        "address": street or str(poi.get("display_name") or "").split(",")[0].strip(),
+                                        "city": poi_city,
+                                        "postal_code": plz,
+                                        "website": website,
+                                        "email": email,
+                                    })
+                                if len(items) >= limit:
+                                    break
+                    except Exception:
+                        pass
+
+                sem = asyncio.Semaphore(8)
+
+                async def _enrich_item(it: dict[str, str]) -> LeadRecord:
+                    email = it["email"]
+                    website = it["website"]
+                    phone = it["phone"]
+                    contact_person = ""
+                    detail = it["detail_url"]
+
+                    if "gelbeseiten.de/gsbiz/" in detail and (not website or not email):
+                        async with sem:
+                            try:
+                                dr = await client.get(detail)
+                                if dr.status_code == 200:
+                                    ds = BeautifulSoup(dr.text, "html.parser")
+                                    for a in ds.select("a[href^='mailto:']"):
+                                        cand = str(a.get("href") or "").replace("mailto:", "").split("?")[0].strip()
+                                        if cand and "@" in cand and "gelbeseiten" not in cand.lower():
+                                            email = cand
+                                            break
+                                    for a in ds.select("a[href^='http']"):
+                                        href = str(a.get("href") or "").strip()
+                                        if not any(b in href.lower() for b in ("gelbeseiten.de", "golocal.de", "facebook.", "instagram.", "twitter.", "linkedin.")):
+                                            website = href
+                                            break
+                                    if not phone:
+                                        tel = ds.select_one("a[href^='tel:']")
+                                        if tel:
+                                            phone = tel.get_text(" ", strip=True)
+                                    cp = extract_contact_person_from_html(dr.text)
+                                    if cp:
+                                        contact_person = cp
+                            except Exception:
+                                pass
+
+                    if not email and website and crawl_websites:
+                        crawled = await self._crawl_single_site(client, sem, website)
+                        if crawled["email"]:
+                            email = crawled["email"]
+                        if not contact_person and crawled["contact_person"]:
+                            contact_person = crawled["contact_person"]
+
+                    return LeadRecord(
+                        source_type=SourceType.GOOGLE_MAPS,
+                        source_url=detail or None,
+                        search_query=f"{kw} · {ci}".strip(" ·"),
+                        company_name=it["name"],
+                        job_title=kw,
+                        email=email or None,
+                        phone=phone or None,
+                        website=normalize_website(website) if website else None,
+                        contact_person=contact_person or None,
+                        address=it["address"] or None,
+                        postal_code=it["postal_code"] or None,
+                        city=it["city"] or ci or None,
+                        country="Germany",
+                    ).normalize()
+
+                return list(await asyncio.gather(*(_enrich_item(it) for it in items[:limit])))
+
+        records = asyncio.run(_runner())
+        return self._finalize_search("Maps", f"{kw} · {ci}".strip(" ·"), records, persist_limit=100)
 
     async def _crawl_single_site(
         self,
