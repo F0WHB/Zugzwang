@@ -24,7 +24,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=1.7.4" />
+  <link rel="stylesheet" href="/styles.css?v=1.8.0" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -821,21 +821,69 @@
     <!-- TAB: FIND & CRAWL -->
     <section id="tab-search" class="tab-panel">
       <div class="stack gap-md">
-        <div class="card cockpit-card">
-          <div class="cockpit-head">
-            <div>
-              <h2 id="searchSourceHeading">Arbeitsagentur Jobsuche</h2>
-              <p id="searchSourceDesc" class="muted small">Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.</p>
+        <div class="card cockpit-card stack gap-md">
+          <div class="stack gap-sm">
+            <div class="cockpit-head" style="margin-bottom:2px;">
+              <div class="step-label"><span class="step-num">1</span> SEARCH SOURCE</div>
+              <span class="muted tiny" id="searchSourceHeading">Arbeitsagentur Jobsuche</span>
             </div>
-            <div class="segmented segmented-sm search-mode-tabs">
-              <button type="button" class="seg-btn active" data-search-mode="jobsuche">Jobs</button>
-              <button type="button" class="seg-btn" data-search-mode="ausbildung">Ausbildung.de</button>
-              <button type="button" class="seg-btn" data-search-mode="azubiyo">Azubiyo</button>
-              <button type="button" class="seg-btn" data-search-mode="dasoertliche">Das Örtliche</button>
-              <button type="button" class="seg-btn" data-search-mode="maps">Maps</button>
-              <button type="button" class="seg-btn" data-search-mode="crawler">Website URLs</button>
+            <div class="search-source-grid">
+              <button type="button" class="src-card active" data-search-mode="jobsuche">
+                <div class="src-top">
+                  <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <span class="src-check" aria-hidden="true">✓</span>
+                </div>
+                <strong>JOBSUCHE (BA)</strong>
+                <small>Federal listings &amp; emails</small>
+              </button>
+              <button type="button" class="src-card" data-search-mode="ausbildung">
+                <div class="src-top">
+                  <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+                  <span class="src-check" aria-hidden="true">✓</span>
+                </div>
+                <strong>AUSBILDUNG.DE</strong>
+                <small>Apprenticeships &amp; dual</small>
+              </button>
+              <button type="button" class="src-card" data-search-mode="azubiyo">
+                <div class="src-top">
+                  <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  <span class="src-check" aria-hidden="true">✓</span>
+                </div>
+                <strong>AZUBIYO.DE</strong>
+                <small>Apprenticeships &amp; companies</small>
+              </button>
+              <button type="button" class="src-card" data-search-mode="dasoertliche">
+                <div class="src-top">
+                  <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+                  <span class="src-check" aria-hidden="true">✓</span>
+                </div>
+                <strong>DAS ÖRTLICHE</strong>
+                <small>Local German directory</small>
+              </button>
+              <button type="button" class="src-card" data-search-mode="maps">
+                <div class="src-top">
+                  <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                  <span class="src-check" aria-hidden="true">✓</span>
+                </div>
+                <strong>MAPS DIRECTORY</strong>
+                <small>Gelbe Seiten &amp; OSM POIs</small>
+              </button>
+              <button type="button" class="src-card" data-search-mode="crawler">
+                <div class="src-top">
+                  <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  <span class="src-check" aria-hidden="true">✓</span>
+                </div>
+                <strong>WEBSITE URLS</strong>
+                <small>Direct /impressum crawl</small>
+              </button>
             </div>
           </div>
+
+          <div class="stack gap-xs">
+            <div class="cockpit-head" style="margin-bottom:2px;">
+              <div class="step-label"><span class="step-num">2</span> SEARCH CRITERIA</div>
+              <span id="searchSourceDesc" class="muted tiny">Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.</span>
+            </div>
 
           <form id="jobSearchForm" class="search-grid">
             <label class="field">
@@ -885,6 +933,7 @@
           </form>
 
           <div id="searchHistoryChips" class="search-history-strip hidden" aria-label="Recent searches"></div>
+          </div>
         </div>
 
         <div id="searchResultsWrap" class="card cockpit-card hidden">
@@ -1216,6 +1265,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.7.4"></script>
+  <script src="/app.js?v=1.8.0"></script>
 </body>
 </html>
