@@ -1237,7 +1237,7 @@ class WebMailerService:
         }
 
         async def _runner() -> list[LeadRecord]:
-            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=12.0) as client:
+            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=httpx.Timeout(6.5, connect=3.5)) as client:
                 resp = await client.get(
                     "https://www.dasoertliche.de/Controller",
                     params={"form_name": "search_nat_ext", "kw": kw, "ci": ci},
@@ -1245,7 +1245,9 @@ class WebMailerService:
                 resp.raise_for_status()
                 soup = BeautifulSoup(resp.text, "html.parser")
                 hits = soup.select(".hit")[:limit]
-                sem = asyncio.Semaphore(8)
+                sem = asyncio.Semaphore(16)
+                site_cache: dict[str, asyncio.Task[dict[str, Any]]] = {}
+                deadline = time.monotonic() + 22.0
 
                 async def _parse_hit(hit) -> Optional[LeadRecord]:
                     link = hit.select_one(".hitlnk_name")
@@ -1296,8 +1298,8 @@ class WebMailerService:
                             except Exception:
                                 pass
 
-                    if not email and website and crawl_websites:
-                        crawled = await self._crawl_single_site(client, sem, website)
+                    if not email and website and crawl_websites and time.monotonic() < deadline:
+                        crawled = await self._crawl_cached(client, sem, website, site_cache)
                         if crawled["email"]:
                             email = crawled["email"]
                         if not contact_person and crawled["contact_person"]:
@@ -1421,10 +1423,10 @@ class WebMailerService:
         q_str = f"{kw}|{ci}" if ci else kw
 
         async def _runner() -> list[LeadRecord]:
-            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=14.0) as client:
+            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=httpx.Timeout(6.5, connect=3.5)) as client:
                 detail_urls: list[str] = []
                 seen_u: set[str] = set()
-                for page_num in range(1, max(2, (limit // 15) + 2)):
+                for page_num in range(1, min(6, max(2, (limit // 15) + 2))):
                     if len(detail_urls) >= limit:
                         break
                     params = {"search": q_str, "radius": rad}
@@ -1447,7 +1449,28 @@ class WebMailerService:
                     if added == 0:
                         break
 
-                sem = asyncio.Semaphore(8)
+                sem = asyncio.Semaphore(20)
+                profile_cache: dict[str, asyncio.Task[str]] = {}
+                site_cache: dict[str, asyncio.Task[dict[str, Any]]] = {}
+                deadline = time.monotonic() + 22.0
+
+                async def _fetch_profile_website(comp_url: str) -> str:
+                    try:
+                        async with sem:
+                            cr = await client.get(comp_url)
+                        if cr.status_code == 200:
+                            cs = BeautifulSoup(cr.text, "html.parser")
+                            for a in cs.select("a[href^='http']"):
+                                href = str(a.get("href") or "").strip()
+                                low = href.lower()
+                                if not any(b in low for b in (
+                                    "ausbildung.de", "meinpraktikum.de", "trainee.de",
+                                    "youtube.", "instagram.", "facebook.", "linkedin.", "tiktok.", "xing.",
+                                )):
+                                    return href
+                    except Exception:
+                        pass
+                    return ""
 
                 async def _parse_one(url: str) -> Optional[LeadRecord]:
                     async with sem:
@@ -1485,26 +1508,15 @@ class WebMailerService:
                     comp_profile = jp.get("company_url") or ""
                     if comp_profile.startswith("http") and "ausbildung.de" not in comp_profile.lower():
                         website = comp_profile
-                    elif not email and crawl_websites and comp_profile.startswith("https://www.ausbildung.de/unternehmen/"):
-                        async with sem:
-                            try:
-                                cr = await client.get(comp_profile)
-                                if cr.status_code == 200:
-                                    cs = BeautifulSoup(cr.text, "html.parser")
-                                    for a in cs.select("a[href^='http']"):
-                                        href = str(a.get("href") or "").strip()
-                                        low = href.lower()
-                                        if not any(b in low for b in (
-                                            "ausbildung.de", "meinpraktikum.de", "trainee.de",
-                                            "youtube.", "instagram.", "facebook.", "linkedin.", "tiktok.", "xing.",
-                                        )):
-                                            website = href
-                                            break
-                            except Exception:
-                                pass
+                    elif not email and crawl_websites and comp_profile.startswith("https://www.ausbildung.de/unternehmen/") and time.monotonic() < deadline:
+                        task = profile_cache.get(comp_profile)
+                        if task is None:
+                            task = asyncio.create_task(_fetch_profile_website(comp_profile))
+                            profile_cache[comp_profile] = task
+                        website = await task
 
-                    if not email and website and crawl_websites:
-                        crawled = await self._crawl_single_site(client, sem, website)
+                    if not email and website and crawl_websites and time.monotonic() < deadline:
+                        crawled = await self._crawl_cached(client, sem, website, site_cache)
                         if crawled["email"]:
                             email = crawled["email"]
                         if not contact_person and crawled["contact_person"]:
@@ -1558,7 +1570,7 @@ class WebMailerService:
         )
 
         async def _runner() -> list[LeadRecord]:
-            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=14.0) as client:
+            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=httpx.Timeout(6.5, connect=3.5)) as client:
                 detail_urls: list[str] = []
                 seen_u: set[str] = set()
                 for base_url in candidates:
@@ -1579,7 +1591,9 @@ class WebMailerService:
                     except Exception:
                         continue
 
-                sem = asyncio.Semaphore(8)
+                sem = asyncio.Semaphore(20)
+                site_cache: dict[str, asyncio.Task[dict[str, Any]]] = {}
+                deadline = time.monotonic() + 22.0
 
                 async def _parse_one(url: str) -> Optional[LeadRecord]:
                     async with sem:
@@ -1626,8 +1640,8 @@ class WebMailerService:
                                 website = href
                                 break
 
-                    if not email and website and crawl_websites:
-                        crawled = await self._crawl_single_site(client, sem, website)
+                    if not email and website and crawl_websites and time.monotonic() < deadline:
+                        crawled = await self._crawl_cached(client, sem, website, site_cache)
                         if crawled["email"]:
                             email = crawled["email"]
                         if not contact_person and crawled["contact_person"]:
@@ -1676,7 +1690,7 @@ class WebMailerService:
         async def _runner() -> list[LeadRecord]:
             items: list[dict[str, str]] = []
             seen_keys: set[str] = set()
-            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=14.0) as client:
+            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=httpx.Timeout(6.5, connect=3.5)) as client:
                 # 1. Gelbe Seiten (Germany local businesses)
                 try:
                     gs_kw = quote(kw.lower())
@@ -1756,7 +1770,9 @@ class WebMailerService:
                     except Exception:
                         pass
 
-                sem = asyncio.Semaphore(8)
+                sem = asyncio.Semaphore(20)
+                site_cache: dict[str, asyncio.Task[dict[str, Any]]] = {}
+                deadline = time.monotonic() + 22.0
 
                 async def _enrich_item(it: dict[str, str]) -> LeadRecord:
                     email = it["email"]
@@ -1791,8 +1807,8 @@ class WebMailerService:
                             except Exception:
                                 pass
 
-                    if not email and website and crawl_websites:
-                        crawled = await self._crawl_single_site(client, sem, website)
+                    if not email and website and crawl_websites and time.monotonic() < deadline:
+                        crawled = await self._crawl_cached(client, sem, website, site_cache)
                         if crawled["email"]:
                             email = crawled["email"]
                         if not contact_person and crawled["contact_person"]:
@@ -1819,16 +1835,32 @@ class WebMailerService:
         records = asyncio.run(_runner())
         return self._finalize_search("Maps", f"{kw} · {ci}".strip(" ·"), records, persist_limit=100)
 
+    async def _crawl_cached(
+        self,
+        client: httpx.AsyncClient,
+        sem: asyncio.Semaphore,
+        raw_url: str,
+        cache: dict[str, asyncio.Task[dict[str, Any]]],
+    ) -> dict[str, Any]:
+        """Deduplicate in-flight company website crawls per domain within a search."""
+        norm = normalize_website(raw_url)
+        key = urlparse(norm).netloc.lower() if norm else raw_url.strip().lower()
+        task = cache.get(key)
+        if task is None:
+            task = asyncio.create_task(self._crawl_single_site(client, sem, raw_url, fast_mode=True))
+            cache[key] = task
+        return await task
+
     async def _crawl_single_site(
         self,
         client: httpx.AsyncClient,
         sem: asyncio.Semaphore,
         raw_url: str,
+        fast_mode: bool = False,
     ) -> dict[str, Any]:
         norm = normalize_website(raw_url)
         if not norm:
             return {"url": raw_url, "email": "", "contact_person": "", "company_name": ""}
-        from urllib.parse import urlparse
         parsed_u = urlparse(norm)
         host = parsed_u.netloc.lower()
         blacklist = [
@@ -1844,7 +1876,7 @@ class WebMailerService:
             for p in re.split(r"[\s,;]+", self._web_cfg.get("discovery_paths", "impressum, kontakt, contact, karriere, jobs"))
             if p.strip()
         ]
-        candidate_paths = [""] + [f"/{p}" for p in raw_paths[:10]]
+        candidate_paths = [""] + [f"/{p}" for p in raw_paths[:(2 if fast_mode else 10)]]
         found_emails: list[str] = []
         contact_person = ""
         title_guess = ""
@@ -1869,7 +1901,7 @@ class WebMailerService:
                         cp = extract_contact_person_from_html(html)
                         if cp:
                             contact_person = cp
-                    if found_emails and (path in ("/impressum", "/kontakt") or len(found_emails) >= 2):
+                    if found_emails and (fast_mode or path in ("/impressum", "/kontakt") or len(found_emails) >= 2):
                         break
                 except Exception:
                     continue

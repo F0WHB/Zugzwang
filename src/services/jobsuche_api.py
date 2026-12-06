@@ -251,7 +251,7 @@ class JobsucheAPIClient:
         async with httpx.AsyncClient(
             base_url=API_BASE_URL,
             headers=self._headers,
-            timeout=30.0,
+            timeout=httpx.Timeout(8.0, connect=4.0),
             verify=self.verify,
         ) as client:
             while len(records) < max_results:
@@ -290,10 +290,14 @@ class JobsucheAPIClient:
                 page += 1
 
             if include_details and records:
-                sem = asyncio.Semaphore(8)
-                await asyncio.gather(
-                    *(self._enrich_detail(client, sem, rec, ref) for rec, ref in zip(records, refnrs))
-                )
+                sem = asyncio.Semaphore(24)
+                tasks = [
+                    asyncio.create_task(self._enrich_detail(client, sem, rec, ref))
+                    for rec, ref in zip(records, refnrs)
+                ]
+                done, pending = await asyncio.wait(tasks, timeout=22.0)
+                for t in pending:
+                    t.cancel()
 
         if config.latest_offers_only:
             records.sort(
