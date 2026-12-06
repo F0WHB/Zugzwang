@@ -1414,7 +1414,7 @@ class WebMailerService:
         """Search Ausbildung.de over HTTP + JSON-LD + website email crawling (no Playwright)."""
         kw = keyword.strip()
         ci = city.strip()
-        limit = self._prepare_search_limit(kw, max_results, default_max=25, hard_cap=100)
+        limit = self._prepare_search_limit(kw, max_results, default_max=25, hard_cap=300)
         rad = max(5, min(200, int(radius or 25)))
         headers = {
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
@@ -1424,32 +1424,41 @@ class WebMailerService:
 
         async def _runner() -> list[LeadRecord]:
             async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=httpx.Timeout(6.5, connect=3.5)) as client:
+                page_sem = asyncio.Semaphore(8)
+
+                async def _fetch_search_page(offset: int) -> list[str]:
+                    async with page_sem:
+                        try:
+                            params: dict[str, Any] = {"search": q_str, "radius": rad}
+                            if offset > 0:
+                                params["from"] = offset
+                            resp = await client.get("https://www.ausbildung.de/suche/", params=params)
+                            if resp.status_code >= 400 or self._looks_like_challenge(resp.text):
+                                return []
+                            soup = BeautifulSoup(resp.text, "html.parser")
+                            return [
+                                urljoin("https://www.ausbildung.de", str(a.get("href") or ""))
+                                for a in soup.select('a[href*="/stellen/"]')
+                                if "/suche/" not in str(a.get("href") or "")
+                            ]
+                        except Exception:
+                            return []
+
+                offsets = list(range(0, limit, 20))
+                page_lists = await asyncio.gather(*(_fetch_search_page(off) for off in offsets))
                 detail_urls: list[str] = []
                 seen_u: set[str] = set()
-                for page_num in range(1, min(6, max(2, (limit // 15) + 2))):
+                for urls in page_lists:
+                    for href in urls:
+                        if href not in seen_u:
+                            seen_u.add(href)
+                            detail_urls.append(href)
+                            if len(detail_urls) >= limit:
+                                break
                     if len(detail_urls) >= limit:
                         break
-                    params = {"search": q_str, "radius": rad}
-                    if page_num > 1:
-                        params["page"] = page_num
-                    resp = await client.get("https://www.ausbildung.de/suche/", params=params)
-                    if resp.status_code >= 400 or self._looks_like_challenge(resp.text):
-                        break
-                    soup = BeautifulSoup(resp.text, "html.parser")
-                    added = 0
-                    for a in soup.select('a[href*="/stellen/"]'):
-                        href = urljoin("https://www.ausbildung.de", str(a.get("href") or ""))
-                        if "/suche/" in href or href in seen_u:
-                            continue
-                        seen_u.add(href)
-                        detail_urls.append(href)
-                        added += 1
-                        if len(detail_urls) >= limit:
-                            break
-                    if added == 0:
-                        break
 
-                sem = asyncio.Semaphore(20)
+                sem = asyncio.Semaphore(24)
                 profile_cache: dict[str, asyncio.Task[str]] = {}
                 site_cache: dict[str, asyncio.Task[dict[str, Any]]] = {}
                 deadline = time.monotonic() + 22.0
@@ -1544,7 +1553,7 @@ class WebMailerService:
                 return [r for r in parsed if r is not None]
 
         records = asyncio.run(_runner())
-        return self._finalize_search("Ausbildung.de", f"{kw} · {ci}".strip(" ·"), records, persist_limit=100)
+        return self._finalize_search("Ausbildung.de", f"{kw} · {ci}".strip(" ·"), records, persist_limit=max(200, len(records)))
 
     def search_azubiyo(
         self,
