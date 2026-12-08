@@ -24,7 +24,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=1.8.0" />
+  <link rel="stylesheet" href="/styles.css?v=1.8.2" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -395,6 +395,17 @@
     <!-- TAB: DASHBOARD -->
     <section id="tab-dashboard" class="tab-panel">
       <div class="stack gap-md">
+        <div class="dash-head">
+          <div>
+            <h2 class="dash-title">Dashboard</h2>
+            <p class="muted small">Overview of your workspace leads, active queue, and delivery capacity.</p>
+          </div>
+          <div class="row-xs">
+            <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="letters">Build Cover Letter</button>
+            <button type="button" class="btn btn-primary btn-sm" data-jump-tab="search">+ New Search</button>
+          </div>
+        </div>
+
         <div class="card flow-strip">
           <button type="button" class="flow-step" data-jump-tab="search">
             <span class="step-num">1</span>
@@ -419,22 +430,34 @@
 
         <div class="kpi-grid">
           <div class="card kpi-card">
-            <div class="cockpit-head" style="margin-bottom:0;"><span class="label-cap">SAVED LEADS</span><span class="badge-status badge-sent">READY</span></div>
+            <div class="cockpit-head" style="margin-bottom:0;">
+              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg><span class="label-cap">SAVED LEADS</span></span>
+              <span class="badge-status badge-sent">READY</span>
+            </div>
             <div id="dashTotalLeads" class="kpi-value">0</div>
             <div id="dashWithEmail" class="muted tiny">0 with email</div>
           </div>
           <div class="card kpi-card">
-            <div class="cockpit-head" style="margin-bottom:0;"><span class="label-cap">QUEUE PENDING</span><span class="badge-status badge-pending">LIVE</span></div>
+            <div class="cockpit-head" style="margin-bottom:0;">
+              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span class="label-cap">QUEUE PENDING</span></span>
+              <span class="badge-status badge-pending">LIVE</span>
+            </div>
             <div id="dashQueuePending" class="kpi-value text-emerald">0</div>
             <div id="dashQueueStatus" class="muted tiny">0 sent · 0 failed</div>
           </div>
           <div class="card kpi-card">
-            <div class="cockpit-head" style="margin-bottom:0;"><span class="label-cap">OUTREACH HISTORY</span><span class="badge-status badge-sent">LOGGED</span></div>
+            <div class="cockpit-head" style="margin-bottom:0;">
+              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="label-cap">OUTREACH HISTORY</span></span>
+              <span class="badge-status badge-sent">LOGGED</span>
+            </div>
             <div id="dashHistoryTotal" class="kpi-value">0</div>
             <div class="muted tiny">Recorded across campaigns</div>
           </div>
           <div class="card kpi-card">
-            <div class="cockpit-head" style="margin-bottom:0;"><span class="label-cap">SENDER POOL QUOTA</span><span class="badge-status badge-pending">POOL</span></div>
+            <div class="cockpit-head" style="margin-bottom:0;">
+              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2v6M12 16v6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M16 12h6"/></svg><span class="label-cap">SENDER POOL QUOTA</span></span>
+              <span class="badge-status badge-pending">POOL</span>
+            </div>
             <div id="dashPoolUsage" class="kpi-value">0 / 0</div>
             <div id="dashPoolActive" class="muted tiny">0 active account(s)</div>
           </div>
@@ -1265,6 +1288,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.8.0"></script>
+  <script src="/app.js?v=1.8.2"></script>
 </body>
 </html>
