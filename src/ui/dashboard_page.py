@@ -288,6 +288,7 @@ class JobTableRow(QFrame):
 class DashboardPage(QWidget):
     navigate_to_search = Signal()
     navigate_to_results = Signal()
+    open_tutorial = Signal()
     rerun_requested = Signal(object)  # SearchConfig
 
     def __init__(self):
@@ -432,6 +433,28 @@ class DashboardPage(QWidget):
 
 
         from PySide6.QtWidgets import QPushButton as _QPB
+        self.guideBtn = _QPB(tr("dashboard.button.guide", self._language))
+        self.guideBtn.setFixedHeight(36)
+        self.guideBtn.setCursor(Qt.PointingHandCursor)
+        self.guideBtn.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(48, 209, 88, 0.14);
+                border: 1px solid rgba(48, 209, 88, 0.45);
+                border-radius: 10px;
+                color: #57DE76;
+                height: 36px;
+                padding: 0 16px;
+                font-family: 'PT Root UI', sans-serif;
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 1.5px;
+                text-transform: uppercase;
+            }
+            QPushButton:hover { background-color: rgba(48, 209, 88, 0.24); }
+        """)
+        self.guideBtn.clicked.connect(self.open_tutorial.emit)
+        header.addWidget(self.guideBtn, 0, Qt.AlignVCenter)
+
         self.loveBtn = _QPB(tr("dashboard.button.support", self._language))
         self.loveBtn.setFixedSize(140, 36)
         self.loveBtn.setCursor(Qt.PointingHandCursor)

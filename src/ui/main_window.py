@@ -31,7 +31,7 @@ from .icons import load_icon
 from .captcha_dialog import CaptchaDialog
 from ..core.config import APP_VERSION, config_manager
 from ..core.events import event_bus
-from ..core.i18n import get_language, is_rtl, tr
+from ..core.i18n import get_language, tr
 from ..core.logger import get_logger, setup_logging
 from ..core.models import LeadRecord, ScrapingJob, SearchConfig
 from ..core.security import LicenseManager
@@ -251,7 +251,7 @@ class MainWindow(FramelessWindow):
         self.setStyleSheet(_GLOBAL_CSS + APP_STYLESHEET)
         from .toast_system import ToastNotificationManager
         ToastNotificationManager.instance().set_host_window(self)
-        QApplication.instance().setLayoutDirection(Qt.RightToLeft if is_rtl(self._language) else Qt.LeftToRight)
+        QApplication.instance().setLayoutDirection(Qt.LeftToRight)
 
         self.splashScreen = SplashScreen(self.windowIcon(), self)
         self.splashScreen.setIconSize(QSize(102, 102)); self.splashScreen.raise_()
@@ -306,10 +306,20 @@ class MainWindow(FramelessWindow):
         # we sync manually once. If it's still loading, the signal will fire later.
         QTimer.singleShot(500, self._catch_up_sync)
 
-        # ── Feature: What's New Changelog Popup ───────────────────────────
+        # ── Feature: New-User Interactive Tour & What's New Popups ────────
         from ..changelog import APP_VERSION as changelog_version
+        self._tutorial_open = False
+        self._active_tour = None
         last_seen = config_manager.settings.last_seen_version
-        if last_seen != changelog_version:
+        is_new_user = (
+            not getattr(config_manager.settings, "has_seen_tutorial", False)
+            and not last_seen
+            and not getattr(config_manager.settings, "last_search_job_title", "")
+        )
+        if is_new_user:
+            self._startup_upgrade_prompt_pending = True
+            QTimer.singleShot(1000, self._show_tutorial)
+        elif last_seen != changelog_version:
             self._startup_upgrade_prompt_pending = True
             QTimer.singleShot(1000, self._show_whats_new)
 
@@ -382,8 +392,10 @@ class MainWindow(FramelessWindow):
 
         from .components import GlassMenu
         help_button = _HeaderButton(tr("nav.help", self._language))
+        self._help_btn = help_button
         help_button.setCheckable(False)
         help_menu = GlassMenu(parent=help_button)
+        help_menu.addAction(tr("nav.tutorial", self._language), self._show_tutorial)
         help_menu.addAction(tr("nav.whats_new", self._language), self._show_whats_new)
         help_menu.addSeparator()
         help_menu.addAction(tr("nav.contact", self._language), lambda: QDesktopServices.openUrl(
@@ -446,6 +458,7 @@ class MainWindow(FramelessWindow):
     def _connect_signals(self):
         self.dashboard_page.navigate_to_search.connect(lambda: self._switch(1))
         self.dashboard_page.navigate_to_results.connect(lambda: self._switch(2))
+        self.dashboard_page.open_tutorial.connect(self._show_tutorial)
         # ── Improvement 2: rerun_requested ────────────────────────────────
         self.dashboard_page.rerun_requested.connect(self._on_rerun_requested)
 
@@ -623,6 +636,9 @@ class MainWindow(FramelessWindow):
             ShortcutHelpDialog(self).exec()
         QShortcut(QKeySequence("?"), self, activated=_show_help)
 
+        # F1 → Open beginner step-by-step tutorial
+        QShortcut(QKeySequence("F1"), self, activated=self._show_tutorial)
+
         # Ctrl+Shift+W → Show What's New Dialog
         QShortcut(QKeySequence("Ctrl+Shift+W"), self, activated=self._show_whats_new)
 
@@ -630,6 +646,29 @@ class MainWindow(FramelessWindow):
         self._diag_shortcut = QShortcut(QKeySequence("Ctrl+Alt+D"), self)
         self._diag_shortcut.activated.connect(self._show_ui_health_report)
 
+
+    def _show_tutorial(self):
+        if getattr(self, "_tutorial_open", False):
+            return
+        self._tutorial_open = True
+        from .interactive_tour import InteractiveTourOverlay
+        logger.info("[startup] Starting interactive step-by-step spotlight tour")
+        tour = InteractiveTourOverlay(self)
+        self._active_tour = tour
+
+        def _on_tour_finished():
+            self._tutorial_open = False
+            self._active_tour = None
+            from ..changelog import APP_VERSION
+            config_manager.settings.has_seen_tutorial = True
+            if not config_manager.settings.last_seen_version:
+                config_manager.settings.last_seen_version = APP_VERSION
+            config_manager.save()
+            if getattr(self, "_startup_upgrade_prompt_pending", False):
+                QTimer.singleShot(150, self._show_startup_upgrade_prompt)
+
+        tour.finished.connect(_on_tour_finished)
+        tour.start(0)
 
     def _show_whats_new(self):
         from .whats_new_dialog import WhatsNewDialog

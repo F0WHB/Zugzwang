@@ -263,7 +263,7 @@ class SenderPoolDialog(QDialog):
         super().__init__(parent)
         self._language = getattr(parent, "_language", None) or get_language(getattr(getattr(config_manager, "settings", None), "app_language", None))
         self.setWindowTitle(tr("sender_pool.window_title", self._language))
-        self.setFixedSize(620, 620)
+        self.setFixedSize(650, 670)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
 
@@ -307,6 +307,21 @@ class SenderPoolDialog(QDialog):
         btn_close.clicked.connect(self.accept)
         head_row.addWidget(btn_close, 0, Qt.AlignTop)
         main_lyt.addLayout(head_row)
+
+        guide_lbl = QLabel(tr("sender_pool.guide_tip", self._language))
+        guide_lbl.setWordWrap(True)
+        guide_lbl.setStyleSheet("""
+            QLabel {
+                background: rgba(48, 209, 88, 0.08);
+                color: #B4EBC4;
+                border: 1px solid rgba(48, 209, 88, 0.24);
+                border-radius: 8px;
+                padding: 8px 11px;
+                font-family: system-ui, -apple-system, sans-serif;
+                font-size: 11.5px;
+            }
+        """)
+        main_lyt.addWidget(guide_lbl)
 
         # ── Rotation Policy Selector ──
         mode_box = QVBoxLayout()
@@ -437,7 +452,7 @@ class SenderPoolDialog(QDialog):
 
         self.btn_add = QPushButton(tr("sender_pool.btn_add", self._language))
         self.btn_add.setFixedHeight(34)
-        self.btn_add.setFixedWidth(115)
+        self.btn_add.setMinimumWidth(140)
         self.btn_add.setCursor(Qt.PointingHandCursor)
         self.btn_add.setStyleSheet("""
             QPushButton {
@@ -445,6 +460,7 @@ class SenderPoolDialog(QDialog):
                 color: #0D2012;
                 border: none;
                 border-radius: 7px;
+                padding: 0 16px;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 700;
@@ -479,7 +495,7 @@ class SenderPoolDialog(QDialog):
 
         btn_done = QPushButton(tr("sender_pool.btn_done", self._language))
         btn_done.setFixedHeight(32)
-        btn_done.setFixedWidth(84)
+        btn_done.setMinimumWidth(92)
         btn_done.setCursor(Qt.PointingHandCursor)
         btn_done.setStyleSheet("""
             QPushButton {
@@ -487,6 +503,7 @@ class SenderPoolDialog(QDialog):
                 border: none;
                 color: #0D2012;
                 border-radius: 8px;
+                padding: 0 16px;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 700;

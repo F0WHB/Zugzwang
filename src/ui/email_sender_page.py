@@ -934,7 +934,7 @@ class EmailSenderPage(QWidget):
         hdr_hl.setContentsMargins(0, 0, 0, 0)
         hdr_hl.setSpacing(6)
 
-        self._btn_sender_pool = QPushButton(tr("POOL", self._language))
+        self._btn_sender_pool = QPushButton(tr("email.pool_button", self._language))
         self._btn_sender_pool.setCursor(Qt.PointingHandCursor)
         self._btn_sender_pool.setFixedHeight(20)
         self._btn_sender_pool.setToolTip("Manage Multi-Sender Accounts & Rotation Policies (pairs, 1-by-1, batch)")
@@ -1001,7 +1001,7 @@ class EmailSenderPage(QWidget):
         status_dot.setStyleSheet(f"color: {status_color}; font-size: 12px; margin-bottom: 1px; background: transparent; border: none;")
         status_row.addWidget(status_dot)
 
-        txt_status = QLabel(tr("email.identity.connected", self._language) if is_configured else "Not configured")
+        txt_status = QLabel(tr("email.identity.connected", self._language) if is_configured else tr("email.identity.not_configured", self._language))
         txt_status.setStyleSheet(f"color: {status_color}; font-family: '.SF Pro Text', 'PT Root UI', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
         status_row.addWidget(txt_status)
 
@@ -1026,6 +1026,7 @@ class EmailSenderPage(QWidget):
                 border: none;
             }
         """)
+        self._btn_test_conn = test_btn
         test_btn.clicked.connect(self._test_connection)
         status_row.addWidget(test_btn)
 
@@ -1092,14 +1093,14 @@ class EmailSenderPage(QWidget):
             sep.setStyleSheet("background: #3A3A3C; border: none;")
             det_row.addWidget(sep)
 
-        add_det("SMTP", s.email_smtp_host)
+        add_det(tr("send.field.smtp", self._language), s.email_smtp_host)
         add_sep()
-        add_det("PORT", str(s.email_smtp_port))
+        add_det(tr("send.field.port", self._language), str(s.email_smtp_port))
         add_sep()
-        add_det("TLS", "Enabled", "#28B84E")
+        add_det("TLS", tr("email.identity.enabled", self._language), "#28B84E")
         add_sep()
         
-        self._lbl_pool_status = QLabel("ROTATION: Off")
+        self._lbl_pool_status = QLabel(tr("email.rotation.off", self._language))
         self._lbl_pool_status.setStyleSheet("color: #8E8E93; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; font-weight: 600; background: transparent; border: none;")
         det_row.addWidget(self._lbl_pool_status)
         det_row.addStretch()
@@ -1186,10 +1187,10 @@ class EmailSenderPage(QWidget):
                     """)
             if hasattr(self, "_lbl_pool_status") and self._lbl_pool_status:
                 if count >= 2 and rotation_mode != "none":
-                    self._lbl_pool_status.setText(f"ROTATION: {count} accounts • {mode_label}")
+                    self._lbl_pool_status.setText(tr("email.rotation.active", self._language).format(count=count, mode=mode_label))
                     self._lbl_pool_status.setStyleSheet("color: #30D158; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; font-weight: 600; background: transparent; border: none;")
                 else:
-                    self._lbl_pool_status.setText("ROTATION: Off (Single account)")
+                    self._lbl_pool_status.setText(tr("email.rotation.off_single", self._language))
                     self._lbl_pool_status.setStyleSheet("color: #8E8E93; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; font-weight: 500; background: transparent; border: none;")
         except Exception:
             pass
@@ -1737,12 +1738,12 @@ class EmailSenderPage(QWidget):
             p = profile_service.get_active_profile()
             name = p.name if p else "Default"
             if hasattr(self, "_profile_badge"):
-                self._profile_badge.setText(f"Profile: {name}  ▾")
+                self._profile_badge.setText(tr("send.profile.badge", self._language).format(name=name))
                 beruf_info = f" ({p.effective_beruf})" if (p and p.effective_beruf) else ""
                 self._profile_badge.setToolTip(f"Active Profile: {name}{beruf_info}\nClick to switch or edit profile.")
         except Exception:
             if hasattr(self, "_profile_badge"):
-                self._profile_badge.setText("Profile: Default  ▾")
+                self._profile_badge.setText(tr("send.profile.badge", self._language).format(name="Default"))
 
     def _sync_with_active_profile(self, force_reload: bool = False):
         from ..services import profile_service
@@ -4078,7 +4079,7 @@ class EmailSenderPage(QWidget):
     def _on_recipients_changed(self):
         """Updates the numeric badge and persists the updated list."""
         count = self._recipient_list.count()
-        self._rec_count.setText(f"{count} EMAIL(S)")
+        self._rec_count.setText(tr("send.badge.emails", self._language).format(count=count))
         if count == 0:
             self._rec_stack.setCurrentWidget(self._rec_empty)
         else:

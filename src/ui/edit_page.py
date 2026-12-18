@@ -2000,12 +2000,12 @@ class EditPage(QWidget):
         ht_layout = QHBoxLayout(header_template)
         ht_layout.setContentsMargins(32, 0, 32, 10)
         ht_layout.setSpacing(12)
-        template_title = QLabel(tr("Editing Global Template", get_language(config_manager.settings.app_language)))
+        template_title = QLabel(tr("edit.template.editing", get_language(config_manager.settings.app_language)))
         template_title.setStyleSheet("color: #FFFFFF; font-family: 'PT Root UI'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
         ht_layout.addWidget(template_title)
         ht_layout.addStretch(1)
 
-        cancel_tpl = QPushButton(tr("Cancel", get_language(config_manager.settings.app_language)))
+        cancel_tpl = QPushButton(tr("edit.template.cancel", get_language(config_manager.settings.app_language)))
         cancel_tpl.setCursor(Qt.PointingHandCursor)
         cancel_tpl.setStyleSheet("""
             QPushButton { 
@@ -2025,7 +2025,8 @@ class EditPage(QWidget):
         cancel_tpl.clicked.connect(self._cancel_template_mode)
         ht_layout.addWidget(cancel_tpl)
 
-        save_tpl = QPushButton(tr("Save template", get_language(config_manager.settings.app_language)))
+        save_tpl = QPushButton(tr("edit.template.save", get_language(config_manager.settings.app_language)))
+        self._btn_save_template = save_tpl
         save_tpl.setCursor(Qt.PointingHandCursor)
         save_tpl.setFixedHeight(28)
         save_tpl.setStyleSheet("""
@@ -2180,7 +2181,7 @@ class EditPage(QWidget):
 
         # CARD 4 - PROFILE & SIGNATURE
         card4, cl4 = _create_card()
-        lbl4 = _section_label("PROFILE & SIGNATURE")
+        lbl4 = _section_label(tr("edit.sidebar.profile_signature", get_language(config_manager.settings.app_language)))
         cl4.addWidget(lbl4)
         cl4.addSpacing(6)
         self._btn_edit_profile = self._create_sidebar_button(FluentIcon.PEOPLE, tr("edit.sidebar.set_info", get_language(config_manager.settings.app_language)), self._edit_profile)
@@ -2215,7 +2216,7 @@ class EditPage(QWidget):
         lbl6 = _section_label(tr("edit.bewerbung.title", get_language(config_manager.settings.app_language)))
         header_row.addWidget(lbl6)
         header_row.addStretch()
-        self._bewerbung_status_label = QLabel("0/2 ready")
+        self._bewerbung_status_label = QLabel(tr("edit.bewerbung.ready_count", get_language(config_manager.settings.app_language)).format(ready=0, total=2))
         self._bewerbung_status_label.setFixedHeight(22)
         self._bewerbung_status_label.setStyleSheet("""
             QLabel {
@@ -2239,6 +2240,7 @@ class EditPage(QWidget):
 
 
         mode_bar = QFrame()
+        self._bewerbung_mode_bar = mode_bar
         mode_bar.setObjectName("modeBar")
         mode_bar.setStyleSheet("""
             QFrame#modeBar {
@@ -2252,9 +2254,10 @@ class EditPage(QWidget):
         mbl.setContentsMargins(2, 2, 2, 2)
         mbl.setSpacing(2)
 
-        self._mode_btn_full = QPushButton("Full Mappe")
-        self._mode_btn_split = QPushButton("Letter+CV")
-        self._mode_btn_sep = QPushButton("Separate")
+        _lang = get_language(config_manager.settings.app_language)
+        self._mode_btn_full = QPushButton(tr("edit.mode.full", _lang))
+        self._mode_btn_split = QPushButton(tr("edit.mode.split", _lang))
+        self._mode_btn_sep = QPushButton(tr("edit.mode.separate", _lang))
 
         for b in (self._mode_btn_full, self._mode_btn_split, self._mode_btn_sep):
             b.setFixedHeight(24)
@@ -2308,7 +2311,7 @@ class EditPage(QWidget):
         # --- Action rows ---
         self._btn_preview_pdf = self._create_sidebar_button(FluentIcon.VIEW, tr("edit.sidebar.preview_pdf", get_language(config_manager.settings.app_language)), self._preview_merged_pdf)
 
-        self._btn_clear_bewerbung = self._create_sidebar_button(FluentIcon.CLOSE, "CLEAR ALL DOCUMENTS", self._clear_bewerbung_all)
+        self._btn_clear_bewerbung = self._create_sidebar_button(FluentIcon.CLOSE, tr("edit.sidebar.clear_all_docs", get_language(config_manager.settings.app_language)), self._clear_bewerbung_all)
         self._btn_clear_bewerbung.setIcon(FluentIcon.CLOSE.icon(color="#FF453A"))
         self._btn_clear_bewerbung.setStyleSheet("""
             QPushButton {
@@ -2410,7 +2413,9 @@ class EditPage(QWidget):
         self._right_panel_stack.addWidget(scroll)
 
         # Build placeholders inspector for template mode
+        _tpl_lang = get_language(config_manager.settings.app_language)
         inspector = QFrame()
+        self._template_inspector = inspector
         inspector.setObjectName("TemplateInspector")
         inspector.setStyleSheet("""
             QFrame#TemplateInspector { 
@@ -2423,9 +2428,19 @@ class EditPage(QWidget):
         ins_layout.setContentsMargins(0, 0, 0, 0)
         ins_layout.setSpacing(0)
         
-        sidebar_title = QLabel(tr("Placeholders", get_language(config_manager.settings.app_language)))
-        sidebar_title.setStyleSheet("color: #D1D1D6; font: 600 13px '-apple-system, BlinkMacSystemFont, Arial, sans-serif'; padding: 20px 20px 12px 20px; border: none; background: transparent;")
+        sidebar_title = QLabel(tr("edit.template.placeholders", _tpl_lang))
+        sidebar_title.setStyleSheet("color: #D1D1D6; font: 600 13px '-apple-system, BlinkMacSystemFont, Arial, sans-serif'; padding: 18px 20px 6px 20px; border: none; background: transparent;")
         ins_layout.addWidget(sidebar_title)
+
+        vars_hint = QLabel(tr("edit.template.variables_hint", _tpl_lang))
+        vars_hint.setWordWrap(True)
+        vars_hint.setStyleSheet(
+            "color: #A1E3B5; background: rgba(48, 209, 88, 0.08); "
+            "border: 1px solid rgba(48, 209, 88, 0.22); border-radius: 8px; "
+            "padding: 8px 10px; margin: 4px 16px 10px 16px; "
+            "font: 11px '-apple-system, BlinkMacSystemFont, Arial, sans-serif';"
+        )
+        ins_layout.addWidget(vars_hint)
         
         placeholder_scroll = QScrollArea()
         placeholder_scroll.setFrameShape(QFrame.NoFrame)
@@ -2437,12 +2452,31 @@ class EditPage(QWidget):
         list_layout = QVBoxLayout(placeholder_list)
         list_layout.setContentsMargins(20, 0, 20, 18)
         list_layout.setSpacing(0)
+
+        _placeholder_i18n = {
+            "{{ANREDE}}": "edit.placeholder.anrede",
+            "{{FIRMA}}": "edit.placeholder.firma",
+            "{{ADRESSE}}": "edit.placeholder.adresse",
+            "{{ORT}}": "edit.placeholder.ort",
+            "{{PLZ}}": "edit.placeholder.plz",
+            "{{BERUF}}": "edit.placeholder.beruf",
+            "{{DATUM}}": "edit.placeholder.datum",
+            "{{EMPFAENGER_ZEILE}}": "edit.placeholder.empfaenger_zeile",
+            "{{EINRICHTUNGS_SATZ}}": "edit.placeholder.einrichtungs_satz",
+            "{{PERSOENLICHER_ANLASS}}": "edit.placeholder.persoenlicher_anlass",
+            "{{SENDER_NAME}}": "edit.placeholder.sender_name",
+            "{{SENDER_ADDRESS}}": "edit.placeholder.sender_address",
+            "{{SENDER_CITY}}": "edit.placeholder.sender_city",
+            "{{SENDER_PHONE}}": "edit.placeholder.sender_phone",
+            "{{SENDER_EMAIL}}": "edit.placeholder.sender_email",
+        }
         
-        for token, description in PLACEHOLDER_REFERENCE:
+        for token, fallback_desc in PLACEHOLDER_REFERENCE:
+            desc_text = tr(_placeholder_i18n[token], _tpl_lang) if token in _placeholder_i18n else fallback_desc
             row = QPushButton()
             row.setCursor(Qt.PointingHandCursor)
             row.setFlat(True)
-            row.setFixedHeight(57)
+            row.setMinimumHeight(54)
             row.setStyleSheet("QPushButton { text-transform: none; text-align: left; border: none; border-bottom: 1px solid rgba(255,255,255,.055); background: transparent; padding: 7px 0; } QPushButton:hover { background: rgba(48,209,88,.08); }")
             row_layout = QVBoxLayout(row)
             row_layout.setContentsMargins(0, 0, 0, 0)
@@ -2450,10 +2484,10 @@ class EditPage(QWidget):
             token_label = QLabel(token)
             token_label.setAttribute(Qt.WA_TransparentForMouseEvents)
             token_label.setStyleSheet("color: #56C972; font-family: 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 500; border: none; background: transparent;")
-            description_label = QLabel(description)
+            description_label = QLabel(desc_text)
             description_label.setAttribute(Qt.WA_TransparentForMouseEvents)
             description_label.setStyleSheet("color: #8E8E93; font: 12px '-apple-system, BlinkMacSystemFont, Arial, sans-serif'; border: none; background: transparent;")
-            description_label.setWordWrap(False)
+            description_label.setWordWrap(True)
             row_layout.addWidget(token_label)
             row_layout.addWidget(description_label)
             row.clicked.connect(lambda checked=False, p=token: self._insert_placeholder(p))
@@ -4297,6 +4331,8 @@ class EditPage(QWidget):
         try:
             if self._lead_list.currentItem():
                 self._on_lead_clicked(self._lead_list.currentItem())
+            elif self._selected_record:
+                self._render_record(self._selected_record)
             else:
                 self._editor.clear()
         finally:
@@ -4316,7 +4352,8 @@ class EditPage(QWidget):
     def _template_status_text(self) -> str:
         active_prof = profile_service.get_active_profile()
         p_name = active_prof.name if active_prof else "Default"
-        return f"Using: {p_name}"
+        lang = get_language(config_manager.settings.app_language)
+        return tr("edit.template.using", lang).format(name=p_name)
 
     def _on_external_profile_switched(self, profile_id: str = "", **kwargs):
         pid = profile_id or profile_service.get_active_profile_id()
@@ -5068,6 +5105,7 @@ class EditPage(QWidget):
         lv_doc = profile_service.get_lebenslauf(active_id)
         zeug_docs = profile_service.get_zeugnisse(active_id)
 
+        lang = get_language(config_manager.settings.app_language)
         # Deckblatt status
         if db_doc:
             if Path(db_doc.stored_path).exists():
@@ -5076,11 +5114,11 @@ class EditPage(QWidget):
                 db_color = "#30D158"
             else:
                 has_db = False
-                db_sub = "File missing — re-upload"
+                db_sub = tr("edit.doc.file_missing", lang)
                 db_color = "#FF453A"
         else:
             has_db = False
-            db_sub = "optional"
+            db_sub = tr("edit.doc.optional", lang)
             db_color = "#8E8E93"
 
         # Lebenslauf status
@@ -5091,31 +5129,31 @@ class EditPage(QWidget):
                 lv_color = "#30D158"
             else:
                 has_lv = False
-                lv_sub = "File missing — re-upload"
+                lv_sub = tr("edit.doc.file_missing", lang)
                 lv_color = "#FF453A"
         else:
             has_lv = False
-            lv_sub = "No Lebenslauf yet, upload one"
+            lv_sub = tr("edit.doc.upload_lebenslauf", lang)
             lv_color = "#FF9F0A"
 
         # Zeugnisse status
         missing_zeug = [d for d in zeug_docs if not Path(d.stored_path).exists()]
         if missing_zeug:
             has_zeug = True
-            zeug_sub = f"{len(missing_zeug)} missing — re-upload"
+            zeug_sub = tr("edit.doc.missing_count", lang).format(count=len(missing_zeug))
             zeug_color = "#FF453A"
         elif zeug_docs:
             has_zeug = True
-            zeug_sub = f"{len(zeug_docs)} file{'s' if len(zeug_docs) != 1 else ''}"
+            zeug_sub = tr("edit.doc.files_count", lang).format(count=len(zeug_docs))
             zeug_color = "#30D158"
         else:
             has_zeug = False
-            zeug_sub = "optional"
+            zeug_sub = tr("edit.doc.optional", lang)
             zeug_color = "#8E8E93"
 
         doc_meta = {
             "deckblatt": {
-                "title": "Deckblatt",
+                "title": tr("edit.doc.deckblatt", lang),
                 "sub": db_sub,
                 "color": db_color,
                 "icon": FluentIcon.PHOTO,
@@ -5124,8 +5162,8 @@ class EditPage(QWidget):
                 "clear_fn": self._clear_deckblatt,
             },
             "anschreiben": {
-                "title": "Anschreiben",
-                "sub": "ready",
+                "title": tr("edit.doc.anschreiben", lang),
+                "sub": tr("edit.doc.ready", lang),
                 "color": "#30D158",
                 "icon": FluentIcon.DOCUMENT,
                 "action": lambda: self._editor.setFocus() if hasattr(self, "_editor") else None,
@@ -5133,7 +5171,7 @@ class EditPage(QWidget):
                 "clear_fn": None,
             },
             "lebenslauf": {
-                "title": "Lebenslauf",
+                "title": tr("edit.doc.lebenslauf", lang),
                 "sub": lv_sub,
                 "color": lv_color,
                 "icon": FluentIcon.PEOPLE,
@@ -5142,7 +5180,7 @@ class EditPage(QWidget):
                 "clear_fn": self._clear_lebenslauf,
             },
             "zeugnisse": {
-                "title": "Zeugnisse",
+                "title": tr("edit.doc.zeugnisse", lang),
                 "sub": zeug_sub,
                 "color": zeug_color,
                 "icon": FluentIcon.FOLDER,
@@ -5185,44 +5223,48 @@ class EditPage(QWidget):
         has_lv = bool(lv_doc and Path(lv_doc.stored_path).exists())
         has_zeug = bool(zeug_docs and all(Path(d.stored_path).exists() for d in zeug_docs))
 
+        lang = get_language(config_manager.settings.app_language)
         if hasattr(self, "_db_status_lbl"):
+            db_t = tr("edit.doc.deckblatt", lang)
             if has_db:
-                self._db_status_lbl.setText(f"Deckblatt: {db_doc.file_name}")
+                self._db_status_lbl.setText(f"{db_t}: {db_doc.file_name}")
                 self._db_status_lbl.setStyleSheet("color: #30A46C; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             elif db_doc and not Path(db_doc.stored_path).exists():
-                self._db_status_lbl.setText("Deckblatt: File missing — re-upload")
+                self._db_status_lbl.setText(f"{db_t}: {tr('edit.doc.file_missing', lang)}")
                 self._db_status_lbl.setStyleSheet("color: #FF453A; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             else:
-                self._db_status_lbl.setText("Deckblatt: optional / not loaded")
+                self._db_status_lbl.setText(f"{db_t}: {tr('edit.doc.optional_not_loaded', lang)}")
                 self._db_status_lbl.setStyleSheet("color: #6E6E73; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
 
         if hasattr(self, "_lv_status_lbl"):
+            lv_t = tr("edit.doc.lebenslauf", lang)
             if has_lv:
-                self._lv_status_lbl.setText(f"Lebenslauf: {lv_doc.file_name}")
+                self._lv_status_lbl.setText(f"{lv_t}: {lv_doc.file_name}")
                 self._lv_status_lbl.setStyleSheet("color: #30A46C; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             elif lv_doc and not Path(lv_doc.stored_path).exists():
-                self._lv_status_lbl.setText("Lebenslauf: File missing — re-upload")
+                self._lv_status_lbl.setText(f"{lv_t}: {tr('edit.doc.file_missing', lang)}")
                 self._lv_status_lbl.setStyleSheet("color: #FF453A; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             else:
-                self._lv_status_lbl.setText("Lebenslauf: required / not loaded")
+                self._lv_status_lbl.setText(f"{lv_t}: {tr('edit.doc.required_not_loaded', lang)}")
                 self._lv_status_lbl.setStyleSheet("color: #FF9F0A; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
 
         if hasattr(self, "_zeug_status_lbl"):
+            zg_t = tr("edit.doc.zeugnisse", lang)
             if has_zeug:
-                self._zeug_status_lbl.setText(f"Zeugnisse: {len(zeug_docs)} file{'s' if len(zeug_docs) != 1 else ''}")
+                self._zeug_status_lbl.setText(f"{zg_t}: {tr('edit.doc.files_count', lang).format(count=len(zeug_docs))}")
                 self._zeug_status_lbl.setStyleSheet("color: #30A46C; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             elif zeug_docs:
-                self._zeug_status_lbl.setText("Zeugnisse: File missing — re-upload")
+                self._zeug_status_lbl.setText(f"{zg_t}: {tr('edit.doc.file_missing', lang)}")
                 self._zeug_status_lbl.setStyleSheet("color: #FF453A; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             else:
-                self._zeug_status_lbl.setText("Zeugnisse: 0 files (optional)")
+                self._zeug_status_lbl.setText(f"{zg_t}: {tr('edit.doc.no_files_optional', lang)}")
                 self._zeug_status_lbl.setStyleSheet("color: #6E6E73; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
 
         if hasattr(self, "_bewerbung_status_label"):
             pill = self._bewerbung_status_label
             if has_lv:
                 ready_count = 1 + (1 if has_db else 0) + (1 if has_zeug else 0)
-                pill.setText(f"Ready ({ready_count}/3 files)")
+                pill.setText(tr("edit.bewerbung.ready_files", lang).format(ready=ready_count))
                 pill.setStyleSheet("""
                     QLabel {
                         background: rgba(48, 209, 88, 0.15);
@@ -5236,7 +5278,7 @@ class EditPage(QWidget):
                     }
                 """)
             else:
-                pill.setText("Needs CV")
+                pill.setText(tr("edit.bewerbung.needs_cv", lang))
                 pill.setStyleSheet("""
                     QLabel {
                         background: rgba(255, 159, 10, 0.15);
@@ -5425,7 +5467,7 @@ class EditPage(QWidget):
             return
         
         if building:
-            self._bewerbung_status_label.setText("Building…")
+            self._bewerbung_status_label.setText(tr("edit.bewerbung.building", get_language(config_manager.settings.app_language)))
             self._bewerbung_status_label.setStyleSheet("""
                 QLabel {
                     background: rgba(255, 159, 10, 0.14);
@@ -5439,7 +5481,7 @@ class EditPage(QWidget):
                 }
             """)
         elif loaded:
-            self._bewerbung_status_label.setText("PDF ready")
+            self._bewerbung_status_label.setText(tr("edit.bewerbung.pdf_ready", get_language(config_manager.settings.app_language)))
             self._bewerbung_status_label.setStyleSheet("""
                 QLabel {
                     background: rgba(48, 209, 88, 0.15);
@@ -5453,7 +5495,7 @@ class EditPage(QWidget):
                 }
             """)
         else:
-            self._bewerbung_status_label.setText("No PDF")
+            self._bewerbung_status_label.setText(tr("edit.bewerbung.no_pdf", get_language(config_manager.settings.app_language)))
             self._bewerbung_status_label.setStyleSheet("""
                 QLabel {
                     background: rgba(255, 255, 255, 0.06);

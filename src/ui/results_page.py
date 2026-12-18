@@ -901,7 +901,7 @@ class DetailPanel(QFrame):
         self._btn_site.clicked.connect(self._on_site_clicked)
         act_l.addWidget(self._btn_site, 1)
 
-        self._btn_copy_email = QPushButton(" COPY EMAIL")
+        self._btn_copy_email = QPushButton(f" {tr('results.detail.copy_email', self._language)}")
         self._btn_copy_email.setIcon(FluentIcon.COPY.icon(color="#E5E5EA"))
         self._btn_copy_email.setIconSize(QSize(12, 12))
         self._btn_copy_email.setFixedHeight(34)
@@ -1086,14 +1086,14 @@ class DetailPanel(QFrame):
         if not self._current_email:
             return
         QGuiApplication.clipboard().setText(self._current_email)
-        self._btn_copy_email.setText(" COPIED")
+        self._btn_copy_email.setText(f" {tr('results.detail.copied', self._language)}")
         self._btn_copy_email.setIcon(FluentIcon.COMPLETED.icon(color="#30D158"))
         QTimer.singleShot(1400, self._restore_copy_email_btn)
 
     def _restore_copy_email_btn(self):
         if not hasattr(self, "_btn_copy_email"):
             return
-        self._btn_copy_email.setText(" COPY EMAIL")
+        self._btn_copy_email.setText(f" {tr('results.detail.copy_email', self._language)}")
         color = "#E5E5EA" if self._current_email else "#525256"
         self._btn_copy_email.setIcon(FluentIcon.COPY.icon(color=color))
 
@@ -1266,11 +1266,11 @@ class ResultsPage(QWidget):
             return sep
 
         self._stat_leads_w, self._stat_leads = _make_stat_segment(
-            FluentIcon.PEOPLE, "#AEAEB2", "Leads", "#FFFFFF")
+            FluentIcon.PEOPLE, "#AEAEB2", tr("results.stat.leads", self._language), "#FFFFFF")
         self._stat_emails_w, self._stat_emails = _make_stat_segment(
-            FluentIcon.MAIL, "#30D158", "Emails", "#30D158")
+            FluentIcon.MAIL, "#30D158", tr("results.stat.emails", self._language), "#30D158")
         self._stat_phones_w, self._stat_phones = _make_stat_segment(
-            FluentIcon.PHONE, "#AEAEB2", "Phones", "#E5E5EA")
+            FluentIcon.PHONE, "#AEAEB2", tr("results.stat.phones", self._language), "#E5E5EA")
 
         sb_lay.addWidget(self._stat_leads_w)
         sb_lay.addWidget(_bar_sep(14), 0, Qt.AlignVCenter)
@@ -1283,6 +1283,7 @@ class ResultsPage(QWidget):
 
         # ── 2. Centered Unified Filter Toolbar ──
         filter_bar = QFrame()
+        self._filter_bar = filter_bar
         filter_bar.setObjectName("ResultsFilterBar")
         filter_bar.setFixedHeight(36)
         filter_bar.setStyleSheet(

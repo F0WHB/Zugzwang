@@ -434,6 +434,7 @@ class AppSettings:
     column_visibility: str = ""       # JSON: ResultsPage column visibility
     results_table_state: str = ""     # Hex: ResultsPage table header state
     last_seen_version: str = ""       # For "What's New" popup trigger
+    has_seen_tutorial: bool = False   # For first-time Step-by-Step Guide trigger
     default_export_dir: str = ""
     notify_job_completion: bool = True
     max_concurrent_jobs: int = 5

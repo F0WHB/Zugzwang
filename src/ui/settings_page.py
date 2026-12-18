@@ -357,12 +357,12 @@ class SettingsPage(QWidget):
         self._style_combo(self._default_radius_combo)
 
         b_rows = [
-            self._setting_row(tr("settings.scraping.browser_engine", self._language), self._engine_combo, "Browser used for automated scraping", icon=FluentIcon.APPLICATION),
-            self._setting_row(tr("settings.headless.title", self._language), self._chk_headless, "Run browser invisibly in background", icon=FluentIcon.COMMAND_PROMPT),
-            self._setting_row(tr("settings.robots.title", self._language), self._chk_robots, "Honor website robots.txt crawl rules", icon=FluentIcon.ROBOT),
-            self._setting_row("Bypass Cache by Default", self._chk_bypass_cache, "Skip cached pages on new searches", icon=FluentIcon.SYNC),
-            self._setting_row("Extract Social Profiles", self._chk_extract_social, "Collect LinkedIn, X, and Instagram links", icon=FluentIcon.SHARE),
-            self._setting_row("Default Search Radius", self._default_radius_combo, "Geographic search area around target city", icon=FluentIcon.GLOBE),
+            self._setting_row(tr("settings.scraping.browser_engine", self._language), self._engine_combo, tr("settings.scraping.browser_engine.desc", self._language), icon=FluentIcon.APPLICATION),
+            self._setting_row(tr("settings.headless.title", self._language), self._chk_headless, tr("settings.headless.desc", self._language), icon=FluentIcon.COMMAND_PROMPT),
+            self._setting_row(tr("settings.robots.title", self._language), self._chk_robots, tr("settings.robots.desc", self._language), icon=FluentIcon.ROBOT),
+            self._setting_row(tr("settings.bypass_cache.title", self._language), self._chk_bypass_cache, tr("settings.bypass_cache.desc", self._language), icon=FluentIcon.SYNC),
+            self._setting_row(tr("settings.social.title", self._language), self._chk_extract_social, tr("settings.social.desc", self._language), icon=FluentIcon.SHARE),
+            self._setting_row(tr("settings.radius.title", self._language), self._default_radius_combo, tr("settings.radius.desc", self._language), icon=FluentIcon.GLOBE),
         ]
         for idx, r_w in enumerate(b_rows):
             if idx > 0:
@@ -375,7 +375,7 @@ class SettingsPage(QWidget):
         limits_grp, lim_vl = self._inset_group()
         lim_vl.setContentsMargins(10, 7, 10, 8)
         lim_vl.setSpacing(6)
-        lim_vl.addWidget(self._section_caption("CRAWL LIMITS & TIMING", "Request delay range, result cap, timeout, and parallel jobs"))
+        lim_vl.addWidget(self._section_caption(tr("settings.limits.title", self._language), tr("settings.limits.desc", self._language)))
         limits_hl = QHBoxLayout()
         limits_hl.setSpacing(8)
 
@@ -400,7 +400,7 @@ class SettingsPage(QWidget):
             (tr("settings.scraping.min", self._language), self._delay_min),
             (tr("settings.scraping.max", self._language), self._delay_max),
             (tr("settings.scraping.limit", self._language), self._max_results),
-            ("TIMEOUT", self._request_timeout),
+            (tr("settings.limits.timeout", self._language), self._request_timeout),
             (tr("settings.scraping.jobs", self._language), self._max_concurrent),
         ]:
             w.setFixedHeight(30)
@@ -421,7 +421,7 @@ class SettingsPage(QWidget):
         proxy_grp, p_vl = self._inset_group()
         self._chk_proxy = MacSwitch()
         self._chk_proxy.toggled.connect(self._on_proxy_toggled)
-        p_vl.addWidget(self._setting_row(tr("settings.scraping.proxy", self._language), self._chk_proxy, "Route browser traffic through a proxy", icon=FluentIcon.GLOBE))
+        p_vl.addWidget(self._setting_row(tr("settings.scraping.proxy", self._language), self._chk_proxy, tr("settings.scraping.proxy.desc", self._language), icon=FluentIcon.GLOBE))
 
         proxy_inputs = QHBoxLayout()
         proxy_inputs.setContentsMargins(0, 2, 0, 6)
@@ -445,7 +445,7 @@ class SettingsPage(QWidget):
         bl_grp.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
         bl_vl.setContentsMargins(10, 7, 10, 8)
         bl_vl.setSpacing(5)
-        bl_vl.addWidget(self._section_caption("DOMAIN BLACKLIST", "Domains automatically skipped during website crawling"))
+        bl_vl.addWidget(self._section_caption(tr("settings.blacklist.title", self._language), tr("settings.blacklist.desc", self._language)))
         self._blacklist_edit = TextEdit()
         self._blacklist_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self._blacklist_edit.setMinimumHeight(38)
@@ -461,8 +461,8 @@ class SettingsPage(QWidget):
         ua_vl.setSpacing(5)
         ua_hdr = QHBoxLayout()
         ua_hdr.setSpacing(8)
-        ua_hdr.addWidget(self._section_caption("USER AGENTS POOL", "Browser user-agent strings rotated across scraping sessions"))
-        self._ua_count_lbl = QLabel("0 AGENTS")
+        ua_hdr.addWidget(self._section_caption(tr("settings.user_agents.title", self._language), tr("settings.ua.desc", self._language)))
+        self._ua_count_lbl = QLabel(tr("settings.ua.agents_count", self._language).format(count=0))
         self._ua_count_lbl.setStyleSheet("color: #636366; font-family: 'SF Mono', monospace; font-size: 10px; font-weight: 600; background: transparent; border: none;")
         ua_hdr.addWidget(self._ua_count_lbl)
         ua_hdr.addStretch()
@@ -489,11 +489,11 @@ class SettingsPage(QWidget):
         # Discovery Toggles
         disc_grp, d_vl = self._inset_group()
         self._chk_scrape_emails = MacSwitch()
-        d_vl.addWidget(self._setting_row(tr("settings.discovery.deep_scan", self._language), self._chk_scrape_emails, "Crawl company websites for verified emails", icon=FluentIcon.SEARCH))
+        d_vl.addWidget(self._setting_row(tr("settings.discovery.deep_scan", self._language), self._chk_scrape_emails, tr("settings.discovery.deep_scan.desc", self._language), icon=FluentIcon.SEARCH))
         d_vl.addWidget(self._hairline())
 
         self._chk_debug_screenshots = MacSwitch()
-        self._debug_out_frame = self._setting_row(tr("settings.discovery.debug_output", self._language), self._chk_debug_screenshots, "Save screenshots when scraping fails", icon=FluentIcon.DEVELOPER_TOOLS)
+        self._debug_out_frame = self._setting_row(tr("settings.discovery.debug_output", self._language), self._chk_debug_screenshots, tr("settings.discovery.debug_output.desc", self._language), icon=FluentIcon.DEVELOPER_TOOLS)
         d_vl.addWidget(self._debug_out_frame)
         vl.addWidget(disc_grp)
 
@@ -501,7 +501,7 @@ class SettingsPage(QWidget):
         paths_grp, p_vl = self._inset_group()
         p_vl.setContentsMargins(10, 6, 10, 6)
         p_vl.setSpacing(4)
-        p_vl.addWidget(self._section_caption(tr("settings.discovery.paths", self._language), "Subpages scanned for contact emails (comma-separated)"))
+        p_vl.addWidget(self._section_caption(tr("settings.discovery.paths", self._language), tr("settings.discovery.paths.desc", self._language)))
         self._discovery_paths_edit = TextEdit()
         self._discovery_paths_edit.setMinimumHeight(34)
         self._discovery_paths_edit.setMaximumHeight(74)
@@ -513,11 +513,11 @@ class SettingsPage(QWidget):
         wl_grp, wl_vl = self._inset_group()
         wl_vl.setContentsMargins(10, 6, 10, 6)
         wl_vl.setSpacing(4)
-        wl_vl.addWidget(self._section_caption("DOMAIN WHITELIST", "Restrict crawling to listed domains (leave empty for all)"))
+        wl_vl.addWidget(self._section_caption(tr("settings.whitelist.title", self._language), tr("settings.whitelist.desc", self._language)))
         self._whitelist_edit = TextEdit()
         self._whitelist_edit.setMinimumHeight(34)
         self._whitelist_edit.setMaximumHeight(68)
-        self._whitelist_edit.setPlaceholderText("Leave empty to crawl all domains...")
+        self._whitelist_edit.setPlaceholderText(tr("settings.whitelist.placeholder", self._language))
         self._style_input(self._whitelist_edit)
         wl_vl.addWidget(self._whitelist_edit, 1)
         vl.addWidget(wl_grp, 1)
@@ -526,7 +526,7 @@ class SettingsPage(QWidget):
         smtp_grp, s_vl = self._inset_group()
         s_vl.setContentsMargins(10, 6, 10, 6)
         s_vl.setSpacing(5)
-        s_vl.addWidget(self._section_caption(tr("settings.email.smtp", self._language), "Outbound mail server, sender identity, and account rotation"))
+        s_vl.addWidget(self._section_caption(tr("settings.email.smtp", self._language), tr("settings.smtp.desc", self._language)))
 
         smtp_row = QHBoxLayout()
         smtp_row.setSpacing(8)
@@ -539,7 +539,7 @@ class SettingsPage(QWidget):
         self._smtp_port_cfg.setPlaceholderText("587")
         self._style_input(self._smtp_host_cfg)
         self._style_input(self._smtp_port_cfg)
-        for lbl_txt, w, stretch in [("SMTP HOST", self._smtp_host_cfg, 1), ("PORT", self._smtp_port_cfg, 0)]:
+        for lbl_txt, w, stretch in [(tr("settings.smtp.host", self._language), self._smtp_host_cfg, 1), (tr("settings.smtp.port", self._language), self._smtp_port_cfg, 0)]:
             col = QVBoxLayout()
             col.setSpacing(2)
             lbl = QLabel(lbl_txt)
@@ -559,7 +559,7 @@ class SettingsPage(QWidget):
         self._email_reply_to.setPlaceholderText("reply@domain.com")
         self._style_input(self._email_from_name)
         self._style_input(self._email_reply_to)
-        for lbl_txt, w, st in [("FROM NAME", self._email_from_name, 2), ("REPLY-TO", self._email_reply_to, 3)]:
+        for lbl_txt, w, st in [(tr("settings.smtp.from_name", self._language), self._email_from_name, 2), (tr("settings.smtp.reply_to", self._language), self._email_reply_to, 3)]:
             col = QVBoxLayout()
             col.setSpacing(2)
             lbl = QLabel(lbl_txt)
@@ -573,10 +573,10 @@ class SettingsPage(QWidget):
         rot_row.setSpacing(8)
         self._rotation_mode_combo = MacComboBox()
         self._rotation_mode_combo.setFixedHeight(28)
-        self._rotation_mode_combo.addItem("Pairs (Recommended)", "pairs")
-        self._rotation_mode_combo.addItem("Single Account", "single")
-        self._rotation_mode_combo.addItem("Batch of 5", "batch5")
-        self._rotation_mode_combo.addItem("No Rotation", "none")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_pairs", self._language), "pairs")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_single", self._language), "single")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_batch5", self._language), "batch5")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_none", self._language), "none")
         self._style_combo(self._rotation_mode_combo)
 
         self._rotation_interval = LineEdit()
@@ -585,7 +585,7 @@ class SettingsPage(QWidget):
         self._rotation_interval.setValidator(QDoubleValidator(1, 600, 0, self))
         self._style_input(self._rotation_interval)
 
-        for lbl_txt, w, stretch in [("SENDER ROTATION", self._rotation_mode_combo, 1), ("DELAY (S)", self._rotation_interval, 0)]:
+        for lbl_txt, w, stretch in [(tr("settings.smtp.rotation", self._language), self._rotation_mode_combo, 1), (tr("settings.smtp.delay", self._language), self._rotation_interval, 0)]:
             col = QVBoxLayout()
             col.setSpacing(2)
             lbl = QLabel(lbl_txt)
@@ -597,11 +597,11 @@ class SettingsPage(QWidget):
 
         self._chk_smtp_auth = MacSwitch()
         s_vl.addWidget(self._hairline())
-        s_vl.addWidget(self._setting_row("SMTP Authentication", self._chk_smtp_auth, "Login with account username and password", icon=FluentIcon.CERTIFICATE))
+        s_vl.addWidget(self._setting_row(tr("settings.smtp.auth.title", self._language), self._chk_smtp_auth, tr("settings.smtp.auth.desc", self._language), icon=FluentIcon.CERTIFICATE))
 
         self._chk_smtp_tls = MacSwitch()
         s_vl.addWidget(self._hairline())
-        s_vl.addWidget(self._setting_row("Use STARTTLS", self._chk_smtp_tls, "Encrypt outbound SMTP connections", icon=FluentIcon.MAIL))
+        s_vl.addWidget(self._setting_row(tr("settings.smtp.tls.title", self._language), self._chk_smtp_tls, tr("settings.smtp.tls.desc", self._language), icon=FluentIcon.MAIL))
         vl.addWidget(smtp_grp)
 
         # Preferences (compact 3 rows)
@@ -655,7 +655,7 @@ class SettingsPage(QWidget):
         env_grp, e_vl = self._inset_group()
         e_vl.setContentsMargins(12, 7, 12, 7)
         e_vl.setSpacing(2)
-        e_vl.addWidget(self._section_caption("APPLICATION ENVIRONMENT"))
+        e_vl.addWidget(self._section_caption(tr("settings.env.title", self._language)))
 
         def _kv_row(key: str, val: str, color: str = "#E5E5EA") -> tuple[QWidget, QLabel]:
             w = QWidget()
@@ -678,13 +678,17 @@ class SettingsPage(QWidget):
         db_bytes = os.path.getsize(db_path) if os.path.exists(db_path) else 0
         db_size_str = f"{db_bytes / (1024 * 1024):.1f} MB" if db_bytes >= 1024 * 1024 else f"{max(1, db_bytes // 1024) if db_bytes > 0 else 0} KB"
 
-        r_ver, _ = _kv_row("App Version", f"v{APP_VERSION} (Build {APP_BUILD})")
-        r_brw, self._env_browser_lbl = _kv_row("Browser Runtime", "Ready" if is_chromium_installed() else "Missing", "#30D158" if is_chromium_installed() else "#FF9F0A")
-        r_leads, self._env_leads_lbl = _kv_row("Saved Leads", f"{leads_count:,} records")
-        r_dbsize, self._env_dbsize_lbl = _kv_row("Database Size", db_size_str)
-        r_cfg, _ = _kv_row("Config Directory", cfg_short)
-        r_db, _ = _kv_row("Database File", db_short)
-        r_mid, _ = _kv_row("Machine ID", LicenseManager.get_machine_id())
+        r_ver, _ = _kv_row(tr("settings.env.version", self._language), f"v{APP_VERSION} (Build {APP_BUILD})")
+        r_brw, self._env_browser_lbl = _kv_row(
+            tr("settings.env.browser", self._language),
+            tr("settings.env.browser_ready", self._language) if is_chromium_installed() else tr("settings.env.browser_missing", self._language),
+            "#30D158" if is_chromium_installed() else "#FF9F0A",
+        )
+        r_leads, self._env_leads_lbl = _kv_row(tr("settings.env.leads", self._language), tr("settings.env.records", self._language).format(count=leads_count))
+        r_dbsize, self._env_dbsize_lbl = _kv_row(tr("settings.env.db_size", self._language), db_size_str)
+        r_cfg, _ = _kv_row(tr("settings.env.config_dir", self._language), cfg_short)
+        r_db, _ = _kv_row(tr("settings.env.db_file", self._language), db_short)
+        r_mid, _ = _kv_row(tr("settings.env.machine_id", self._language), LicenseManager.get_machine_id())
 
         for idx, row_w in enumerate([r_ver, r_brw, r_leads, r_dbsize, r_cfg, r_db, r_mid]):
             if idx > 0:
@@ -695,7 +699,7 @@ class SettingsPage(QWidget):
         # Backups, Updates & Security Toggles
         sync_grp, sec_vl = self._inset_group()
         sec_vl.setContentsMargins(12, 6, 12, 5)
-        sec_vl.addWidget(self._section_caption("PROTECTION, UPDATES & LOGGING"))
+        sec_vl.addWidget(self._section_caption(tr("settings.protection.section", self._language)))
         self._chk_backup = MacSwitch()
         sec_vl.addWidget(self._setting_row(tr("settings.protection.auto_backup", self._language), self._chk_backup, tr("settings.protection.auto_backup.desc", self._language), icon=FluentIcon.SAVE))
         sec_vl.addWidget(self._hairline())
@@ -722,12 +726,12 @@ class SettingsPage(QWidget):
         sec_vl.addWidget(self._hairline())
 
         self._chk_auto_update = MacSwitch()
-        sec_vl.addWidget(self._setting_row("Auto-Check Updates", self._chk_auto_update, "Check GitHub releases automatically on launch", icon=FluentIcon.UPDATE))
+        sec_vl.addWidget(self._setting_row(tr("settings.autoupdate.title", self._language), self._chk_auto_update, tr("settings.autoupdate.desc", self._language), icon=FluentIcon.UPDATE))
         sec_vl.addWidget(self._hairline())
 
         self._chk_security_enabled = MacSwitch()
         self._chk_security_enabled.toggled.connect(self._on_security_toggled)
-        sec_vl.addWidget(self._setting_row("Startup PIN Lock", self._chk_security_enabled, "Require 4-digit PIN when opening Zugzwang", icon=FluentIcon.CERTIFICATE))
+        sec_vl.addWidget(self._setting_row(tr("settings.pin.title", self._language), self._chk_security_enabled, tr("settings.pin.desc", self._language), icon=FluentIcon.CERTIFICATE))
         sec_vl.addWidget(self._hairline())
 
         self._log_level_combo = MacComboBox()
@@ -736,7 +740,7 @@ class SettingsPage(QWidget):
         for lvl_code, lvl_lbl in [("INFO", "INFO"), ("WARNING", "WARNING"), ("DEBUG", "DEBUG")]:
             self._log_level_combo.addItem(lvl_lbl, lvl_code)
         self._style_combo(self._log_level_combo)
-        sec_vl.addWidget(self._setting_row("Log Verbosity", self._log_level_combo, "Detail level recorded in application logs", icon=FluentIcon.DEVELOPER_TOOLS))
+        sec_vl.addWidget(self._setting_row(tr("settings.log_level.title", self._language), self._log_level_combo, tr("settings.log_level.desc", self._language), icon=FluentIcon.DEVELOPER_TOOLS))
         vl.addWidget(sync_grp)
 
         # Update Card
@@ -917,12 +921,12 @@ class SettingsPage(QWidget):
         lay = QVBoxLayout(pin_dialog)
         lay.setContentsMargins(20, 18, 20, 16)
         lay.setSpacing(10)
-        lbl = QLabel(tr("SET SECURITY PIN", self._language))
+        lbl = QLabel(tr("settings.pin.prompt.title", self._language))
         lbl.setAlignment(Qt.AlignCenter)
         lbl.setStyleSheet("color: #FFFFFF; font-size: 15px; font-weight: 700;")
         lay.addWidget(lbl)
         pin_in = LineEdit()
-        pin_in.setPlaceholderText("4-Digit PIN")
+        pin_in.setPlaceholderText(tr("settings.pin.prompt.placeholder", self._language))
         pin_in.setMaxLength(4)
         pin_in.setEchoMode(LineEdit.Password)
         pin_in.setAlignment(Qt.AlignCenter)
@@ -930,8 +934,8 @@ class SettingsPage(QWidget):
         self._style_input(pin_in)
         lay.addWidget(pin_in)
         btns = QHBoxLayout()
-        ok_b = _QPBtn("Save PIN"); ok_b.setFixedHeight(34); ok_b.clicked.connect(pin_dialog.accept)
-        cancel_b = _QPBtn("Cancel"); cancel_b.setFixedHeight(34); cancel_b.clicked.connect(pin_dialog.reject)
+        ok_b = _QPBtn(tr("settings.pin.prompt.save", self._language)); ok_b.setFixedHeight(34); ok_b.clicked.connect(pin_dialog.accept)
+        cancel_b = _QPBtn(tr("settings.pin.prompt.cancel", self._language)); cancel_b.setFixedHeight(34); cancel_b.clicked.connect(pin_dialog.reject)
         btns.addWidget(cancel_b); btns.addWidget(ok_b)
         lay.addLayout(btns)
         if pin_dialog.exec():
@@ -1072,7 +1076,7 @@ class SettingsPage(QWidget):
 
     def _update_ua_count(self):
         uas = [ua.strip() for ua in self._user_agents.toPlainText().splitlines() if ua.strip()]
-        self._ua_count_lbl.setText(f"{len(uas)} AGENT{'S' if len(uas) != 1 else ''}")
+        self._ua_count_lbl.setText(tr("settings.ua.agents_count", self._language).format(count=len(uas)))
 
     def _update_deep_scan_state(self):
         is_on = self._chk_scrape_emails.isChecked()
