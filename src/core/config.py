@@ -272,6 +272,8 @@ class ConfigManager(QObject):
             "bewerbung_zeugnisse_paths": settings.bewerbung_zeugnisse_paths,
             "bewerbung_doc_order": settings.bewerbung_doc_order,
             "last_search_latest_offers_only": settings.last_search_latest_offers_only,
+            "has_seen_tutorial": settings.has_seen_tutorial,
+            "last_seen_version": settings.last_seen_version,
             "column_visibility": settings.column_visibility,
             "results_table_state": settings.results_table_state,
         }
@@ -537,16 +539,20 @@ class ConfigManager(QObject):
 
     def reset(self) -> None:
         """Resets configurations to factory defaults, preserving trial usage tracking."""
-        # Backup trial data
+        # Backup trial & one-time onboarding state
         scraps = self._settings.trial_scraps_count
         last_date = self._settings.trial_last_reset_date
+        seen_tutorial = self._settings.has_seen_tutorial
+        last_seen_ver = self._settings.last_seen_version
         
         # Reset to new AppSettings instance
-        self._settings = AppSettings()
+        self._settings = AppSettings(app_version=APP_VERSION, app_build=APP_BUILD)
         
-        # Restore trial data
+        # Restore trial & onboarding state
         self._settings.trial_scraps_count = scraps
         self._settings.trial_last_reset_date = last_date
+        self._settings.has_seen_tutorial = seen_tutorial
+        self._settings.last_seen_version = last_seen_ver
         
         self.save()
 

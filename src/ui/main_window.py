@@ -311,12 +311,8 @@ class MainWindow(FramelessWindow):
         self._tutorial_open = False
         self._active_tour = None
         last_seen = config_manager.settings.last_seen_version
-        is_new_user = (
-            not getattr(config_manager.settings, "has_seen_tutorial", False)
-            and not last_seen
-            and not getattr(config_manager.settings, "last_search_job_title", "")
-        )
-        if is_new_user:
+        needs_initial_tour = not getattr(config_manager.settings, "has_seen_tutorial", False)
+        if needs_initial_tour:
             self._startup_upgrade_prompt_pending = True
             QTimer.singleShot(1000, self._show_tutorial)
         elif last_seen != changelog_version:
@@ -647,10 +643,24 @@ class MainWindow(FramelessWindow):
         self._diag_shortcut.activated.connect(self._show_ui_health_report)
 
 
+    def _mark_tutorial_seen(self) -> None:
+        from ..changelog import APP_VERSION
+        changed = False
+        if not config_manager.settings.has_seen_tutorial:
+            config_manager.settings.has_seen_tutorial = True
+            changed = True
+        if not config_manager.settings.last_seen_version:
+            config_manager.settings.last_seen_version = APP_VERSION
+            changed = True
+        if changed:
+            config_manager.flush()
+
     def _show_tutorial(self):
         if getattr(self, "_tutorial_open", False):
             return
         self._tutorial_open = True
+        # Persist immediately when shown so closing or crashing mid-tour never replays it automatically.
+        self._mark_tutorial_seen()
         from .interactive_tour import InteractiveTourOverlay
         logger.info("[startup] Starting interactive step-by-step spotlight tour")
         tour = InteractiveTourOverlay(self)
@@ -659,11 +669,7 @@ class MainWindow(FramelessWindow):
         def _on_tour_finished():
             self._tutorial_open = False
             self._active_tour = None
-            from ..changelog import APP_VERSION
-            config_manager.settings.has_seen_tutorial = True
-            if not config_manager.settings.last_seen_version:
-                config_manager.settings.last_seen_version = APP_VERSION
-            config_manager.save()
+            self._mark_tutorial_seen()
             if getattr(self, "_startup_upgrade_prompt_pending", False):
                 QTimer.singleShot(150, self._show_startup_upgrade_prompt)
 
