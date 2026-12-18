@@ -22,7 +22,7 @@
 
   <meta name="theme-color" content="#0E0E10" />
 
-  <link rel="stylesheet" href="styles.css?v=1.5.3" />
+  <link rel="stylesheet" href="styles.css?v=1.6.0" />
   <link rel="icon" href="images/logo-mark.png" type="image/png" />
 </head>
 <body>
@@ -58,8 +58,8 @@
     <!-- Hero Section (Applicant-First Friendly & Clear Copy) -->
     <section id="hero" class="hero-section">
       <div class="version-banner">
-        <span class="version-tag">v1.5.3</span>
-        <span class="version-text">Facility intelligence, unified obsidian UI, Pflegelando support &amp; smart search memory</span>
+        <span class="version-tag">v1.6.0</span>
+        <span class="version-text">39-step interactive guide, full 4-language translation, Web Companion overhaul &amp; Bewerbung tools</span>
         <a href="#changelog" class="version-link open-changelog-trigger">What's new &rarr;</a>
       </div>
       <p class="eyebrow">Free Desktop App for Job &amp; Ausbildung Seekers in Germany</p>
@@ -747,7 +747,7 @@
             macOS (Mac)
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.3 Latest</span>
+            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.6.0 Latest</span>
             <span class="download-spec-pill">Apple Silicon (M1–M4)</span>
             <span class="download-spec-pill">Intel 64-bit</span>
             <span class="download-spec-pill">Bundled Chromium</span>
@@ -768,7 +768,7 @@
             Windows
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.3 Latest</span>
+            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.6.0 Latest</span>
             <span class="download-spec-pill">Windows 11 &amp; 10</span>
             <span class="download-spec-pill">64-bit Installer</span>
             <span class="download-spec-pill">Bundled Chromium</span>
@@ -790,7 +790,7 @@
             <span class="platform-badge">Open Source</span>
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.5.3 Latest</span>
+            <span class="download-spec-pill version-pill-live" style="color: #30D158; border-color: rgba(48, 209, 88, 0.4); font-weight: 600;">v1.6.0 Latest</span>
             <span class="download-spec-pill">Ubuntu / Debian / Fedora</span>
             <span class="download-spec-pill">Python 3.11+</span>
           </div>
@@ -978,12 +978,12 @@
     </button>
   </aside>
 
-  <!-- Changelog Modal (v1.5.3) -->
+  <!-- Changelog Modal (v1.6.0) -->
   <div id="changelog-modal" class="changelog-modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true">
     <div class="changelog-modal-card">
       <div class="modal-title-row">
         <div>
-          <span class="version-tag">v1.5.3 Release</span>
+          <span class="version-tag">v1.6.0 Release</span>
           <h3 style="font-size: 18px; font-weight: 700; color: #fff; margin-top: 6px;">What's New in ZUGZWANG</h3>
         </div>
         <button type="button" id="changelog-modal-close" class="modal-close-btn" aria-label="Close modal">&times;</button>
@@ -992,37 +992,31 @@
         <div class="changelog-entry">
           <span class="change-item-pill change-new">New</span>
           <div>
-            <strong>Facility Intelligence (FacilityFactsService):</strong> Extracts clean site content and formal <code>Herr</code> / <code>Frau</code> contacts from Impressum pages with SQLite caching.
+            <strong>39-Step Interactive New-User Walkthrough:</strong> Spotlight tutorial guiding first-time users click-by-click through Dashboard, Search, Results, Letters, Template Variables, Send, Sender Pool, Settings, Logs, and Help.
           </div>
         </div>
         <div class="changelog-entry">
           <span class="change-item-pill change-new">New</span>
           <div>
-            <strong>Pflegelando &amp; Inspector Copy Email:</strong> Full Pflegelando source support plus a compact Lead Inspector drawer with 1-click Copy Email.
+            <strong>Bewerbungsmappe &amp; Web Companion Sync:</strong> Drag-and-drop PDF ordering, Cover Letter Template Variables reference, plus upgraded Web Mailer &amp; Cloud Sync across devices.
           </div>
         </div>
         <div class="changelog-entry">
           <span class="change-item-pill change-improved">Improved</span>
           <div>
-            <strong>Obsidian + Emerald Workspace Overhaul:</strong> Unified UI across all 8 views, single-row Results command bar, native Export menu, balanced 3-column Settings, and inline Broadcast Monitor controls.
-          </div>
-        </div>
-        <div class="changelog-entry">
-          <span class="change-item-pill change-improved">Improved</span>
-          <div>
-            <strong>Cover Letters &amp; PDF Precision:</strong> Clean street-address formatting (<code>clean_street_address</code>) and debounced paginated lead search in the Letters workspace.
+            <strong>Complete 4-Language Localization (EN / DE / FR / AR):</strong> Translated all Settings, Letters, Results, Send, Template Editor, and Sender Pool controls with Left-to-Right layout preserved in Arabic.
           </div>
         </div>
         <div class="changelog-entry">
           <span class="change-item-pill change-fixed">Fixed</span>
           <div>
-            <strong>Search Memory &amp; Crawl Caching:</strong> Fixed <code>Ctrl+R</code> history reload, form state persistence, SQLite-seeded domain crawl deduplication, and argv Playwright launching.
+            <strong>UI Polishing &amp; Import Reliability:</strong> Fixed Jobsuche &amp; Excel import reliability, Sender Pool Add Account button sizing, tour bubble wrapping, and letter restoration when exiting template mode.
           </div>
         </div>
       </div>
       <div style="margin-top: 24px; text-align: center; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
         <a href="#downloads" id="changelog-modal-dl" class="btn-primary" style="font-size: 13px; min-height: 38px; height: 38px;">
-          Download v1.5.3 Free
+          Download v1.6.0 Free
         </a>
         <a href="https://github.com/F0WHB/Zugzwang/blob/main/CHANGELOG.md" target="_blank" rel="noopener" class="btn-ghost" style="font-size: 13px; min-height: 38px; height: 38px;">
           Full Changelog
@@ -1031,6 +1025,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=1.5.3"></script>
+  <script src="app.js?v=1.6.0"></script>
 </body>
 </html>

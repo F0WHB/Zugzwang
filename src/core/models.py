@@ -480,8 +480,8 @@ class AppSettings:
     auto_backup: bool = True
     backup_dir: str = ""
 
-    app_version: str = "1.5.3"
-    app_build: int = 3
+    app_version: str = "1.6.0"
+    app_build: int = 0
 
 
     # Free Trial Tracking

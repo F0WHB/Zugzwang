@@ -2,6 +2,21 @@
 
 All notable changes and technical release notes for ZUGZWANG are documented in this file.
 
+## 1.6.0
+
+### Interactive New-User Onboarding & Template Guidance
+- **39-Step Spotlight Walkthrough** — First-time users are guided click-by-click across Dashboard, Search, Monitor, Results (filter bar, table, import/export, queue), Letters (profile setup, template editor, auto-fill `{{VARIABLES}}`, PDF modes & document ordering, preview/regenerate/queue), Send (Gmail identity, App Password, Multi-Account Pool, test connection, subject/body/attachments, interval/batch safety, clean/purge, Send One/Send All), Settings, Logs, and Help.
+- **In-App Variables & Sender Pool Explanations** — Added localized descriptions for all 15 `{{...}}` cover letter variables plus a plain-language helper banner inside the Template Editor and Multi-Account Sender Pool dialog.
+
+### Full 4-Language Localization & RTL/LTR Polish
+- **Zero-Gap Translation Parity (`en` / `de` / `fr` / `ar`)** — Completed all missing labels across Settings, Letters, Results, Send, Template Editor, and Sender Pool while enforcing a consistent Left-to-Right layout when running in Arabic.
+
+### Web Companion, Sync & UI Fixes
+- **Web Mailer & Cloud Sync Upgrades** — Improved Web Companion interface, cloud state sync, Excel/CSV import pipeline, and Jobsuche extraction.
+- **UI Polishing Fixes** — Fixed Sender Pool `Add Account` button clipping, tour bubble height wrapping, and preserved the active cover letter text when exiting template edit mode.
+
+---
+
 ## 1.5.3
 
 ### Unified Obsidian + Emerald UI Redesign
@@ -207,4 +222,4 @@ All notable changes and technical release notes for ZUGZWANG are documented in t
 - **Telemetry Noise Reduction** — Aggressively filtered low-level PyPDF warning noise ('Ignoring wrong pointing object') and internal startup traces from user activity streams.
 - **Startup Resource Optimization** — Reduced startup and dashboard refresh pressure to improve Google Maps launch responsiveness and avoid false temporary freeze behavior.
 
-<!-- 1.5.3 -->
+<!-- 1.6.0 -->

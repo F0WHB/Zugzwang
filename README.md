@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/whbexc"><img alt="Crafted by WAHB" src="https://img.shields.io/badge/crafted%20by-WAHB-FF2D55?style=for-the-badge&logo=github&logoColor=white"></a>
-  <a href="https://github.com/whbexc/Zugzwang/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.5.3-30D158?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://github.com/whbexc/Zugzwang/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.6.0-30D158?style=for-the-badge&logo=github&logoColor=white"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-0A84FF?style=for-the-badge">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11+-5AC8FA?style=for-the-badge&logo=python&logoColor=white">
   <img alt="UI" src="https://img.shields.io/badge/UI-PySide6%20%7C%20Fluent-BF5AF2?style=for-the-badge&logo=qt&logoColor=white">
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/whbexc/Zugzwang/releases/latest"><b>📥 Download Pre-built v1.5.3</b></a> &nbsp;&bull;&nbsp;
+  <a href="https://github.com/whbexc/Zugzwang/releases/latest"><b>📥 Download Pre-built v1.6.0</b></a> &nbsp;&bull;&nbsp;
   <a href="#quick-start"><b>⚡ Quick Start</b></a> &nbsp;&bull;&nbsp;
   <a href="#email--smtp-configuration"><b>📧 Email Setup</b></a> &nbsp;&bull;&nbsp;
   <a href="#the-mission"><b>✊ The Mission</b></a> &nbsp;&bull;&nbsp;
@@ -61,7 +61,7 @@
 
 | 🚀 Getting Started | ⚡ Features & Workflow | 🛠️ Reference & Project |
 |:---|:---|:---|
-| • [Overview](#overview)<br>• [The Mission](#the-mission)<br>• [Why ZUGZWANG](#why-zugzwang)<br>• [Quick Start](#quick-start)<br>• [Email & SMTP Setup](#email--smtp-configuration)<br>• [Build Commands](#build) | • [What It Does](#features)<br>• [Product Flow](#product-flow)<br>• [Core Screens](#screenshots)<br>• [Feature Snapshot](#feature-snapshot)<br>• [Keyboard Shortcuts](#keyboard-shortcuts) | • [Current Version (1.5.3)](#current-version)<br>• [Tech Stack](#tech-stack)<br>• [Project Structure](#project-structure)<br>• [Frequently Asked Questions](#frequently-asked-questions)<br>• [Roadmap Direction](#roadmap) |
+| • [Overview](#overview)<br>• [The Mission](#the-mission)<br>• [Why ZUGZWANG](#why-zugzwang)<br>• [Quick Start](#quick-start)<br>• [Email & SMTP Setup](#email--smtp-configuration)<br>• [Build Commands](#build) | • [What It Does](#features)<br>• [Product Flow](#product-flow)<br>• [Core Screens](#screenshots)<br>• [Feature Snapshot](#feature-snapshot)<br>• [Keyboard Shortcuts](#keyboard-shortcuts) | • [Current Version (1.6.0)](#current-version)<br>• [Tech Stack](#tech-stack)<br>• [Project Structure](#project-structure)<br>• [Frequently Asked Questions](#frequently-asked-questions)<br>• [Roadmap Direction](#roadmap) |
 | • [License (MIT)](#license)<br>• [Contributing](#contributing) | • [Data & Privacy](#data--privacy)<br>• [Development Notes](#development-notes) | • [Meet the Creator](#meet-the-creator)<br>• [Legal Disclaimer](#disclaimer) |
 
 ---
@@ -447,12 +447,12 @@ makensis installer.nsi
 
 ## Current Version
 
-**1.5.3**
+**1.6.0**
 
-- **Unified Dark + Emerald UI Redesign** — Cohesive obsidian & emerald aesthetic across all workspaces, balanced 3-column Settings layout with live Database Size indicator, and Broadcast Monitor header controls integrated into Step 3.
-- **Results Command Bar & Inspector Overhaul** — Single-row command bar combining counters (`Leads`, `Emails`, `Phones`), unified centered filter strip with icon reset, native `FilterMenu` Export dropdown, and flat tabular Lead Inspector drawer.
-- **Facility Intelligence & Pflegelando Support** — Website content caching (`FacilityFactsService`), facility classification and formal `Herr`/`Frau` Impressum contact extraction, clean street addresses in PDF letters, and `Pflegelando` source support.
-- **Search Memory & Stability** — Fixed `Ctrl+R` history reload, debounced search form memory persistence, SQLite-seeded domain crawl caching (`WebsiteEmailCrawler.seed_memory`), and safer Playwright command launching.
+- **39-Step Interactive New-User Guide** — Spotlight walkthrough covering Dashboard, Search, Monitor, Results, Letters & Template `{{Variables}}`, Send, Multi-Account Pool, Settings, Logs, and Help.
+- **Complete 4-Language Localization (`EN` / `DE` / `FR` / `AR`)** — Full translation coverage across every workspace and dialog, with consistent Left-to-Right layout in Arabic and localized variable explanations.
+- **Web Companion & Cloud Sync** — Enhanced Web Companion UI, cloud state sync, Jobsuche search extraction, and import pipeline improvements.
+- **UI & Stability Fixes** — Resolved Sender Pool button clipping, walkthrough bubble text wrapping, and template editor exit preservation.
 
 See [CHANGELOG.md](CHANGELOG.md) for full release history.
 
@@ -593,4 +593,4 @@ Users are responsible for complying with:
   Cross-platform desktop scraping and outreach, built for speed.
 </p>
 
-<!-- 1.5.3 -->
+<!-- 1.6.0 -->

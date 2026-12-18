@@ -1,6 +1,6 @@
 /* ==========================================================================
    ZUGZWANG - Official Webstation Showcase
-   Obsidian + Emerald Design Language (Aligned with ZUGZWANG v1.5.3)
+   Obsidian + Emerald Design Language (Aligned with ZUGZWANG v1.6.0)
    Base: #0E0E10 | Cards: #161618 | Accent: #30D158
    ========================================================================== */
 
@@ -2171,7 +2171,7 @@ footer {
 }
 
 /* ==========================================================================
-   Changelog Modal (v1.5.3)
+   Changelog Modal (v1.6.0)
    ========================================================================== */
 .changelog-modal-backdrop {
   position: fixed;

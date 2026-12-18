@@ -132,7 +132,7 @@ def _parse_multipart(content_type: str, body: bytes) -> tuple[dict[str, str], di
 
 
 class ZugzwangWebHandler(BaseHTTPRequestHandler):
-    server_version = "ZugzwangWeb/1.5.3"
+    server_version = "ZugzwangWeb/1.6.0"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format: str, *args: Any) -> None:

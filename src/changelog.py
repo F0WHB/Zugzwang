@@ -1,14 +1,42 @@
 # ZUGZWANG Changelog Definitions
 # Contains version history and changes for the "What's New" dialog.
 
-APP_VERSION = "1.5.3"
+APP_VERSION = "1.6.0"
 
 CHANGELOG = [
     {
-        "version": "1.5.3",
-        "date": "December 1, 2026",
+        "version": "1.6.0",
+        "date": "December 18, 2026",
         "label": "LATEST",
         "label_color": "#30D158",
+        "changes": [
+            {
+                "type": "new",
+                "text": "39-Step Interactive New-User Walkthrough — First-time spotlight guide explaining every tab and control step-by-step across Dashboard, Search, Monitor, Results, Letters, Template {{Variables}}, Send, Sender Pool, Settings, Logs, and Help."
+            },
+            {
+                "type": "new",
+                "text": "Interactive Template Variables & In-App Guidance — Added beginner explanations and localized descriptions for all 15 auto-fill cover letter {{CODES}}, plus interactive Pool guide banner (~100/day per Gmail)."
+            },
+            {
+                "type": "improved",
+                "text": "Complete 4-Language Localization (EN / DE / FR / AR) — Added missing translations across Settings, Letters, Results, Send, Template Editor, and Sender Pool, while preserving Left-to-Right layout in Arabic."
+            },
+            {
+                "type": "improved",
+                "text": "Web Companion, Cloud Sync & Jobsuche Engine — Enhanced web mailer controls, cloud state sync, Excel/CSV import pipeline, and Jobsuche search extraction."
+            },
+            {
+                "type": "fixed",
+                "text": "UI Polish & Reliability Fixes — Fixed Sender Pool Add Account button clipping, tour bubble height wrapping, blank editor state when closing template mode, and German DIN 5008 export edge cases."
+            },
+        ]
+    },
+    {
+        "version": "1.5.3",
+        "date": "December 1, 2026",
+        "label": None,
+        "label_color": None,
         "changes": [
             {
                 "type": "new",
@@ -1024,10 +1052,44 @@ CHANGELOG = [
 
 CHANGELOG_AR = [
     {
-        "version": "1.5.3",
-        "date": "1 ديسمبر 2026",
+        "version": "1.6.0",
+        "date": "18 ديسمبر 2026",
         "label": "الأحدث",
         "label_color": "#30D158",
+        "type_labels": {
+            "new": "جديد",
+            "improved": "مُحسَّن",
+            "fixed": "مُصلَّح",
+            "removed": "مُزال"
+        },
+        "changes": [
+            {
+                "type": "new",
+                "text": "جولة تعليمية تفاعلية من 39 خطوة للمستخدمين الجدد — شرح مبسط خطوة بخطوة لكل زر وصفحة: لوحة التحكم، البحث، المراقبة، النتائج، الرسائل، متغيرات القالب {{...}}، الإرسال، مجموعة الحسابات، الإعدادات، السجلات والمساعدة."
+            },
+            {
+                "type": "new",
+                "text": "شرح متغيرات القالب ومجموعة الحسابات داخل التطبيق — ترجمة وشرح جميع أكواد {{...}} الـ15 في محرر القالب مع دليل مبسط داخل نافذة تدوير حسابات Gmail."
+            },
+            {
+                "type": "improved",
+                "text": "ترجمة شاملة لـ 4 لغات (العربية / الإنجليزية / الألمانية / الفرنسية) — إكمال ترجمة صفحات الإعدادات والرسائل والنتائج والإرسال ومحرر القوالب مع إبقاء اتجاه التطبيق من اليسار لليمين باللغة العربية."
+            },
+            {
+                "type": "improved",
+                "text": "تطوير تطبيق الويب والمزامنة السحابية — تحسينات كبيرة في لوحة الإرسال عبر الويب واستيراد Excel وتكامل Jobsuche."
+            },
+            {
+                "type": "fixed",
+                "text": "إصلاحات الواجهة والاستقرار — إصلاح قص نص زر إضافة الحساب وقص فقاعة الشرح واختفاء النص عند إغلاق محرر القالب."
+            },
+        ]
+    },
+    {
+        "version": "1.5.3",
+        "date": "1 ديسمبر 2026",
+        "label": None,
+        "label_color": None,
         "type_labels": {
             "new": "جديد",
             "improved": "مُحسَّن",

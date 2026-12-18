@@ -889,7 +889,7 @@
     const data = await api("/api/state");
     state.app = data.app;
     state.authRequired = Boolean(data.auth_required);
-    $("versionBadge").textContent = `v${data.app?.version || "1.5.3"}`;
+    $("versionBadge").textContent = `v${data.app?.version || "1.6.0"}`;
     $("logoutBtn").classList.toggle("hidden", !state.authRequired);
     $("leadsCountBadge").textContent = String(data.leads_count || 0);
 
