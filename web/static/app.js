@@ -378,7 +378,15 @@
   function renderSearchHistory(items) {
     const strip = $("searchHistoryChips");
     if (!strip) return;
-    const list = (items || []).slice(0, 6);
+    const seen = new Set();
+    const list = [];
+    for (const it of (items || [])) {
+      const k = String(it.query || "").trim().toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      list.push(it);
+      if (list.length >= 6) break;
+    }
     if (!list.length) {
       strip.innerHTML = "";
       strip.classList.add("hidden");

@@ -1433,10 +1433,14 @@ input:focus, select:focus, textarea:focus {
   main.container, .container {
     padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
   }
-  input, select, textarea { font-size: 16px; min-height: 44px; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; min-height: 44px; }
+  .checkbox-row, .switch-label { min-height: 44px; }
+  .checkbox-row input[type="checkbox"], .toggle-switch { width: 34px; height: 20px; min-height: 20px; padding: 0; }
+  .lead-check, #selectAllLeads { width: 18px; height: 18px; min-height: 18px; padding: 0; }
   .btn, .btn-sm, .btn-xs, .compact-select, .compact-input, .src-pill, .sample-search-chip, .status-menu-trigger, .status-menu-item { min-height: 44px; }
   .icon-inline-btn { min-width: 44px; min-height: 44px; right: 0; }
-  .search-adv-summary { min-height: 44px; display: flex; align-items: center; }
+  .search-adv-filters { margin-top: 2px; }
+.search-adv-summary { min-height: 44px; display: flex; align-items: center; }
   .toast {
     left: 16px;
     right: 16px;
@@ -1564,12 +1568,81 @@ html[data-theme="light"] .toast {
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
 }
 
+/* Search-First Hero & Portal Pills */
+.search-hero-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.search-primary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(140px, auto);
+  gap: 12px;
+  align-items: end;
+}
+.search-primary-row input {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.search-primary-row .btn-primary {
+  min-height: 44px;
+  padding: 0 22px;
+  font-size: 14px;
+}
+.search-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.filter-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.search-source-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.src-pill {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 14px;
+  min-height: 36px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.src-pill:hover {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border-top);
+}
 .src-pill.active {
   background: var(--emerald-soft);
-  border-color: var(--emerald-border);
+  border: 1px solid var(--emerald-border);
   color: var(--emerald);
   font-weight: 600;
 }
+
+.file-btn { position: relative; overflow: hidden; }
+.text-danger { color: var(--danger-text); }
+.modal-wide { max-width: 660px; }
+.lead-check, #selectAllLeads { width: 18px; height: 18px; accent-color: var(--emerald); cursor: pointer; }
 
 .workflow-grid {
   display: grid;
@@ -1725,6 +1798,7 @@ html[data-theme="light"] .toast {
   color: var(--muted);
 }
 
+.search-adv-filters { margin-top: 2px; }
 .search-adv-summary {
   font-size: 12.5px;
   font-weight: 500;
@@ -1734,7 +1808,8 @@ html[data-theme="light"] .toast {
   margin-bottom: 8px;
 }
 @media (min-width: 769px) {
-  .search-adv-summary { display: none; }
+  .search-adv-filters { margin-top: 2px; }
+.search-adv-summary { display: none; }
 }
 
 .onboarding-editorial-top {
@@ -1769,6 +1844,119 @@ html[data-theme="light"] .toast {
 .empty-illustration.editorial.sm {
   width: 64px;
   height: 64px;
+}
+
+.onboarding-shell {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 24px;
+}
+.onboarding-card,
+.empty-state-card {
+  width: 100%;
+  max-width: 660px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.empty-state-card {
+  max-width: 520px;
+  align-items: center;
+  text-align: center;
+  padding: 40px 32px;
+}
+.onboarding-badge {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+.onboarding-sub {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.progress-tracker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.tracker-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+}
+.tracker-step.done { opacity: 0.78; }
+.tracker-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.tracker-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.tracker-copy strong { font-size: 14px; font-weight: 600; color: var(--text); }
+.tracker-copy span { font-size: 12.5px; color: var(--muted); }
+.tracker-tag { font-size: 12px; font-weight: 600; color: var(--terracotta); white-space: nowrap; }
+.onboarding-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+
+.preview-state-box {
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 32px 24px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.preview-state-box h3 { margin: 4px 0 0; font-size: 17px; font-weight: 600; }
+.preview-state-box p { max-width: 360px; margin: 0 0 6px; }
+.skeleton-sheet {
+  width: 100%;
+  max-width: 360px;
+  padding: 20px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.3s ease-in-out infinite;
+}
+.skeleton-line.short { width: 42%; }
+.skeleton-line.med { width: 72%; }
+.skeleton-gap { height: 8px; }
+@keyframes skeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .onboarding-card {
