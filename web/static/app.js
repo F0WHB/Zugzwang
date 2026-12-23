@@ -101,7 +101,7 @@
     } else if (pending > 0) {
       lbl.textContent = `${pending} pending`;
     } else {
-      lbl.textContent = "Ready";
+      lbl.textContent = "Workspace ready";
     }
   }
 
@@ -385,7 +385,7 @@
       return;
     }
     strip.classList.remove("hidden");
-    strip.innerHTML = `<span class="label-cap" style="margin-right:2px;">RECENT</span>` + list.map((it, idx) => `
+    strip.innerHTML = `<span class="label-cap" style="margin-right:2px;">Recent</span>` + list.map((it, idx) => `
       <button type="button" class="history-chip" data-hist-idx="${idx}" title="Re-fill search parameters">
         <span>${esc(it.query || "Search")}</span>
         <span class="muted tiny">(${it.count || 0})</span>
@@ -394,7 +394,7 @@
   }
 
   function setPdfViewMode(mode) {
-    const m = (mode === "embed" || mode === "paper") ? mode : "obsidian";
+    const m = (mode === "embed" || mode === "obsidian") ? mode : "paper";
     document.querySelectorAll("[data-pdf-view]").forEach((b) => b.classList.toggle("active", b.dataset.pdfView === m));
     const wrap = $("paperPreviewWrap");
     if (wrap) {
@@ -412,10 +412,10 @@
   const MOON_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
 
   function applyTheme(theme, persist = false) {
-    const t = theme === "light" ? "light" : "dark";
+    const t = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = t;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", t === "light" ? "#f4f6f8" : "#0b0d10");
+    if (meta) meta.setAttribute("content", t === "light" ? "#F7F7F5" : "#111827");
     try {
       localStorage.setItem("zugzwang_web_theme", t);
     } catch (_) {}
@@ -553,7 +553,7 @@
 
   function applyUIState(ui, lastResults) {
     if (!ui || typeof ui !== "object") ui = {};
-    applyTheme(ui.theme || document.documentElement.dataset.theme || "dark");
+    applyTheme(ui.theme || document.documentElement.dataset.theme || "light");
     if (ui.quick_add_draft !== undefined && $("quickAddInput")) $("quickAddInput").value = ui.quick_add_draft;
     if (ui.queue_filter !== undefined && $("queueFilterInput")) $("queueFilterInput").value = ui.queue_filter;
     if (ui.queue_status) {
@@ -584,7 +584,7 @@
       renderSearchResults();
     }
 
-    setPdfViewMode(ui.pdf_view || "obsidian");
+    setPdfViewMode(ui.pdf_view || "paper");
     if (ui.pdf_lead_id !== undefined && $("pdfLeadSelect")) {
       state.savedPdfLeadId = ui.pdf_lead_id;
     }
@@ -1235,6 +1235,7 @@
     const limit = state.searchRenderLimit || 20;
 
     if ($("searchResultsWrap")) $("searchResultsWrap").classList.toggle("hidden", items.length === 0);
+    if ($("searchEmptyGuide")) $("searchEmptyGuide").classList.toggle("hidden", items.length > 0);
     $("searchResultsBar").classList.toggle("hidden", items.length === 0);
     if ($("jumpToSendBtn")) {
       const anyQueued = withEmail.some((x) => qMap.has(String(x.email).trim().toLowerCase()));
@@ -1596,7 +1597,15 @@
 
   function bindEvents() {
     initTabs();
-    applyTheme(document.documentElement.dataset.theme || "dark");
+    applyTheme(document.documentElement.dataset.theme || "light");
+    document.querySelectorAll(".sample-search-chip[data-sample-job]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        if ($("searchJobInput")) $("searchJobInput").value = chip.dataset.sampleJob || "";
+        if ($("searchCityInput")) $("searchCityInput").value = chip.dataset.sampleCity || "";
+        scheduleAutosave();
+        $("searchJobInput")?.focus();
+      });
+    });
     const wrap = $("workspaceMenuWrap");
     const menuBtn = $("workspaceMenuBtn");
     const menuPanel = $("workspaceMenuPanel");

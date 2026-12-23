@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#1c1c1e" />
+  <meta name="theme-color" content="#F7F7F5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>ZUGZWANG Web — Email &amp; Bewerbung Cockpit</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>ZUGZWANG — Job Application Workspace</title>
   <link rel="icon" type="image/png" href="/logo-mark.png" />
   <link rel="apple-touch-icon" href="/logo-mark.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -14,17 +14,17 @@
     (function () {
       try {
         var t = localStorage.getItem("zugzwang_web_theme");
-        if (t === "light") {
-          document.documentElement.dataset.theme = "light";
-          var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute("content", "#f4f6f8");
-        } else {
+        if (t === "dark") {
           document.documentElement.dataset.theme = "dark";
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", "#111827");
+        } else {
+          document.documentElement.dataset.theme = "light";
         }
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=1.8.2" />
+  <link rel="stylesheet" href="/styles.css?v=2.0.0" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -431,9 +431,9 @@
 
       <div class="topbar-right">
         <div id="workspaceMenuWrap" class="status-menu-wrap">
-          <button id="workspaceMenuBtn" type="button" class="status-menu-trigger" aria-expanded="false" aria-haspopup="true" aria-label="Workspace status and preferences" title="Workspace status, sync state, and theme">
+          <button id="workspaceMenuBtn" type="button" class="status-menu-trigger" aria-expanded="false" aria-haspopup="true" aria-label="Workspace status and preferences" title="Shows workspace sync state, pending applications, and connected account status">
             <span id="workspaceStatusDot" class="status-dot"></span>
-            <span id="workspaceMenuLabel">Workspace</span>
+            <span id="workspaceMenuLabel">Workspace ready</span>
             <span class="chevron-tiny" aria-hidden="true">▾</span>
           </button>
 
@@ -455,9 +455,9 @@
               <span>Background tasks</span>
               <span id="activeTasksCount" class="pill">0</span>
             </button>
-            <button id="themeToggleBtn" type="button" class="status-menu-item" title="Switch between dark and light appearance" aria-label="Toggle light or dark mode">
-              <span id="themeToggleLabel">Light appearance</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <button id="themeToggleBtn" type="button" class="status-menu-item" title="Switch between warm light and dark appearance" aria-label="Toggle light or dark mode">
+              <span id="themeToggleLabel">Dark appearance</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
             </button>
             <button id="logoutBtn" type="button" class="status-menu-item danger hidden">Lock workspace</button>
           </div>
@@ -1009,10 +1009,10 @@
             </div>
 
             <div class="grid-2">
-              <button id="inspQueueBtn" type="button" class="btn btn-primary btn-sm">Add to Queue</button>
+              <button id="inspQueueBtn" type="button" class="btn btn-primary btn-sm">Add to send list</button>
               <button id="inspPdfBtn" type="button" class="btn btn-secondary btn-sm">Preview PDF</button>
             </div>
-            <button id="inspDeleteBtn" type="button" class="btn btn-danger-tint btn-sm full-width">Delete Lead</button>
+            <button id="inspDeleteBtn" type="button" class="btn btn-danger-tint btn-sm full-width">Delete company</button>
           </div>
         </aside>
       </div>
@@ -1024,7 +1024,7 @@
         <div id="searchCardRoot" class="card cockpit-card stack gap-md">
           <div class="cockpit-head" style="margin-bottom:0;">
             <div>
-              <h2>Find Companies &amp; Job Openings</h2>
+              <h1 class="page-title" style="font-size:20px;">Find companies and job openings</h1>
               <p id="searchSourceDesc" class="muted small">Searches official German job openings and automatically finds company contact emails.</p>
             </div>
             <span class="muted tiny" id="searchSourceHeading">Arbeitsagentur</span>
@@ -1108,6 +1108,41 @@
           </div>
 
           <div id="searchHistoryChips" class="search-history-strip hidden" aria-label="Recent searches"></div>
+        </div>
+
+        <div id="searchEmptyGuide" class="search-guide-section">
+          <div class="search-guide-head">
+            <h3>How it works</h3>
+            <div class="row-xs" aria-label="Example searches">
+              <span class="muted tiny">Try an example:</span>
+              <button type="button" class="sample-search-chip" data-sample-job="Pflegefachkraft" data-sample-city="Berlin">Pflegefachkraft · Berlin</button>
+              <button type="button" class="sample-search-chip" data-sample-job="Fachinformatiker" data-sample-city="München">Fachinformatiker · München</button>
+              <button type="button" class="sample-search-chip" data-sample-job="Bürokaufmann" data-sample-city="Hamburg">Bürokaufmann · Hamburg</button>
+            </div>
+          </div>
+          <div class="search-guide-grid">
+            <div class="guide-step-item">
+              <span class="guide-step-num">1</span>
+              <div>
+                <strong>Choose a job source</strong>
+                <p class="muted tiny">Start with Arbeitsagentur or Ausbildung.de, or combine portals using All Portals.</p>
+              </div>
+            </div>
+            <div class="guide-step-item">
+              <span class="guide-step-num">2</span>
+              <div>
+                <strong>Automatic email lookup</strong>
+                <p class="muted tiny">ZUGZWANG saves matching companies and checks their websites for HR contact emails.</p>
+              </div>
+            </div>
+            <div class="guide-step-item">
+              <span class="guide-step-num">3</span>
+              <div>
+                <strong>Add to your send list</strong>
+                <p class="muted tiny">Review companies under Companies, then attach your tailored DIN 5008 PDF cover letter.</p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div id="searchResultsWrap" class="card cockpit-card hidden">
@@ -1272,8 +1307,8 @@
                 <option value="">Sample preview</option>
               </select>
               <div class="segmented segmented-sm" role="group" aria-label="Preview mode">
-                <button type="button" class="seg-btn active" data-pdf-view="obsidian">Dark</button>
-                <button type="button" class="seg-btn" data-pdf-view="paper">Paper</button>
+                <button type="button" class="seg-btn" data-pdf-view="obsidian">Dark</button>
+                <button type="button" class="seg-btn active" data-pdf-view="paper">Paper</button>
                 <button type="button" class="seg-btn" data-pdf-view="embed">PDF</button>
               </div>
               <button id="copyLetterBtn" type="button" class="btn btn-secondary btn-sm">Copy text</button>
@@ -1319,8 +1354,8 @@
             <button id="retryPreviewBtn" type="button" class="btn btn-primary btn-sm">Try again</button>
           </div>
 
-          <div id="paperPreviewWrap" class="paper-stage paper-obsidian hidden">
-            <div class="a4-sheet a4-obsidian">
+          <div id="paperPreviewWrap" class="paper-stage hidden">
+            <div class="a4-sheet">
               <div id="paperSenderHeader" class="a4-sender"></div>
               <div id="paperReturnLine" class="a4-return-line"></div>
               <pre id="paperBody" class="a4-body"></pre>
@@ -1473,10 +1508,10 @@
 
               <div class="danger-zone-box">
                 <div class="danger-zone-copy">
-                  <strong>Danger Zone</strong>
-                  <small class="muted tiny">Permanently delete saved leads from this workspace.</small>
+                  <strong>Delete workspace companies</strong>
+                  <small class="muted tiny">Permanently removes saved companies from this workspace.</small>
                 </div>
-                <button id="clearAllLeadsBtn" type="button" class="btn btn-danger-tint btn-sm">Wipe Leads</button>
+                <button id="clearAllLeadsBtn" type="button" class="btn btn-danger-tint btn-sm">Delete all companies</button>
               </div>
             </div>
           </div>
@@ -1485,6 +1520,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.9.0"></script>
+  <script src="/app.js?v=2.0.0"></script>
 </body>
 </html>
