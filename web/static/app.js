@@ -892,6 +892,7 @@
     const btn = $("activeJobsBtn");
     if (btn) {
       btn.textContent = `Tasks (${list.length})`;
+      btn.classList.toggle("hidden", list.length === 0);
       btn.classList.toggle("btn-emerald-tint", list.length > 0);
       btn.classList.toggle("btn-ghost", list.length === 0);
     }
@@ -1524,7 +1525,6 @@
         $("pinInput").value = "";
         showAuthOverlay(false);
         await refreshState();
-        maybeAutoStartTour();
         showToast(state.multiuser ? "Signed in" : "Unlocked");
       } catch (err) {
         $("authError").textContent = err.message;
@@ -2852,131 +2852,8 @@
     });
   }
 
-  // Interactive Step-by-Step Guided Tour
-  const TOUR_STEPS = [
-    {
-      tab: "dashboard",
-      target: "#dashFlowStrip",
-      title: "Welcome! 4 Easy Steps",
-      body: "ZUGZWANG helps you apply to dozens of German companies fast: (1) Find Companies, (2) Check Emails, (3) Prepare Your Cover Letter PDF, and (4) Send or Schedule.",
-    },
-    {
-      tab: "search",
-      target: "#searchCardRoot",
-      title: "Step 1: Find Companies & Emails",
-      body: "Choose a job site (Arbeitsagentur or Ausbildung.de), type your job + city, and click Find Jobs. ZUGZWANG automatically finds their contact emails for you.",
-    },
-    {
-      tab: "leads",
-      target: "#tab-leads .leads-toolbar",
-      title: "Step 2: Review Saved Companies",
-      body: "All found companies appear here. Use 'More Tools → Find Missing Emails' if any company is missing an email, then click 'Add Selected to Send List'.",
-    },
-    {
-      tab: "letters",
-      target: "#lettersCardLeft",
-      title: "Step 3: Write Your Cover Letter",
-      body: "Keep green tags like {{FIRMA}} so every PDF uses that company's real name automatically. Switch to '2. Your Info & PDF Order' to add your name, CV, and signature.",
-    },
-    {
-      tab: "letters",
-      target: "#lettersCardPreview",
-      title: "Check Your Live A4 PDF",
-      body: "Look at your formatted German cover letter right here. Pick 'Style: Classic DIN / Modern Clean / Compact' above the editor to change the PDF look.",
-    },
-    {
-      tab: "send",
-      target: "#sendAccountCard",
-      title: "Step 4: Connect Your Email",
-      body: "Enter your Gmail address and a 16-letter Google App Password (from Google Account → Security → App Passwords), and make sure 'Attach PDF Letter' is turned ON below.",
-    },
-    {
-      tab: "send",
-      target: "#sendQueueCard",
-      title: "Test With 1, Then Send or Schedule",
-      body: "Always try 'Test With 1' first! Click 'Timing & Schedule ▾' to set safe breaks (Auto-Break) or pick a future date/time so ZUGZWANG sends automatically.",
-    },
-  ];
-
-  const tourState = { index: 0, active: false };
-
-  function clearTourHighlight() {
-    document.querySelectorAll(".tour-highlight").forEach((el) => el.classList.remove("tour-highlight"));
-  }
-
-  function renderTourStep() {
-    const pop = $("tourPopover");
-    if (!pop) return;
-    if (!tourState.active) {
-      clearTourHighlight();
-      pop.classList.add("hidden");
-      return;
-    }
-    const step = TOUR_STEPS[tourState.index];
-    if (!step) return;
-    if (step.tab && !$(`tab-${step.tab}`)?.classList.contains("active")) {
-      switchTab(step.tab, true);
-    }
-    clearTourHighlight();
-    const target = step.target ? document.querySelector(step.target) : null;
-    if (target) {
-      target.classList.add("tour-highlight");
-      setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
-    }
-    $("tourStepCounter").textContent = `Step ${tourState.index + 1} of ${TOUR_STEPS.length}`;
-    $("tourStepTitle").textContent = step.title;
-    $("tourStepBody").textContent = step.body;
-    $("tourPrevBtn").disabled = tourState.index === 0;
-    $("tourNextBtn").textContent = tourState.index === TOUR_STEPS.length - 1 ? "Done ✓" : "Next →";
-    $("tourDots").innerHTML = TOUR_STEPS.map((_, idx) => `<span class="tour-dot ${idx === tourState.index ? "active" : ""}"></span>`).join("");
-    pop.classList.remove("hidden");
-  }
-
-  function startTour(index = 0) {
-    tourState.index = Math.max(0, Math.min(index, TOUR_STEPS.length - 1));
-    tourState.active = true;
-    renderTourStep();
-  }
-
-  function stopTour() {
-    tourState.active = false;
-    try {
-      localStorage.setItem("zugzwang_web_tour_done", "1");
-    } catch {}
-    renderTourStep();
-  }
-
-  function initTourControls() {
-    $("startTourBtn")?.addEventListener("click", () => startTour(0));
-    $("dashTourBtn")?.addEventListener("click", () => startTour(0));
-    $("tourSkipBtn")?.addEventListener("click", stopTour);
-    $("tourPrevBtn")?.addEventListener("click", () => {
-      if (tourState.index > 0) {
-        tourState.index -= 1;
-        renderTourStep();
-      }
-    });
-    $("tourNextBtn")?.addEventListener("click", () => {
-      if (tourState.index >= TOUR_STEPS.length - 1) {
-        stopTour();
-      } else {
-        tourState.index += 1;
-        renderTourStep();
-      }
-    });
-  }
-
-  function maybeAutoStartTour() {
-    try {
-      if (localStorage.getItem("zugzwang_web_tour_done") !== "1" && !tourState.active) {
-        setTimeout(() => startTour(0), 400);
-      }
-    } catch {}
-  }
-
   async function boot() {
     bindEvents();
-    initTourControls();
     try {
       const auth = await api("/api/auth/status");
       applyAuthOverlayMode(Boolean(auth.multiuser), auth.has_accounts !== false);
@@ -2986,7 +2863,6 @@
         return;
       }
       await refreshState();
-      maybeAutoStartTour();
     } catch (err) {
       showToast(err.message || "Failed to load workspace", true);
     }
