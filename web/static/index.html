@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#F7F2E8" />
+  <meta name="theme-color" content="#F6F8FC" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>ZUGZWANG — Career Application Companion</title>
+  <title>ZUGZWANG — Job Application Workspace</title>
   <link rel="icon" type="image/png" href="/logo-mark.png" />
   <link rel="apple-touch-icon" href="/logo-mark.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     (function () {
       try {
@@ -20,14 +20,14 @@
         if (t === "dark") {
           document.documentElement.dataset.theme = "dark";
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute("content", "#151C26");
+          if (m) m.setAttribute("content", "#101828");
         } else {
           document.documentElement.dataset.theme = "light";
         }
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=3.2.0" />
+  <link rel="stylesheet" href="/styles.css?v=4.0.0" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -294,7 +294,7 @@
     <div class="modal-card modal-lg">
       <div class="modal-head">
         <div>
-          <h3 class="serif-title">Add companies manually</h3>
+          <h3 class="page-heading">Add companies manually</h3>
           <p class="muted small">Add one or several employers at once. Empty contact person defaults automatically to Sehr geehrte Damen und Herren.</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" data-close-modal="manualLeadModal">Close</button>
@@ -476,8 +476,8 @@
               <span>Background tasks</span>
               <span id="activeTasksCount" class="pill">0</span>
             </button>
-            <button id="themeToggleBtn" type="button" class="status-menu-item" title="Switch between warm paper and evening desk appearance" aria-label="Toggle light or dark mode">
-              <span id="themeToggleLabel">Evening mode</span>
+            <button id="themeToggleBtn" type="button" class="status-menu-item" title="Switch between light and dark theme" aria-label="Toggle light or dark mode">
+              <span id="themeToggleLabel">Dark mode</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
             </button>
             <button id="logoutBtn" type="button" class="status-menu-item danger hidden">Lock workspace</button>
@@ -497,19 +497,19 @@
         <div class="card onboarding-card">
           <div class="onboarding-editorial-top">
             <div class="onboarding-editorial-copy">
-              <div class="onboarding-badge">Your career workbook</div>
-              <h1 class="page-title serif-title">Start your first application</h1>
-              <p class="onboarding-sub">Take a calm, step-by-step path into your German job search. Gather matching companies, craft one thoughtful cover letter, and send every application with care.</p>
+              <div class="onboarding-badge">Getting started</div>
+              <h1 class="page-title">Start your first application</h1>
+              <p class="onboarding-sub">Follow a clear, structured workflow for your German job search: find matching employers, prepare your cover letter, and send applications efficiently.</p>
             </div>
             <div class="stationery-art" aria-hidden="true">
               <svg viewBox="0 0 96 96" fill="none">
-                <rect x="14" y="20" width="52" height="62" rx="6" fill="var(--surface)" stroke="var(--border-top)" stroke-width="1.6" />
-                <rect x="24" y="14" width="52" height="62" rx="6" fill="var(--input-bg)" stroke="var(--emerald)" stroke-width="1.6" />
+                <rect x="14" y="20" width="52" height="62" rx="6" fill="var(--surface-2)" stroke="var(--border-top)" stroke-width="1.6" />
+                <rect x="24" y="14" width="52" height="62" rx="6" fill="var(--surface)" stroke="var(--emerald)" stroke-width="1.6" />
                 <line x1="34" y1="30" x2="62" y2="30" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round" />
-                <line x1="34" y1="39" x2="66" y2="39" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round" opacity="0.65" />
-                <line x1="34" y1="48" x2="58" y2="48" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round" opacity="0.65" />
-                <circle cx="64" cy="62" r="13" fill="var(--terracotta)" fill-opacity="0.16" stroke="var(--terracotta)" stroke-width="1.6" />
-                <path d="M59 62.5l3.5 3.5 6.5-7" stroke="var(--terracotta)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                <line x1="34" y1="39" x2="66" y2="39" stroke="var(--subtle)" stroke-width="1.6" stroke-linecap="round" />
+                <line x1="34" y1="48" x2="58" y2="48" stroke="var(--subtle)" stroke-width="1.6" stroke-linecap="round" />
+                <circle cx="64" cy="62" r="13" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-width="1.6" />
+                <path d="M59 62.5l3.5 3.5 6.5-7" stroke="var(--emerald)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </div>
           </div>
@@ -557,7 +557,7 @@
       <div id="dashActiveView" class="stack gap-md hidden">
         <div class="dash-head">
           <div>
-            <h1 class="page-title serif-title">Your application desk</h1>
+            <h1 class="page-title">Overview</h1>
             <p class="muted small">Keep track of your saved companies, cover letter, and upcoming applications.</p>
           </div>
           <div class="row-xs">
@@ -910,15 +910,15 @@
         <div class="card empty-state-card">
           <div class="empty-illustration editorial" aria-hidden="true">
             <svg viewBox="0 0 88 88" fill="none">
-              <path d="M16 26c0-3.3 2.7-6 6-6h15l6 7h23c3.3 0 6 2.7 6 6v33c0 3.3-2.7 6-6 6H22c-3.3 0-6-2.7-6-6V26z" fill="var(--surface)" stroke="var(--emerald)" stroke-width="1.7" />
-              <rect x="27" y="16" width="34" height="22" rx="4" fill="var(--input-bg)" stroke="var(--dusty-blue)" stroke-width="1.5" />
+              <path d="M16 26c0-3.3 2.7-6 6-6h15l6 7h23c3.3 0 6 2.7 6 6v33c0 3.3-2.7 6-6 6H22c-3.3 0-6-2.7-6-6V26z" fill="var(--surface-2)" stroke="var(--border-top)" stroke-width="1.6" />
+              <rect x="27" y="16" width="34" height="22" rx="4" fill="var(--surface)" stroke="var(--emerald)" stroke-width="1.6" />
               <line x1="34" y1="24" x2="54" y2="24" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" />
-              <circle cx="62" cy="54" r="10" fill="var(--terracotta)" fill-opacity="0.16" stroke="var(--terracotta)" stroke-width="1.5" />
-              <path d="M62 50v8M58 54h8" stroke="var(--terracotta)" stroke-width="1.6" stroke-linecap="round" />
+              <circle cx="62" cy="54" r="10" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-width="1.5" />
+              <path d="M62 50v8M58 54h8" stroke="var(--emerald)" stroke-width="1.6" stroke-linecap="round" />
             </svg>
           </div>
-          <h1 class="page-title serif-title">Build your company list</h1>
-          <p class="onboarding-sub">Your saved employers will appear here like an application portfolio. Add them automatically from job searches, import a file, or enter a company manually.</p>
+          <h1 class="page-title">Build your company list</h1>
+          <p class="onboarding-sub">Companies can be added automatically from job searches, imported from a file, or entered manually.</p>
           <div class="onboarding-actions">
             <button type="button" class="btn btn-primary" data-jump-tab="search">Find jobs</button>
             <button id="emptyAddCompanyBtn" type="button" class="btn btn-secondary">Add a company manually</button>
@@ -1064,7 +1064,7 @@
         <div id="searchCardRoot" class="card cockpit-card stack gap-md">
           <div class="cockpit-head" style="margin-bottom:0;">
             <div>
-              <h1 class="page-title serif-title" style="font-size:22px;">Find companies and job openings</h1>
+              <h1 class="page-title" style="font-size:22px;">Find companies and job openings</h1>
               <p id="searchSourceDesc" class="muted small">Searches official German job openings and automatically finds company contact emails.</p>
             </div>
             <span class="muted tiny" id="searchSourceHeading">Arbeitsagentur</span>
@@ -1223,7 +1223,7 @@
         <div id="lettersCardLeft" class="card cockpit-card stack gap-sm">
           <div class="cockpit-head">
             <div>
-              <h2 class="serif-title">Cover letter and profile</h2>
+              <h2>Cover letter and profile</h2>
               <p class="muted small">Complete your details once to generate personalized German PDF applications.</p>
             </div>
             <div class="row-xs">
@@ -1384,14 +1384,14 @@
           <div id="previewEmptyState" class="preview-state-box hidden">
             <div class="empty-illustration editorial sm" aria-hidden="true">
               <svg viewBox="0 0 64 64" fill="none">
-                <path d="M16 12h22l12 12v28a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="var(--surface)" stroke="var(--emerald)" stroke-width="1.6" />
-                <path d="M38 12v12h12" stroke="var(--emerald)" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M16 12h22l12 12v28a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="var(--surface)" stroke="var(--border-top)" stroke-width="1.6" />
+                <path d="M38 12v12h12" stroke="var(--border-top)" stroke-width="1.6" stroke-linejoin="round" />
                 <line x1="22" y1="30" x2="40" y2="30" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" />
-                <line x1="22" y1="37" x2="36" y2="37" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" opacity="0.65" />
-                <path d="M39 49l11-11 4 4-11 11-5 1 1-5z" fill="var(--terracotta)" fill-opacity="0.2" stroke="var(--terracotta)" stroke-width="1.5" stroke-linejoin="round" />
+                <line x1="22" y1="37" x2="36" y2="37" stroke="var(--subtle)" stroke-width="1.5" stroke-linecap="round" />
+                <path d="M39 49l11-11 4 4-11 11-5 1 1-5z" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-width="1.5" stroke-linejoin="round" />
               </svg>
             </div>
-            <h3 class="serif-title">Preview appears after profile details are completed</h3>
+            <h3>Preview appears after profile details are completed</h3>
             <p class="muted small">Add your full name and cover letter text to generate your personalized A4 DIN 5008 preview and PDF.</p>
             <button id="emptyCompleteProfileBtn" type="button" class="btn btn-primary btn-sm">Complete profile details</button>
           </div>
@@ -1584,6 +1584,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=3.2.0"></script>
+  <script src="/app.js?v=4.0.0"></script>
 </body>
 </html>

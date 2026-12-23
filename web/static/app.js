@@ -423,15 +423,15 @@
     const t = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = t;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", t === "light" ? "#F7F2E8" : "#151C26");
+    if (meta) meta.setAttribute("content", t === "light" ? "#F6F8FC" : "#101828");
     try {
       localStorage.setItem("zugzwang_web_theme", t);
     } catch (_) {}
     const btn = $("themeToggleBtn");
     if (btn) {
-      const label = t === "light" ? "Evening mode" : "Warm paper";
+      const label = t === "light" ? "Dark mode" : "Light mode";
       btn.innerHTML = `<span id="themeToggleLabel">${label}</span>${t === "light" ? MOON_ICON : SUN_ICON}`;
-      btn.title = t === "light" ? "Switch to evening dark desk mode" : "Switch to warm paper light mode";
+      btn.title = t === "light" ? "Switch to dark mode" : "Switch to light mode";
       btn.setAttribute("aria-label", btn.title);
     }
     if (persist) scheduleAutosave(true);
