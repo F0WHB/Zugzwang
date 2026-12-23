@@ -415,15 +415,15 @@
     const t = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = t;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", t === "light" ? "#F7F7F5" : "#111827");
+    if (meta) meta.setAttribute("content", t === "light" ? "#F7F2E8" : "#151C26");
     try {
       localStorage.setItem("zugzwang_web_theme", t);
     } catch (_) {}
     const btn = $("themeToggleBtn");
     if (btn) {
-      const label = t === "light" ? "Dark appearance" : "Light appearance";
+      const label = t === "light" ? "Evening mode" : "Warm paper";
       btn.innerHTML = `<span id="themeToggleLabel">${label}</span>${t === "light" ? MOON_ICON : SUN_ICON}`;
-      btn.title = t === "light" ? "Switch to dark appearance" : "Switch to light appearance";
+      btn.title = t === "light" ? "Switch to evening dark desk mode" : "Switch to warm paper light mode";
       btn.setAttribute("aria-label", btn.title);
     }
     if (persist) scheduleAutosave(true);
@@ -1210,13 +1210,25 @@
         : "";
       return `
       <tr data-lead-id="${esc(lead.id)}">
-        <td><input type="checkbox" class="lead-check" value="${esc(lead.id)}" /></td>
+        <td><input type="checkbox" class="lead-check" aria-label="Select ${esc(lead.company_name || "company")}" value="${esc(lead.id)}" /></td>
         <td title="${esc(lead.company_name || "")}"><strong>${esc(lead.company_name || "—")}</strong>${qBadge}</td>
         <td data-empty="${lead.job_title ? "0" : "1"}" title="${esc(lead.job_title || "")}">${esc(lead.job_title || "—")}</td>
         <td class="text-emerald mono small" data-empty="${lead.email ? "0" : "1"}" title="${esc(lead.email || "")}">${esc(lead.email || "—")}</td>
         <td data-empty="${lead.phone ? "0" : "1"}">${esc(lead.phone || "—")}</td>
         <td data-empty="${lead.city ? "0" : "1"}">${esc(lead.city || "—")}</td>
         <td><span class="badge-status badge-pending">${esc(lead.source_type || "import")}</span></td>
+        <td class="mob-more-cell">
+          <details class="mob-lead-more">
+            <summary>More details</summary>
+            <div class="mob-lead-more-body">
+              ${lead.city ? `<div><strong>City:</strong> ${esc(lead.city)}</div>` : ""}
+              ${lead.phone ? `<div><strong>Phone:</strong> ${esc(lead.phone)}</div>` : ""}
+              ${lead.contact_person ? `<div><strong>Contact:</strong> ${esc(lead.contact_person)}</div>` : ""}
+              ${lead.website ? `<div><strong>Website:</strong> ${esc(lead.website)}</div>` : ""}
+              <div><button type="button" class="btn btn-secondary btn-xs mob-open-insp">Open full profile</button></div>
+            </div>
+          </details>
+        </td>
       </tr>`;
     }).join("");
 
@@ -1486,6 +1498,8 @@
   }
 
   function switchTab(target, skipSave = false) {
+    $("workspaceMenuPanel")?.classList.add("hidden");
+    $("workspaceMenuBtn")?.setAttribute("aria-expanded", "false");
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
     if (!skipSave && state.booted) scheduleAutosave(true);
@@ -1598,6 +1612,9 @@
   function bindEvents() {
     initTabs();
     applyTheme(document.documentElement.dataset.theme || "light");
+    if ($("searchAdvFilters")) {
+      $("searchAdvFilters").open = window.innerWidth >= 769;
+    }
     document.querySelectorAll(".sample-search-chip[data-sample-job]").forEach((chip) => {
       chip.addEventListener("click", () => {
         if ($("searchJobInput")) $("searchJobInput").value = chip.dataset.sampleJob || "";
@@ -2453,6 +2470,7 @@
 
     $("leadsTableBody").addEventListener("click", (e) => {
       if (e.target.type === "checkbox") return;
+      if (e.target.closest("details.mob-lead-more") && !e.target.closest(".mob-open-insp")) return;
       const row = e.target.closest("tr[data-lead-id]");
       if (!row) return;
       const found = state.leads.find((l) => l.id === row.dataset.leadId);
