@@ -80,6 +80,31 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), 3800);
   }
 
+  function updateWorkspaceSummary(overrideText = "") {
+    const lbl = $("workspaceMenuLabel");
+    const dot = $("workspaceStatusDot");
+    const items = state.queue || [];
+    const pending = items.filter((i) => i.status === "pending").length;
+    if (dot) {
+      dot.classList.remove("success", "warn");
+      if (state.dirtyPending || $("saveStatePill")?.classList.contains("dirty")) {
+        dot.classList.add("warn");
+      } else if (pending > 0 || state.broadcastActive) {
+        dot.classList.add("success");
+      }
+    }
+    if (!lbl) return;
+    if (overrideText) {
+      lbl.textContent = overrideText;
+    } else if (state.broadcastActive) {
+      lbl.textContent = "Sending…";
+    } else if (pending > 0) {
+      lbl.textContent = `${pending} pending`;
+    } else {
+      lbl.textContent = "Ready";
+    }
+  }
+
   function setSaveState(mode) {
     const pill = $("saveStatePill");
     if (!pill) return;
@@ -87,12 +112,13 @@
       pill.textContent = "Saving…";
       pill.classList.add("dirty");
     } else if (mode === "error") {
-      pill.textContent = "Save Error";
+      pill.textContent = "Save error";
       pill.classList.add("dirty");
     } else {
       pill.textContent = "Synced";
       pill.classList.remove("dirty");
     }
+    updateWorkspaceSummary();
   }
 
   async function api(path, options = {}) {
@@ -372,15 +398,13 @@
     document.querySelectorAll("[data-pdf-view]").forEach((b) => b.classList.toggle("active", b.dataset.pdfView === m));
     const wrap = $("paperPreviewWrap");
     if (wrap) {
-      wrap.classList.toggle("hidden", m === "embed");
       wrap.classList.toggle("paper-obsidian", m === "obsidian");
       wrap.querySelector(".a4-sheet")?.classList.toggle("a4-obsidian", m === "obsidian");
     }
-    if ($("pdfFrame")) {
-      $("pdfFrame").classList.toggle("hidden", m !== "embed");
-    }
-    if ($("mobilePdfOpenBar")) {
-      $("mobilePdfOpenBar").classList.toggle("hidden", m !== "embed");
+    if (state.previewState === "ready") {
+      if (wrap) wrap.classList.toggle("hidden", m === "embed");
+      if ($("pdfFrame")) $("pdfFrame").classList.toggle("hidden", m !== "embed");
+      if ($("mobilePdfOpenBar")) $("mobilePdfOpenBar").classList.toggle("hidden", m !== "embed");
     }
   }
 
@@ -397,8 +421,9 @@
     } catch (_) {}
     const btn = $("themeToggleBtn");
     if (btn) {
-      btn.innerHTML = t === "light" ? MOON_ICON : SUN_ICON;
-      btn.title = t === "light" ? "Switch to Dark Mode" : "Switch to Light Mode";
+      const label = t === "light" ? "Dark appearance" : "Light appearance";
+      btn.innerHTML = `<span id="themeToggleLabel">${label}</span>${t === "light" ? MOON_ICON : SUN_ICON}`;
+      btn.title = t === "light" ? "Switch to dark appearance" : "Switch to light appearance";
       btn.setAttribute("aria-label", btn.title);
     }
     if (persist) scheduleAutosave(true);
@@ -407,7 +432,7 @@
   function collectUIState() {
     return {
       theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
-      active_tab: document.querySelector(".tab.active")?.dataset.tab || "send",
+      active_tab: document.querySelector(".tab.active")?.dataset.tab || "dashboard",
       quick_add_draft: $("quickAddInput")?.value || "",
       queue_filter: $("queueFilterInput")?.value || "",
       queue_status: document.querySelector(".st-chip.active")?.dataset.qstatus || "all",
@@ -708,6 +733,8 @@
     $("cntSent").textContent = String(sent);
     $("cntFailed").textContent = String(failed);
     $("retryFailedBtn").classList.toggle("hidden", failed === 0);
+    $("queueFilterRow")?.classList.toggle("hidden", items.length === 0);
+    updateWorkspaceSummary();
     renderReadinessBar();
 
     if ($("stopBtn").disabled) {
@@ -725,7 +752,7 @@
     if (!visible.length) {
       list.innerHTML = items.length
         ? `<div class="queue-empty">No recipients match "${esc(qFilter)}".</div>`
-        : `<div class="queue-empty">Queue is empty. Paste email addresses above or queue leads from Leads / Job Search.</div>`;
+        : `<div class="queue-empty">No recipients yet. Find companies under Find jobs, or paste email addresses above.</div>`;
       return;
     }
 
@@ -891,10 +918,8 @@
     const list = tasks || [];
     const btn = $("activeJobsBtn");
     if (btn) {
-      btn.textContent = `Tasks (${list.length})`;
       btn.classList.toggle("hidden", list.length === 0);
-      btn.classList.toggle("btn-emerald-tint", list.length > 0);
-      btn.classList.toggle("btn-ghost", list.length === 0);
+      if ($("activeTasksCount")) $("activeTasksCount").textContent = String(list.length);
     }
     const modalList = $("jobsModalList");
     if (modalList) {
@@ -991,13 +1016,16 @@
     state.authRequired = Boolean(data.auth_required);
     $("versionBadge").textContent = `v${data.app?.version || "1.6.0"}`;
     $("logoutBtn").classList.toggle("hidden", !state.authRequired);
-    $("leadsCountBadge").textContent = String(data.leads_count || 0);
+    const leadsCount = Number(data.leads_count || 0);
+    state.totalLeads = leadsCount;
+    $("leadsCountBadge").textContent = String(leadsCount);
+    $("leadsCountBadge").classList.toggle("hidden", leadsCount === 0);
 
     state.pool = data.pool || [];
     state.attachments = data.attachments || {};
     state.queue = data.queue || [];
     if ($("openHistoryBtn")) {
-      $("openHistoryBtn").textContent = `Sent History (${data.history_count || 0})`;
+      $("openHistoryBtn").textContent = `Sent history (${data.history_count || 0})`;
     }
     populateSettings(data.settings || {});
     setSaveState(false);
@@ -1006,6 +1034,11 @@
     renderPool();
     renderAttachments();
     populatePdfRecipientDropdown();
+    if (!hasLetterProfileReady()) {
+      setPreviewState("empty");
+    } else if ($("tab-letters")?.classList.contains("active")) {
+      refreshPdfPreview();
+    }
     if (data.security) {
       state.security = data.security;
       if (data.security.multiuser !== undefined) applyAuthOverlayMode(data.security.multiuser);
@@ -1099,11 +1132,19 @@
     });
     const data = await api(`/api/leads?${params.toString()}`);
     state.leads = data.leads || [];
-    $("leadsCountBadge").textContent = String(state.leads.length);
-    $("statLeadsTotal").textContent = `${state.leads.length} Leads`;
-    $("statLeadsEmail").textContent = `${state.leads.filter((l) => l.email).length} Emails`;
-    $("statLeadsPhone").textContent = `${state.leads.filter((l) => l.phone).length} Phones`;
+    const total = Number(data.total_leads ?? state.leads.length);
+    state.totalLeads = total;
+    $("leadsCountBadge").textContent = String(total);
+    $("leadsCountBadge").classList.toggle("hidden", total === 0);
+    $("statLeadsTotal").textContent = `${state.leads.length} companies`;
+    $("statLeadsEmail").textContent = `${state.leads.filter((l) => l.email).length} emails`;
+    $("statLeadsPhone").textContent = `${state.leads.filter((l) => l.phone).length} phones`;
     populatePdfRecipientDropdown();
+    if (!hasLetterProfileReady()) {
+      setPreviewState("empty");
+    } else if ($("tab-letters")?.classList.contains("active")) {
+      refreshPdfPreview();
+    }
     renderLeadsTable();
   }
 
@@ -1148,9 +1189,16 @@
 
   function renderLeadsTable() {
     const body = $("leadsTableBody");
+    const hasAnyCompanies = (state.totalLeads ?? state.leads.length) > 0;
+    $("leadsEmptyOnboarding")?.classList.toggle("hidden", hasAnyCompanies);
+    $("leadsWorkspace")?.classList.toggle("hidden", !hasAnyCompanies);
+    if (!hasAnyCompanies) {
+      clearLeadInspector();
+      return;
+    }
     if ($("selectAllLeads")) $("selectAllLeads").checked = false;
     if (!state.leads.length) {
-      body.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center;padding:26px;">No leads match current filters. Import a file, add one manually, or switch email filter.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center;padding:28px;">No companies match your current filters. Adjust your search or email filter above.</td></tr>`;
       clearLeadInspector();
       return;
     }
@@ -1336,17 +1384,40 @@
 
   async function loadDashboard() {
     const d = await api("/api/dashboard");
-    $("dashTotalLeads").textContent = String(d.total_leads || 0);
-    const pct = d.total_leads ? Math.round(((d.with_email || 0) / d.total_leads) * 100) : 0;
+    const totalLeads = Number(d.total_leads || 0);
+    const queuePending = Number(d.queue_pending || 0);
+    const queueTotal = queuePending + Number(d.queue_sent || 0) + Number(d.queue_failed || 0);
+    const historyTotal = Number(d.history_total || 0);
+    const searches = d.recent_searches || [];
+    const hasActivity = totalLeads > 0 || queueTotal > 0 || historyTotal > 0 || searches.length > 0;
+
+    $("dashOnboardingCard")?.classList.toggle("hidden", hasActivity);
+    $("dashActiveView")?.classList.toggle("hidden", !hasActivity);
+
+    if (!hasActivity) {
+      const letterReady = hasLetterProfileReady();
+      document.querySelectorAll("#dashProgressList .tracker-step").forEach((el) => {
+        const key = el.dataset.stepKey;
+        const done = key === "letter" && letterReady;
+        const active = key === "search";
+        el.classList.toggle("done", done);
+        el.classList.toggle("active", active);
+      });
+      return;
+    }
+
+    $("dashTotalLeads").textContent = String(totalLeads);
+    const pct = totalLeads ? Math.round(((d.with_email || 0) / totalLeads) * 100) : 0;
     $("dashWithEmail").textContent = `${d.with_email || 0} with email (${pct}%) · ${d.with_phone || 0} phone`;
-    $("dashQueuePending").textContent = String(d.queue_pending || 0);
+    $("dashQueuePending").textContent = String(queuePending);
     $("dashQueueStatus").textContent = `${d.queue_sent || 0} sent · ${d.queue_failed || 0} failed`;
-    $("dashHistoryTotal").textContent = String(d.history_total || 0);
-    $("dashPoolUsage").textContent = `${d.pool_sent_today || 0} / ${d.pool_daily_limit || 0}`;
-    $("dashPoolActive").textContent = `${d.pool_active || 0} active pool account(s)`;
-    if ($("flowLeadsMeta")) $("flowLeadsMeta").textContent = `${d.total_leads || 0} saved (${d.with_email || 0} email)`;
-    if ($("flowSendMeta")) $("flowSendMeta").textContent = `${d.queue_pending || 0} pending in queue`;
-    if ($("flowLetterMeta")) $("flowLetterMeta").textContent = $("autoPdfCheck")?.checked ? "Auto-PDF ON" : "DIN 5008 ready";
+    $("dashHistoryTotal").textContent = String(historyTotal);
+    const poolLimit = Number(d.pool_daily_limit || 0);
+    $("dashPoolUsage").textContent = poolLimit ? `${d.pool_sent_today || 0} / ${poolLimit}` : "Primary";
+    $("dashPoolActive").textContent = d.pool_active ? `${d.pool_active} active pool account(s)` : "Primary email account";
+    if ($("flowLeadsMeta")) $("flowLeadsMeta").textContent = `${totalLeads} saved (${d.with_email || 0} with email)`;
+    if ($("flowSendMeta")) $("flowSendMeta").textContent = `${queuePending} ready to send`;
+    if ($("flowLetterMeta")) $("flowLetterMeta").textContent = hasLetterProfileReady() ? ($("autoPdfCheck")?.checked ? "PDF attachment enabled" : "Cover letter ready") : "Add profile details";
     if ($("storagePathLabel") && d.data_dir) {
       const lbl = $("storagePathLabel");
       if (d.cloud_sync === "supabase" && d.sync_ok) {
@@ -1440,7 +1511,47 @@
     });
   }
 
+  function hasLetterProfileReady() {
+    return Boolean($("profNameInput")?.value.trim() && $("letterTemplateInput")?.value.trim());
+  }
+
+  function setPreviewState(mode, errMsg = "") {
+    state.previewState = mode;
+    const isReady = mode === "ready";
+    const embedMode = document.querySelector("[data-pdf-view].active")?.dataset.pdfView === "embed";
+    $("previewEmptyState")?.classList.toggle("hidden", mode !== "empty");
+    $("previewLoadingState")?.classList.toggle("hidden", mode !== "loading");
+    $("previewErrorState")?.classList.toggle("hidden", mode !== "error");
+    if (errMsg && $("previewErrorMsg")) $("previewErrorMsg").textContent = errMsg;
+
+    $("paperPreviewWrap")?.classList.toggle("hidden", !isReady || embedMode);
+    $("pdfFrame")?.classList.toggle("hidden", !isReady || !embedMode);
+    $("mobilePdfOpenBar")?.classList.toggle("hidden", !isReady || !embedMode);
+
+    const hint = isReady ? "" : "Complete your profile name and cover letter first";
+    if ($("copyLetterBtn")) {
+      $("copyLetterBtn").disabled = !isReady;
+      $("copyLetterBtn").title = hint || "Copy personalized letter text";
+    }
+    ["openPdfLink", "openLetterOnlyPdfLink", "mobilePdfOpenLink"].forEach((id) => {
+      const link = $(id);
+      if (!link) return;
+      link.classList.toggle("is-disabled", !isReady);
+      link.setAttribute("aria-disabled", isReady ? "false" : "true");
+      link.title = hint || "Open generated PDF in a new tab";
+    });
+  }
+
   async function refreshPdfPreview(leadId = "") {
+    if (!hasLetterProfileReady()) {
+      if ($("paperTargetSubtitle")) {
+        $("paperTargetSubtitle").textContent = "Complete your profile details and letter template to preview.";
+      }
+      setPreviewState("empty");
+      return;
+    }
+
+    setPreviewState("loading");
     if (state.dirtyPending) {
       clearTimeout(state.autosaveTimer);
       await saveAllSettings(true, false, true).catch(() => {});
@@ -1457,7 +1568,12 @@
 
     const embedMode = document.querySelector("[data-pdf-view].active")?.dataset.pdfView === "embed";
     if (embedMode) {
-      $("pdfFrame").src = `/api/letter/preview.pdf?${qs}`;
+      const frame = $("pdfFrame");
+      if (frame) {
+        frame.onload = () => setPreviewState("ready");
+        frame.onerror = () => setPreviewState("error", "Could not load PDF preview. Try again.");
+        frame.src = `/api/letter/preview.pdf?${qs}`;
+      }
       return;
     }
 
@@ -1465,21 +1581,46 @@
       const data = await api(`/api/letter/preview-data${id ? `?lead_id=${encodeURIComponent(id)}` : ""}`);
       const rec = data.recipient || {};
       $("paperTargetSubtitle").textContent = rec.company_name
-        ? `Target: ${rec.company_name}${rec.city ? ` (${rec.city})` : ""}`
-        : "Formatted A4 Anschreiben & downloadable ReportLab PDF.";
+        ? `Preview for ${rec.company_name}${rec.city ? ` (${rec.city})` : ""}`
+        : "Review your formatted A4 cover letter before sending.";
       const senderLeft = [data.sender_name, data.sender_address, data.sender_city].filter(Boolean).join(" · ");
       const senderRight = [data.sender_email, data.sender_phone].filter(Boolean).join(" · ");
-      $("paperSenderHeader").innerHTML = `<span>${esc(senderLeft || "Applicant Profile")}</span><span>${esc(senderRight)}</span>`;
+      $("paperSenderHeader").innerHTML = `<span>${esc(senderLeft || "Applicant profile")}</span><span>${esc(senderRight)}</span>`;
       $("paperReturnLine").textContent = senderLeft || "";
       $("paperBody").textContent = data.rendered_text || "";
+      setPreviewState("ready");
     } catch (err) {
-      $("paperBody").textContent = err.message || "Preview unavailable";
+      setPreviewState("error", err.message || "Preview unavailable. Please check your letter settings and try again.");
     }
   }
 
   function bindEvents() {
     initTabs();
     applyTheme(document.documentElement.dataset.theme || "dark");
+    const wrap = $("workspaceMenuWrap");
+    const menuBtn = $("workspaceMenuBtn");
+    const menuPanel = $("workspaceMenuPanel");
+    if (menuBtn && menuPanel) {
+      menuBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = menuPanel.classList.toggle("hidden") === false;
+        menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      document.addEventListener("click", (e) => {
+        if (wrap && !wrap.contains(e.target)) {
+          menuPanel.classList.add("hidden");
+          menuBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    $("emptyAddCompanyBtn")?.addEventListener("click", () => openModal("manualLeadModal"));
+    $("emptyCompleteProfileBtn")?.addEventListener("click", () => {
+      document.querySelector('[data-letter-pane="profile"]')?.click();
+      setTimeout(() => $("profNameInput")?.focus(), 40);
+    });
+    $("retryPreviewBtn")?.addEventListener("click", () => refreshPdfPreview($("pdfLeadSelect")?.value || ""));
+
     $("themeToggleBtn")?.addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
       applyTheme(next, true);
@@ -1487,6 +1628,8 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        $("workspaceMenuPanel")?.classList.add("hidden");
+        $("workspaceMenuBtn")?.setAttribute("aria-expanded", "false");
         document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((m) => {
           if (m.id !== "authOverlay") closeModal(m.id);
         });
@@ -1863,7 +2006,7 @@
     $("clearHistoryBtn").addEventListener("click", async () => {
       await api("/api/history/clear", { json: {} });
       $("historyList").innerHTML = `<div class="queue-empty">No sent outreach recorded yet.</div>`;
-      $("openHistoryBtn").textContent = "Sent History (0)";
+      $("openHistoryBtn").textContent = "Sent history (0)";
       await refreshState();
       showToast("Outreach history cleared");
     });
@@ -2330,6 +2473,8 @@
     if ($("queueStatusPill")) {
       $("queueStatusPill").style.cursor = "pointer";
       $("queueStatusPill").addEventListener("click", () => {
+        $("workspaceMenuPanel")?.classList.add("hidden");
+        $("workspaceMenuBtn")?.setAttribute("aria-expanded", "false");
         switchTab("send");
         setTimeout(() => document.querySelector(".monitor-card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
       });

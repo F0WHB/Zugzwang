@@ -413,7 +413,8 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                 email_filter = (qs.get("email_filter") or [""])[0]
                 limit = int((qs.get("limit") or ["300"])[0])
                 leads = svc.list_leads(query=q, source=source, has_email=has_email, email_filter=email_filter, limit=limit)
-                self._send_json(HTTPStatus.OK, {"ok": True, "leads": leads})
+                total_leads = len(svc._load_db_records())
+                self._send_json(HTTPStatus.OK, {"ok": True, "leads": leads, "total_leads": total_leads})
                 return
 
             if path == "/api/leads/export.csv":

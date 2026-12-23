@@ -400,25 +400,24 @@
       <div class="brand">
         <img src="/logo-mark.png" alt="ZUGZWANG" class="brand-logo" />
         <span class="brand-name">ZUGZWANG</span>
-        <span id="versionBadge" class="badge">v1.6.0</span>
       </div>
 
-      <nav class="tabs" role="tablist">
+      <nav class="tabs" role="tablist" aria-label="Main navigation">
         <button type="button" class="tab active" data-tab="dashboard">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
           <span class="tab-full">Home</span><span class="tab-short">Home</span>
         </button>
         <button type="button" class="tab" data-tab="search">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <span class="tab-full">Find Jobs</span><span class="tab-short">Find</span>
+          <span class="tab-full">Find jobs</span><span class="tab-short">Find</span>
         </button>
         <button type="button" class="tab" data-tab="leads">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span class="tab-full">Companies</span><span class="tab-short">List</span> <span id="leadsCountBadge" class="pill">0</span>
+          <span class="tab-full">Companies</span><span class="tab-short">List</span> <span id="leadsCountBadge" class="pill hidden">0</span>
         </button>
         <button type="button" class="tab" data-tab="letters">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          <span class="tab-full">Cover Letter</span><span class="tab-short">Letter</span>
+          <span class="tab-full">Cover letter</span><span class="tab-short">Letter</span>
         </button>
         <button type="button" class="tab" data-tab="send">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4 20-7z"/></svg>
@@ -431,13 +430,38 @@
       </nav>
 
       <div class="topbar-right">
-        <button id="activeJobsBtn" type="button" class="btn btn-emerald-tint btn-xs hidden" title="View running searches &amp; scheduled sends">Tasks (0)</button>
-        <button id="themeToggleBtn" type="button" class="btn btn-ghost btn-xs theme-toggle-btn" title="Switch to Light Mode" aria-label="Toggle Light/Dark Mode">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-        </button>
-        <span id="saveStatePill" class="save-pill">Synced</span>
-        <span id="queueStatusPill" class="status-pill">0 pending</span>
-        <button id="logoutBtn" type="button" class="btn btn-ghost btn-sm hidden">Lock</button>
+        <div id="workspaceMenuWrap" class="status-menu-wrap">
+          <button id="workspaceMenuBtn" type="button" class="status-menu-trigger" aria-expanded="false" aria-haspopup="true" aria-label="Workspace status and preferences" title="Workspace status, sync state, and theme">
+            <span id="workspaceStatusDot" class="status-dot"></span>
+            <span id="workspaceMenuLabel">Workspace</span>
+            <span class="chevron-tiny" aria-hidden="true">▾</span>
+          </button>
+
+          <div id="workspaceMenuPanel" class="status-menu-panel hidden" role="menu">
+            <div class="status-menu-row">
+              <span class="muted small">Sync status</span>
+              <span id="saveStatePill" class="save-pill">Synced</span>
+            </div>
+            <div class="status-menu-row">
+              <span class="muted small">Send queue</span>
+              <span id="queueStatusPill" class="status-pill">0 pending</span>
+            </div>
+            <div class="status-menu-row">
+              <span class="muted small">App version</span>
+              <span id="versionBadge" class="badge">v1.6.0</span>
+            </div>
+            <div class="status-menu-divider"></div>
+            <button id="activeJobsBtn" type="button" class="status-menu-item hidden" title="View running searches and scheduled sends">
+              <span>Background tasks</span>
+              <span id="activeTasksCount" class="pill">0</span>
+            </button>
+            <button id="themeToggleBtn" type="button" class="status-menu-item" title="Switch between dark and light appearance" aria-label="Toggle light or dark mode">
+              <span id="themeToggleLabel">Light appearance</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            </button>
+            <button id="logoutBtn" type="button" class="status-menu-item danger hidden">Lock workspace</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -447,14 +471,61 @@
 
     <!-- TAB: DASHBOARD -->
     <section id="tab-dashboard" class="tab-panel active">
-      <div class="stack gap-md">
+      <!-- New-User Onboarding Hero (hidden once user has workspace activity) -->
+      <div id="dashOnboardingCard" class="onboarding-shell">
+        <div class="card onboarding-card">
+          <div class="onboarding-badge">Getting started</div>
+          <h1 class="page-title">Start your first application</h1>
+          <p class="onboarding-sub">Build a focused list of German companies, tailor your cover letter once, and send personalized applications calmly at your own pace.</p>
+
+          <div id="dashProgressList" class="progress-tracker">
+            <div class="tracker-step active" data-step-key="search">
+              <span class="tracker-num">1</span>
+              <div class="tracker-copy">
+                <strong>Find companies</strong>
+                <span>Search German job boards or add companies manually</span>
+              </div>
+              <span class="tracker-tag">Next step</span>
+            </div>
+            <div class="tracker-step" data-step-key="leads">
+              <span class="tracker-num">2</span>
+              <div class="tracker-copy">
+                <strong>Review contacts</strong>
+                <span>Verify email addresses and select companies to contact</span>
+              </div>
+            </div>
+            <div class="tracker-step" data-step-key="letter">
+              <span class="tracker-num">3</span>
+              <div class="tracker-copy">
+                <strong>Set up cover letter</strong>
+                <span>Add your profile details to generate an A4 PDF letter</span>
+              </div>
+            </div>
+            <div class="tracker-step" data-step-key="send">
+              <span class="tracker-num">4</span>
+              <div class="tracker-copy">
+                <strong>Send applications</strong>
+                <span>Connect your email account and test or schedule delivery</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="onboarding-actions">
+            <button type="button" class="btn btn-primary" data-jump-tab="search">Find companies</button>
+            <button type="button" class="btn btn-secondary" data-jump-tab="letters">Set up cover letter</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Workspace Overview (revealed progressively once data exists) -->
+      <div id="dashActiveView" class="stack gap-md hidden">
         <div class="dash-head">
           <div>
-            <h2 class="dash-title">Overview</h2>
-            <p class="muted small">Find companies, tailor your cover letter PDF, and send your applications.</p>
+            <h1 class="page-title">Overview</h1>
+            <p class="muted small">Track your saved companies, cover letter status, and outgoing applications.</p>
           </div>
           <div class="row-xs">
-            <button type="button" class="btn btn-primary" data-jump-tab="search">Find Jobs →</button>
+            <button type="button" class="btn btn-primary" data-jump-tab="search">Find jobs</button>
           </div>
         </div>
 
@@ -462,61 +533,61 @@
           <button type="button" class="workflow-card" data-jump-tab="search">
             <span class="step-num">1</span>
             <div class="workflow-copy">
-              <strong>Find Companies</strong>
-              <span class="muted tiny" id="flowSearchMeta">Job boards &amp; local firms</span>
+              <strong>Find companies</strong>
+              <span class="muted tiny" id="flowSearchMeta">Job boards and directories</span>
             </div>
           </button>
           <button type="button" class="workflow-card" data-jump-tab="leads">
             <span class="step-num">2</span>
             <div class="workflow-copy">
-              <strong>Review List</strong>
+              <strong>Review contacts</strong>
               <span class="muted tiny" id="flowLeadsMeta">0 saved companies</span>
             </div>
           </button>
           <button type="button" class="workflow-card" data-jump-tab="letters">
             <span class="step-num">3</span>
             <div class="workflow-copy">
-              <strong>Cover Letter &amp; PDF</strong>
-              <span class="muted tiny" id="flowLetterMeta">Personalized PDF letter</span>
+              <strong>Cover letter</strong>
+              <span class="muted tiny" id="flowLetterMeta">Set up profile details</span>
             </div>
           </button>
           <button type="button" class="workflow-card" data-jump-tab="send">
             <span class="step-num">4</span>
             <div class="workflow-copy">
-              <strong>Send Applications</strong>
+              <strong>Send applications</strong>
               <span class="muted tiny" id="flowSendMeta">0 ready to send</span>
             </div>
           </button>
         </div>
 
-        <div class="card kpi-strip">
+        <div id="dashMetricsStrip" class="card kpi-strip">
           <div class="kpi-stat">
-            <span class="kpi-stat-label">Saved Companies</span>
+            <span class="kpi-stat-label">Saved companies</span>
             <div id="dashTotalLeads" class="kpi-value">0</div>
             <div id="dashWithEmail" class="muted tiny">0 with email</div>
           </div>
           <div class="kpi-stat">
-            <span class="kpi-stat-label">Ready to Send</span>
-            <div id="dashQueuePending" class="kpi-value text-emerald">0</div>
+            <span class="kpi-stat-label">Ready to send</span>
+            <div id="dashQueuePending" class="kpi-value">0</div>
             <div id="dashQueueStatus" class="muted tiny">0 sent · 0 failed</div>
           </div>
           <div class="kpi-stat">
-            <span class="kpi-stat-label">Applications Sent</span>
+            <span class="kpi-stat-label">Sent applications</span>
             <div id="dashHistoryTotal" class="kpi-value">0</div>
-            <div class="muted tiny">Total delivered</div>
+            <div class="muted tiny">Completed emails</div>
           </div>
           <div class="kpi-stat">
-            <span class="kpi-stat-label">Daily Email Limit</span>
+            <span class="kpi-stat-label">Daily limit</span>
             <div id="dashPoolUsage" class="kpi-value">0 / 0</div>
-            <div id="dashPoolActive" class="muted tiny">0 active account(s)</div>
+            <div id="dashPoolActive" class="muted tiny">Primary account</div>
           </div>
         </div>
 
-        <div class="letters-layout">
+        <div id="dashActiveGrid" class="letters-layout">
           <div class="card cockpit-card stack gap-sm">
             <div class="cockpit-head">
-              <h2>Recent Searches</h2>
-              <button type="button" class="btn btn-ghost btn-xs" data-jump-tab="search">+ New Search</button>
+              <h2>Recent searches</h2>
+              <button type="button" class="btn btn-secondary btn-xs" data-jump-tab="search">New search</button>
             </div>
             <div id="dashSourcesList" class="chip-list"></div>
             <div id="dashSearchList" class="pool-list"></div>
@@ -524,12 +595,12 @@
 
           <div class="card cockpit-card stack gap-sm">
             <div class="cockpit-head">
-              <h2>Latest Sent Emails</h2>
-              <button type="button" class="btn btn-ghost btn-xs" data-jump-tab="send">Open Send →</button>
+              <h2>Recent sent applications</h2>
+              <button type="button" class="btn btn-secondary btn-xs" data-jump-tab="send">Open send</button>
             </div>
             <div id="dashRecentList" class="pool-list"></div>
             <details class="quiet-details">
-              <summary class="muted tiny">Workspace activity log</summary>
+              <summary class="muted tiny">Show workspace activity log</summary>
               <div id="dashActivityLog" class="activity-box" style="margin-top:8px;"></div>
             </details>
           </div>
@@ -546,33 +617,33 @@
           <!-- 1 SENDER ACCOUNT -->
           <div id="sendAccountCard" class="card cockpit-card">
             <div class="cockpit-head">
-              <div class="step-label"><span class="step-num">1</span> Sender Email</div>
+              <div class="step-label"><span class="step-num">1</span> Sender email</div>
               <div class="row-xs">
                 <span id="connDotWrap" class="conn-status"><span class="dot"></span> <span id="connStatusLabel">Ready</span></span>
-                <select id="quickProviderSelect" class="compact-select" title="Switch Mail Provider">
+                <select id="quickProviderSelect" class="compact-select" aria-label="Mail provider" title="Choose your email provider or SMTP service">
                   <option value="gmail">Gmail</option>
                   <option value="outlook">Outlook</option>
                   <option value="gmx">GMX</option>
                   <option value="webde">WEB.DE</option>
                   <option value="ionos">IONOS</option>
                   <option value="custom">Custom</option>
-                  <option value="brevo">Brevo (300/day Free)</option>
+                  <option value="brevo">Brevo (300/day free)</option>
                   <option value="resend">Resend</option>
                 </select>
-                <button id="toggleAccountPanelBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">Server &amp; Accounts ▾</button>
+                <button id="toggleAccountPanelBtn" type="button" class="btn btn-secondary btn-xs" aria-expanded="false" title="Configure custom server settings or extra sender accounts">Server &amp; accounts</button>
               </div>
             </div>
 
             <div class="grid-2">
               <label class="field">
-                <span id="quickUserLabel">Email Address</span>
+                <span id="quickUserLabel">Email address</span>
                 <input id="smtpUserInput" type="email" placeholder="you@gmail.com" />
               </label>
               <label class="field">
-                <span id="quickPassLabel" title="For Gmail, generate a 16-letter App Password under Google Account → Security">App Password</span>
+                <span id="quickPassLabel" title="For Gmail, create a 16-letter App password under Google Account → Security → App passwords">App password (?)</span>
                 <div class="pass-wrap">
-                  <input id="smtpPassInput" type="password" placeholder="16-letter App Password" />
-                  <button id="togglePassVisBtn" type="button" class="icon-inline-btn" title="Show/Hide">◉</button>
+                  <input id="smtpPassInput" type="password" placeholder="16-letter Google app password" />
+                  <button id="togglePassVisBtn" type="button" class="icon-inline-btn" aria-label="Show or hide password" title="Show or hide password">◉</button>
                 </div>
               </label>
             </div>
@@ -581,16 +652,16 @@
               <div class="identity-bar" style="padding:0 0 8px;">
                 <strong id="providerSummaryText" class="mono tiny muted">SMTP.GMAIL.COM:587</strong>
                 <div class="row-xs">
-                  <button id="openPoolBtn" type="button" class="btn btn-emerald-tint btn-xs">Extra Accounts (0)</button>
-                  <button id="openDeliveryModalBtn" type="button" class="btn btn-secondary btn-xs">Server Settings</button>
-                  <button id="testConnBtn" type="button" class="btn btn-secondary btn-xs">Test Login</button>
+                  <button id="openPoolBtn" type="button" class="btn btn-secondary btn-xs" title="Add extra sender accounts to spread daily email volume">Extra accounts (0)</button>
+                  <button id="openDeliveryModalBtn" type="button" class="btn btn-secondary btn-xs" title="Configure SMTP host, Brevo API key, or Resend">Server settings</button>
+                  <button id="testConnBtn" type="button" class="btn btn-secondary btn-xs" title="Verify login with your mail server before sending">Test connection</button>
                 </div>
               </div>
               <div id="identityMetaStrip" class="meta-strip" style="margin-top:0;padding-top:8px;">
                 <span>SMTP <strong id="metaHost">smtp.gmail.com</strong></span>
-                <span>PORT <strong id="metaPort">587</strong></span>
-                <span>TLS <strong id="metaTls" class="text-emerald">Enabled</strong></span>
-                <span>POOL <strong id="metaPool" class="text-emerald">Primary</strong></span>
+                <span>Port <strong id="metaPort">587</strong></span>
+                <span>TLS <strong id="metaTls">Enabled</strong></span>
+                <span>Pool <strong id="metaPool">Primary</strong></span>
               </div>
             </div>
           </div>
@@ -598,27 +669,27 @@
           <!-- 2 EMAIL MESSAGE -->
           <div id="sendComposerCard" class="card cockpit-card">
             <div class="cockpit-head">
-              <div class="step-label"><span class="step-num">2</span> Message &amp; PDF</div>
+              <div class="step-label"><span class="step-num">2</span> Message and PDF</div>
               <div class="row-xs">
-                <select id="emailPresetSelect" class="compact-select" title="Load a quick email template">
+                <select id="emailPresetSelect" class="compact-select" aria-label="Email template preset" title="Load a starter email template">
                   <option value="">Templates…</option>
                   <option value="ausbildung">Ausbildung</option>
                   <option value="initiativ">Initiativ</option>
-                  <option value="kurz">Kurz &amp; Direkt</option>
-                  <option value="followup">Follow-Up</option>
+                  <option value="kurz">Kurz &amp; direkt</option>
+                  <option value="followup">Follow-up</option>
                 </select>
-                <button id="previewEmailBtn" type="button" class="btn btn-secondary btn-xs" title="See how this email looks before sending">Preview</button>
-                <button id="toggleComposerMoreBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">More ▾</button>
+                <button id="previewEmailBtn" type="button" class="btn btn-secondary btn-xs" title="See how your personalized email looks for a company">Preview</button>
+                <button id="toggleComposerMoreBtn" type="button" class="btn btn-secondary btn-xs" aria-expanded="false">More</button>
               </div>
             </div>
 
             <div class="grid-2">
               <label class="field">
-                <span>Your Name</span>
+                <span>Your name</span>
                 <input id="fromNameInput" type="text" placeholder="Max Mustermann" />
               </label>
               <label class="field">
-                <span>Subject</span>
+                <span>Subject line</span>
                 <input id="emailSubjectInput" type="text" placeholder="Bewerbung als {{BERUF}}" />
               </label>
             </div>
@@ -626,40 +697,43 @@
             <div id="composerMorePanel" class="drawer-box hidden">
               <div class="row-wrap gap-md" style="justify-content:space-between;">
                 <label class="field" style="flex:1 1 180px;margin-bottom:0;">
-                  <span>Reply-To Email (optional)</span>
+                  <span>Reply-to email (optional)</span>
                   <input id="replyToInput" type="email" placeholder="reply@domain.com" />
                 </label>
                 <div class="row-sm" style="padding-top:14px;">
-                  <label class="switch-label" title="Send formatted HTML email alongside plain text">
-                    <span class="tiny muted">Styled HTML Email</span>
+                  <label class="switch-label" title="Send formatted HTML alongside plain text">
+                    <span class="tiny muted">Formatted HTML</span>
                     <input id="htmlBodyCheck" type="checkbox" class="toggle-switch" />
                   </label>
-                  <button id="saveComposerBtn" type="button" class="btn btn-secondary btn-xs">Save Now</button>
+                  <button id="saveComposerBtn" type="button" class="btn btn-secondary btn-xs">Save now</button>
                 </div>
               </div>
             </div>
 
-            <textarea id="emailBodyInput" rows="8" placeholder="{{ANREDE}}..."></textarea>
+            <label class="field" style="margin-bottom:0;">
+              <span>Message body</span>
+              <textarea id="emailBodyInput" rows="8" placeholder="Write your application email message…"></textarea>
+            </label>
 
             <details class="quiet-details" style="margin-top:8px;">
-              <summary class="muted tiny">+ Insert auto-fill fields ({{FIRMA}}, {{BERUF}}, greeting…)</summary>
-              <div class="var-chips" style="margin:8px 0 0;" aria-label="Insert template variable">
-                <button type="button" class="var-chip" data-var="{{ANREDE}}" title="Greeting (e.g. Sehr geehrte Damen und Herren,)">{{ANREDE}}</button>
-                <button type="button" class="var-chip" data-var="{{FIRMA}}" title="Company Name">{{FIRMA}}</button>
-                <button type="button" class="var-chip" data-var="{{BERUF}}" title="Job Title">{{BERUF}}</button>
-                <button type="button" class="var-chip" data-var="{{ORT}}" title="City">{{ORT}}</button>
-                <button type="button" class="var-chip" data-var="{{DATUM}}" title="Today's Date">{{DATUM}}</button>
-                <button type="button" class="var-chip" data-var="{{SENDER_NAME}}" title="Your Name">{{SENDER_NAME}}</button>
+              <summary class="muted tiny">Insert dynamic fields (company name, job, greeting…)</summary>
+              <div class="var-chips" style="margin:8px 0 0;" aria-label="Insert dynamic field">
+                <button type="button" class="var-chip" data-var="{{ANREDE}}" title="Personalized greeting">{{ANREDE}}</button>
+                <button type="button" class="var-chip" data-var="{{FIRMA}}" title="Company name">{{FIRMA}}</button>
+                <button type="button" class="var-chip" data-var="{{BERUF}}" title="Target job title">{{BERUF}}</button>
+                <button type="button" class="var-chip" data-var="{{ORT}}" title="Company city">{{ORT}}</button>
+                <button type="button" class="var-chip" data-var="{{DATUM}}" title="Today's date">{{DATUM}}</button>
+                <button type="button" class="var-chip" data-var="{{SENDER_NAME}}" title="Your full name">{{SENDER_NAME}}</button>
               </div>
             </details>
 
             <div id="inlineAttachStrip" class="inline-attach-strip" style="justify-content:space-between;">
               <div class="row-xs">
-                <label class="switch-label" title="Automatically attach your personalized Cover Letter PDF to every email">
+                <label class="switch-label" title="Automatically generate and attach your DIN 5008 PDF cover letter to every email">
                   <input id="autoPdfCheck" type="checkbox" class="toggle-switch" />
-                  <span class="tiny strong">Attach Cover Letter PDF</span>
+                  <span class="tiny strong">Attach cover letter PDF</span>
                 </label>
-                <button id="openAttachBtn" type="button" class="btn btn-secondary btn-xs">Files (0)</button>
+                <button id="openAttachBtn" type="button" class="btn btn-secondary btn-xs" title="Upload CV, certificates, or cover page PDFs">Files (0)</button>
               </div>
               <div id="inlineAttachChips" class="chip-list">
                 <span class="muted tiny">No extra files</span>
@@ -672,14 +746,14 @@
         <div id="sendQueueCard" class="card cockpit-card monitor-card">
           <div class="cockpit-head">
             <div class="row-xs">
-              <div class="step-label"><span class="step-num">3</span> Send List</div>
-              <span id="monitorStateBadge" class="state-badge">READY</span>
+              <div class="step-label"><span class="step-num">3</span> Send list</div>
+              <span id="monitorStateBadge" class="state-badge">Ready</span>
             </div>
             <div class="row-xs">
-              <button id="toggleMonitorOptsBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">Timing &amp; Schedule ▾</button>
-              <button id="sendOneBtn" type="button" class="btn btn-secondary btn-sm" title="Send only to the next 1 company so you can test">Test With 1</button>
+              <button id="toggleMonitorOptsBtn" type="button" class="btn btn-secondary btn-xs" aria-expanded="false" title="Configure wait delays, auto-breaks, skip rules, and scheduling">Timing &amp; schedule</button>
+              <button id="sendOneBtn" type="button" class="btn btn-secondary btn-sm" title="Send only to the next 1 recipient so you can test safely">Test with 1</button>
               <button id="stopBtn" type="button" class="btn btn-danger-tint btn-sm hidden" disabled>Stop</button>
-              <button id="sendAllBtn" type="button" class="btn btn-primary btn-sm">Send All Now</button>
+              <button id="sendAllBtn" type="button" class="btn btn-primary btn-sm">Send all</button>
             </div>
           </div>
 
@@ -687,43 +761,46 @@
             <div class="stack gap-xs">
               <div class="monitor-params" style="padding-bottom:0;">
                 <div class="param-group">
-                  <span class="label-cap">Wait (sec)</span>
-                  <input id="intervalInput" type="text" value="45" class="compact-input" title="Seconds between emails (e.g. 45 or 30-90 for natural timing)" />
-                  <span class="param-sep">|</span>
-                  <span class="label-cap">Max / Run</span>
-                  <input id="batchSizeInput" type="number" min="1" max="1000" value="50" class="compact-input" />
+                  <label class="filter-inline">
+                    <span class="label-cap" title="Seconds to wait between emails (use 30-90 for a random range)">Wait (sec)</span>
+                    <input id="intervalInput" type="text" value="45" class="compact-input" title="Seconds between emails or random range like 30-90" />
+                  </label>
+                  <label class="filter-inline">
+                    <span class="label-cap" title="Maximum emails sent in one batch">Max per run</span>
+                    <input id="batchSizeInput" type="number" min="1" max="1000" value="50" class="compact-input" />
+                  </label>
                 </div>
                 <div class="row-xs" style="flex-wrap:wrap;">
-                  <button id="openSkipModalBtn" type="button" class="btn btn-secondary btn-xs" title="Choose companies or domains to skip">Skip Rules</button>
-                  <button id="openHistoryBtn" type="button" class="btn btn-secondary btn-xs" title="View previously sent emails">Sent History (0)</button>
-                  <a href="/api/queue/export.csv" id="exportQueueBtn" class="btn btn-ghost btn-xs" title="Download this list as CSV">Download CSV</a>
-                  <button id="dedupQueueBtn" type="button" class="btn btn-ghost btn-xs" title="Remove duplicate emails and same-company duplicates">Remove Duplicates</button>
-                  <button id="retryFailedBtn" type="button" class="btn btn-secondary btn-xs hidden" title="Put failed emails back into pending">Retry Failed</button>
-                  <button id="purgeSentBtn" type="button" class="btn btn-ghost btn-xs">Clear Sent</button>
-                  <button id="clearQueueBtn" type="button" class="btn btn-danger-tint btn-xs">Clear All</button>
+                  <button id="openSkipModalBtn" type="button" class="btn btn-secondary btn-xs" title="Exclude already-contacted addresses or specific domains">Skip rules</button>
+                  <button id="openHistoryBtn" type="button" class="btn btn-secondary btn-xs" title="View previously sent applications">Sent history (0)</button>
+                  <a href="/api/queue/export.csv" id="exportQueueBtn" class="btn btn-secondary btn-xs" title="Download this list as CSV">Download CSV</a>
+                  <button id="dedupQueueBtn" type="button" class="btn btn-secondary btn-xs" title="Remove duplicate emails and duplicate companies">Remove duplicates</button>
+                  <button id="retryFailedBtn" type="button" class="btn btn-secondary btn-xs hidden" title="Put failed emails back into pending">Retry failed</button>
+                  <button id="purgeSentBtn" type="button" class="btn btn-secondary btn-xs">Clear sent</button>
+                  <button id="clearQueueBtn" type="button" class="btn btn-danger-tint btn-xs">Clear all</button>
                 </div>
               </div>
 
-              <div class="monitor-params" style="padding-top:6px;padding-bottom:0;border-top:1px solid var(--border);">
+              <div class="monitor-params" style="padding-top:8px;padding-bottom:0;border-top:1px solid var(--border);">
                 <div class="param-group">
-                  <label class="switch-label" title="Take an automatic break every N emails so Gmail stays safe">
-                    <span class="tiny muted strong">Auto-Break</span>
+                  <label class="switch-label" title="Pause automatically after N emails to protect Gmail sender reputation">
                     <input id="autoPauseCheck" type="checkbox" class="toggle-switch" />
+                    <span class="tiny muted strong">Auto-break</span>
                   </label>
                   <span class="muted tiny">every</span>
-                  <input id="autoPauseEveryInput" type="number" min="1" max="1000" value="50" class="compact-input" title="Emails before taking a break" />
+                  <input id="autoPauseEveryInput" type="number" min="1" max="1000" value="50" class="compact-input" aria-label="Emails before auto-break" />
                   <span class="muted tiny">for</span>
-                  <input id="autoPauseMinsInput" type="number" min="1" max="720" value="30" class="compact-input" title="Break length (minutes)" />
+                  <input id="autoPauseMinsInput" type="number" min="1" max="720" value="30" class="compact-input" aria-label="Auto-break minutes" />
                   <span class="muted tiny">min</span>
-                  <select id="autoPauseModeSelect" class="compact-select" title="Fixed or natural random ±25% break length">
+                  <select id="autoPauseModeSelect" class="compact-select" aria-label="Auto-break variance" title="Fixed duration or random ±25% break">
                     <option value="fixed">Fixed</option>
                     <option value="random">Random (±25%)</option>
                   </select>
                 </div>
                 <div class="param-group">
                   <span class="label-cap">Schedule</span>
-                  <input id="scheduleAtInput" type="datetime-local" class="compact-dt" title="Run automatically at chosen date/time" />
-                  <button id="scheduleBroadcastBtn" type="button" class="btn btn-emerald-tint btn-xs">Schedule Later</button>
+                  <input id="scheduleAtInput" type="datetime-local" class="compact-dt" aria-label="Schedule date and time" title="Run automatically at a future date and time" />
+                  <button id="scheduleBroadcastBtn" type="button" class="btn btn-secondary btn-xs">Schedule later</button>
                 </div>
               </div>
             </div>
@@ -731,17 +808,17 @@
 
           <div id="scheduleStatusStrip" class="schedule-banner hidden">
             <span id="scheduleStatusText">Scheduled</span>
-            <button id="cancelScheduleBtn" type="button" class="btn btn-danger-tint btn-xs">Cancel Schedule</button>
+            <button id="cancelScheduleBtn" type="button" class="btn btn-danger-tint btn-xs">Cancel schedule</button>
           </div>
 
           <div class="monitor-subbar">
             <div class="segmented segmented-sm">
-              <button type="button" class="seg-btn active" data-mon-pane="queue">To Send (<span id="cntPending">0</span>)</button>
-              <button type="button" class="seg-btn" data-mon-pane="log">Live Log</button>
+              <button type="button" class="seg-btn active" data-mon-pane="queue">To send (<span id="cntPending">0</span>)</button>
+              <button type="button" class="seg-btn" data-mon-pane="log">Activity log</button>
             </div>
             <div class="row-xs">
-              <span class="muted tiny"><span id="queueCountText" class="text-emerald strong">0</span> total · <span id="cntSent">0</span> sent · <span id="cntFailed">0</span> failed</span>
-              <label class="btn btn-secondary btn-xs file-btn" title="Import .db / .csv / .xlsx / .txt">+ Import
+              <span class="muted tiny"><span id="queueCountText" class="strong">0</span> total · <span id="cntSent">0</span> sent · <span id="cntFailed">0</span> failed</span>
+              <label class="btn btn-secondary btn-xs file-btn" title="Import .db, .csv, .xlsx, or .txt recipient file">Import file
                 <input id="queueImportInput" type="file" accept=".db,.sqlite,.sqlite3,.csv,.xlsx,.txt" hidden />
               </label>
             </div>
@@ -751,15 +828,15 @@
             <div id="progressBar" class="progress-fill" style="width: 0%"></div>
           </div>
 
-          <!-- Queue View (Full Width by Default) -->
+          <!-- Queue View -->
           <div id="queuePane" class="monitor-pane" style="flex:1;">
             <div class="quick-add-row">
-              <input id="quickAddInput" type="text" placeholder="Paste email(s) to add (comma or space separated)…" />
+              <input id="quickAddInput" type="text" aria-label="Add email addresses" placeholder="Paste email addresses (comma or space separated)…" />
               <button id="quickAddBtn" type="button" class="btn btn-secondary btn-xs">Add</button>
             </div>
-            <div class="queue-filter-row row-xs">
-              <input id="queueFilterInput" type="search" placeholder="Filter queue…" />
-              <div class="status-tabs" role="group" aria-label="Filter queue status">
+            <div id="queueFilterRow" class="queue-filter-row row-xs hidden">
+              <input id="queueFilterInput" type="search" aria-label="Filter send list" placeholder="Filter recipients…" />
+              <div class="status-tabs" role="group" aria-label="Filter send status">
                 <button type="button" class="st-chip active" data-qstatus="all">All</button>
                 <button type="button" class="st-chip" data-qstatus="pending">Pending</button>
                 <button type="button" class="st-chip" data-qstatus="sent">Sent</button>
@@ -767,7 +844,7 @@
               </div>
             </div>
 
-            <div id="queueList" class="queue-list" title="Click a row to preview, or drag &amp; drop a .db/.csv/.xlsx/.txt file here"></div>
+            <div id="queueList" class="queue-list" title="Click a row to preview, or drag and drop a .db/.csv/.xlsx/.txt file here"></div>
           </div>
 
           <!-- Log View (On Demand or While Sending) -->
@@ -787,49 +864,72 @@
 
     <!-- TAB: LEADS (Results + Detail Inspector) -->
     <section id="tab-leads" class="tab-panel">
-      <div class="leads-workspace">
+      <!-- First-time empty state when workspace has 0 companies -->
+      <div id="leadsEmptyOnboarding" class="onboarding-shell hidden">
+        <div class="card empty-state-card">
+          <div class="empty-illustration" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="12" y="10" width="28" height="44" rx="4" />
+              <rect x="40" y="24" width="12" height="30" rx="3" />
+              <line x1="20" y1="20" x2="32" y2="20" />
+              <line x1="20" y1="28" x2="32" y2="28" />
+              <line x1="20" y1="36" x2="28" y2="36" />
+              <circle cx="46" cy="14" r="6" />
+              <path d="M46 11v6M43 14h6" />
+            </svg>
+          </div>
+          <h1 class="page-title">Build your company list</h1>
+          <p class="onboarding-sub">No companies saved yet. Companies can be added automatically from job searches, imported from a file, or entered manually.</p>
+          <div class="onboarding-actions">
+            <button type="button" class="btn btn-primary" data-jump-tab="search">Find jobs</button>
+            <button id="emptyAddCompanyBtn" type="button" class="btn btn-secondary">Add a company manually</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="leadsWorkspace" class="leads-workspace">
         <div class="card cockpit-card">
           <div class="leads-toolbar">
             <div class="leads-stats">
-              <span id="statLeadsTotal" class="stat-pill">0 Leads</span>
-              <span id="statLeadsEmail" class="stat-pill">0 Emails</span>
-              <span id="statLeadsPhone" class="stat-pill">0 Phones</span>
+              <span id="statLeadsTotal" class="stat-pill">0 companies</span>
+              <span id="statLeadsEmail" class="stat-pill">0 emails</span>
+              <span id="statLeadsPhone" class="stat-pill">0 phones</span>
             </div>
             <div class="leads-filters">
-              <input id="leadsSearchInput" type="search" placeholder="Search leads…" />
-              <select id="leadsSourceFilter">
-                <option value="">All Sources</option>
+              <input id="leadsSearchInput" type="search" aria-label="Search companies" placeholder="Search companies…" />
+              <select id="leadsSourceFilter" aria-label="Filter by source">
+                <option value="">All sources</option>
                 <option value="jobsuche">Arbeitsagentur</option>
                 <option value="ausbildung">Ausbildung.de</option>
                 <option value="aubiplus">Aubi-Plus.de</option>
                 <option value="azubiyo">Azubiyo</option>
                 <option value="dasoertliche">Das Örtliche</option>
                 <option value="maps">Maps (OSM / GS)</option>
-                <option value="file">File Import</option>
-                <option value="manual">Manual / Crawl</option>
+                <option value="file">File import</option>
+                <option value="manual">Manual / crawl</option>
               </select>
-              <select id="leadsEmailFilter" title="Filter by email availability">
-                <option value="has">Has Email</option>
-                <option value="all">All Leads</option>
-                <option value="missing">Missing Email</option>
+              <select id="leadsEmailFilter" aria-label="Filter by email availability" title="Filter companies by whether an email is available">
+                <option value="has">Has email</option>
+                <option value="all">All companies</option>
+                <option value="missing">Missing email</option>
               </select>
             </div>
             <div class="row-xs">
-              <button id="openManualLeadBtn" type="button" class="btn btn-secondary btn-sm">+ Add Company</button>
-              <button id="queueSelectedLeadsBtn" type="button" class="btn btn-primary btn-sm">Add Selected to Send List</button>
-              <button id="toggleLeadsMoreBtn" type="button" class="btn btn-ghost btn-sm" aria-expanded="false">More Tools ▾</button>
+              <button id="openManualLeadBtn" type="button" class="btn btn-secondary btn-sm">Add company</button>
+              <button id="queueSelectedLeadsBtn" type="button" class="btn btn-primary btn-sm">Add selected to send list</button>
+              <button id="toggleLeadsMoreBtn" type="button" class="btn btn-secondary btn-sm" aria-expanded="false">More tools</button>
             </div>
           </div>
 
           <div id="leadsMorePanel" class="drawer-box hidden" style="margin-bottom:12px;">
             <div class="row-xs" style="flex-wrap:wrap;">
-              <label class="btn btn-secondary btn-xs file-btn">+ Import File
+              <label class="btn btn-secondary btn-xs file-btn">Import file
                 <input id="leadsImportInput" type="file" accept=".db,.sqlite,.sqlite3,.csv,.xlsx,.txt" hidden />
               </label>
               <a href="/api/leads/export.csv" class="btn btn-secondary btn-xs">Download CSV</a>
-              <button id="enrichLeadsBtn" type="button" class="btn btn-secondary btn-xs" title="Visit company websites to find missing emails">Find Missing Emails</button>
-              <button id="queueAllLeadsBtn" type="button" class="btn btn-emerald-tint btn-xs">Add All to Send List</button>
-              <button id="deleteSelectedLeadsBtn" type="button" class="btn btn-danger-tint btn-xs">Delete Selected</button>
+              <button id="enrichLeadsBtn" type="button" class="btn btn-secondary btn-xs" title="Visit company websites automatically to look up missing email addresses">Find missing emails</button>
+              <button id="queueAllLeadsBtn" type="button" class="btn btn-secondary btn-xs">Add all to send list</button>
+              <button id="deleteSelectedLeadsBtn" type="button" class="btn btn-danger-tint btn-xs">Delete selected</button>
             </div>
           </div>
 
@@ -837,9 +937,9 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th><input id="selectAllLeads" type="checkbox" /></th>
+                  <th><input id="selectAllLeads" type="checkbox" aria-label="Select all visible companies" /></th>
                   <th>Company</th>
-                  <th>Job / Category</th>
+                  <th>Role / category</th>
                   <th>Email</th>
                   <th>Phone</th>
                   <th>City</th>
@@ -853,7 +953,7 @@
 
         <!-- Right-hand Lead Inspector Panel -->
         <aside id="leadInspector" class="card cockpit-card inspector-card">
-          <div id="inspectorEmpty" class="queue-empty">Select a lead row to inspect contact details, copy info, or preview its PDF cover letter.</div>
+          <div id="inspectorEmpty" class="queue-empty">Select a company row to inspect contact details, copy info, or preview its PDF cover letter.</div>
           <div id="inspectorBody" class="stack gap-md hidden">
             <div class="inspector-head">
               <div id="inspMonogram" class="monogram">Z</div>
@@ -1036,26 +1136,26 @@
         <div id="lettersCardLeft" class="card cockpit-card stack gap-sm">
           <div class="cockpit-head">
             <div>
-              <h2>Your Cover Letter &amp; Profile</h2>
-              <p class="muted small">Fill in your details once — ZUGZWANG automatically creates a custom German PDF letter for every company.</p>
+              <h2>Cover letter and profile</h2>
+              <p class="muted small">Complete your details once to generate personalized German PDF applications.</p>
             </div>
             <div class="row-xs">
               <div class="segmented segmented-sm">
-                <button type="button" class="seg-btn active" data-letter-pane="editor">1. Letter Text</button>
-                <button type="button" class="seg-btn" data-letter-pane="profile">2. Your Info &amp; PDF Order</button>
+                <button type="button" class="seg-btn active" data-letter-pane="editor">Letter text</button>
+                <button type="button" class="seg-btn" data-letter-pane="profile">Profile &amp; PDF</button>
               </div>
-              <button id="mobJumpPreviewBtn" type="button" class="btn btn-secondary btn-xs mobile-only-btn">Preview ↓</button>
+              <button id="mobJumpPreviewBtn" type="button" class="btn btn-secondary btn-xs mobile-only-btn">Preview</button>
             </div>
           </div>
 
           <div id="lettersProfilePane" class="stack gap-sm hidden">
             <div class="grid-2">
               <label class="field">
-                <span>Full Name</span>
+                <span>Full name</span>
                 <input id="profNameInput" type="text" placeholder="Max Mustermann" />
               </label>
               <label class="field">
-                <span>Sender Email</span>
+                <span>Sender email</span>
                 <input id="profEmailInput" type="email" placeholder="max@domain.de" />
               </label>
               <label class="field">
@@ -1063,43 +1163,43 @@
                 <input id="profPhoneInput" type="text" placeholder="+49 170 1234567" />
               </label>
               <label class="field">
-                <span>Target Job Title ({{BERUF}})</span>
+                <span title="Automatically inserted wherever {{BERUF}} appears">Target job title</span>
                 <input id="profBerufInput" type="text" placeholder="Pflegefachkraft (m/w/d)" />
               </label>
               <label class="field">
-                <span>Street Address</span>
+                <span>Street address</span>
                 <input id="profAddrInput" type="text" placeholder="Beispielstraße 10" />
               </label>
               <label class="field">
-                <span>Postal &amp; City</span>
+                <span>Postal code &amp; city</span>
                 <input id="profCityInput" type="text" placeholder="10115 Berlin" />
               </label>
             </div>
 
             <div class="attach-slot">
               <div>
-                <div class="slot-title">Handwritten Signature (PNG / JPG)</div>
-                <div id="slotSignature" class="muted tiny">Optional — embedded into DIN 5008 PDFs</div>
+                <div class="slot-title">Handwritten signature (PNG / JPG)</div>
+                <div id="slotSignature" class="muted tiny">Optional — placed at the bottom of your PDF letter</div>
               </div>
               <div class="row-xs">
                 <img id="signatureThumb" class="sig-thumb-inline hidden" alt="Signature preview" />
-                <label class="btn btn-secondary btn-xs file-btn">Upload Signature
+                <label class="btn btn-secondary btn-xs file-btn">Upload signature
                   <input id="signatureUploadInput" type="file" accept=".png,.jpg,.jpeg" hidden />
                 </label>
-                <button id="clearSignatureBtn" type="button" class="btn btn-ghost btn-xs hidden" data-del-kind="signature">×</button>
+                <button id="clearSignatureBtn" type="button" class="btn btn-secondary btn-xs hidden" data-del-kind="signature" aria-label="Remove signature" title="Remove signature">×</button>
               </div>
             </div>
 
             <label class="field">
-              <span>How to Attach Your Application PDF</span>
+              <span>PDF attachment format</span>
               <select id="pdfExportModeSelect">
-                <option value="full">One Combined PDF (Cover Page + Cover Letter + CV + Certificates)</option>
-                <option value="letter_only">Cover Letter Only (+ attach CV &amp; Certificates separately)</option>
+                <option value="full">Combined portfolio PDF (Cover page + Letter + CV + Certificates)</option>
+                <option value="letter_only">Cover letter only (+ attach CV and certificates separately)</option>
               </select>
             </label>
 
             <div class="field">
-              <span>PDF Page Order (drag or use arrows)</span>
+              <span>PDF page order</span>
               <div id="docOrderList" class="doc-order-row"></div>
             </div>
           </div>
@@ -1108,14 +1208,14 @@
             <div class="cockpit-head" style="margin-bottom:0;">
               <span class="label-cap">Template</span>
               <div class="row-xs">
-                <button id="toggleFindReplaceBtn" type="button" class="btn btn-ghost btn-xs" title="Find & Replace in template">Find &amp; Replace</button>
-                <select id="letterStyleSelect" class="compact-select" title="Choose DIN 5008 PDF spacing & typography style">
+                <button id="toggleFindReplaceBtn" type="button" class="btn btn-secondary btn-xs" title="Find and replace text in your cover letter">Find &amp; replace</button>
+                <select id="letterStyleSelect" class="compact-select" aria-label="PDF layout style" title="Choose DIN 5008 PDF spacing and typography style">
                   <option value="classic">Style: Classic DIN</option>
-                  <option value="modern">Style: Modern Clean</option>
+                  <option value="modern">Style: Modern clean</option>
                   <option value="compact">Style: Compact</option>
                 </select>
-                <select id="letterPresetSelect" class="compact-select" title="Load role letter template">
-                  <option value="">Role Presets…</option>
+                <select id="letterPresetSelect" class="compact-select" aria-label="Starter role template" title="Load a sample letter for a common German role">
+                  <option value="">Role presets…</option>
                   <option value="pflege">Pflegefachkraft</option>
                   <option value="ausbildung">Ausbildung</option>
                   <option value="buero">Büro / Verwaltung</option>
@@ -1124,17 +1224,17 @@
             </div>
 
             <div id="findReplaceBar" class="find-replace-bar hidden">
-              <input id="frFindInput" type="text" placeholder="Find…" />
-              <input id="frReplaceInput" type="text" placeholder="Replace…" />
+              <input id="frFindInput" type="text" aria-label="Find text" placeholder="Find…" />
+              <input id="frReplaceInput" type="text" aria-label="Replace with" placeholder="Replace…" />
               <span id="frMatchCount" class="muted tiny" style="min-width:62px;"></span>
               <button id="frNextBtn" type="button" class="btn btn-secondary btn-xs">Next</button>
               <button id="frReplaceBtn" type="button" class="btn btn-secondary btn-xs">Replace</button>
-              <button id="frReplaceAllBtn" type="button" class="btn btn-emerald-tint btn-xs">Replace All</button>
-              <button id="frCloseBtn" type="button" class="btn btn-ghost btn-xs">✕</button>
+              <button id="frReplaceAllBtn" type="button" class="btn btn-secondary btn-xs">Replace all</button>
+              <button id="frCloseBtn" type="button" class="btn btn-secondary btn-xs" aria-label="Close find and replace">✕</button>
             </div>
 
             <details class="quiet-details">
-              <summary class="muted tiny">+ Insert auto-fill fields ({{FIRMA}}, {{ADRESSE}}, {{BERUF}}…)</summary>
+              <summary class="muted tiny">Advanced template variables ({{FIRMA}}, {{ADRESSE}}, {{BERUF}}…)</summary>
               <div class="var-chips" style="margin:8px 0 0;" aria-label="Insert letter placeholder">
                 <button type="button" class="var-chip" data-letter-var="{{SENDER_NAME}}">{{SENDER_NAME}}</button>
                 <button type="button" class="var-chip" data-letter-var="{{FIRMA}}">{{FIRMA}}</button>
@@ -1147,15 +1247,16 @@
             </details>
 
             <label class="field" style="margin-bottom:0;">
-              <textarea id="letterTemplateInput" rows="15"></textarea>
+              <span>Letter body</span>
+              <textarea id="letterTemplateInput" rows="14" placeholder="Write or paste your cover letter text…"></textarea>
             </label>
           </div>
 
           <div class="row-wrap gap-sm" style="justify-content:space-between;">
-            <button id="refreshPreviewBtn" type="button" class="btn btn-secondary btn-sm">Refresh Preview</button>
+            <button id="refreshPreviewBtn" type="button" class="btn btn-secondary btn-sm">Refresh preview</button>
             <div class="row-xs">
               <button id="saveLetterBtn" type="button" class="btn btn-secondary btn-sm">Save</button>
-              <button type="button" class="btn btn-primary btn-sm" data-jump-tab="send">Next: Send →</button>
+              <button type="button" class="btn btn-primary btn-sm" data-jump-tab="send">Continue to send</button>
             </div>
           </div>
         </div>
@@ -1163,29 +1264,66 @@
         <div id="lettersCardPreview" class="card cockpit-card pdf-preview-card">
           <div class="cockpit-head">
             <div>
-              <h2>Live PDF Preview</h2>
-              <p id="paperTargetSubtitle" class="muted small">See how your A4 German cover letter looks before sending.</p>
+              <h2>Live PDF preview</h2>
+              <p id="paperTargetSubtitle" class="muted small">Review your formatted A4 cover letter before sending.</p>
             </div>
             <div class="row-xs">
-              <select id="pdfLeadSelect" class="compact-select" title="Preview for specific recipient">
-                <option value="">Sample / First Lead</option>
+              <select id="pdfLeadSelect" class="compact-select" aria-label="Preview recipient" title="Preview personalized letter for a saved company">
+                <option value="">Sample preview</option>
               </select>
-              <div class="segmented segmented-sm">
+              <div class="segmented segmented-sm" role="group" aria-label="Preview mode">
                 <button type="button" class="seg-btn active" data-pdf-view="obsidian">Dark</button>
                 <button type="button" class="seg-btn" data-pdf-view="paper">Paper</button>
                 <button type="button" class="seg-btn" data-pdf-view="embed">PDF</button>
               </div>
-              <button id="copyLetterBtn" type="button" class="btn btn-secondary btn-sm">Copy</button>
-              <a id="openPdfLink" href="/api/letter/preview.pdf" target="_blank" class="btn btn-ghost btn-sm">Mappe PDF</a>
-              <a id="openLetterOnlyPdfLink" href="/api/letter/preview.pdf?letter_only=1" target="_blank" class="btn btn-ghost btn-sm">Letter PDF</a>
+              <button id="copyLetterBtn" type="button" class="btn btn-secondary btn-sm">Copy text</button>
+              <a id="openPdfLink" href="/api/letter/preview.pdf" target="_blank" class="btn btn-secondary btn-sm">Full PDF</a>
+              <a id="openLetterOnlyPdfLink" href="/api/letter/preview.pdf?letter_only=1" target="_blank" class="btn btn-secondary btn-sm">Letter PDF</a>
             </div>
           </div>
 
-          <div id="paperPreviewWrap" class="paper-stage paper-obsidian">
+          <!-- Empty state (no profile details yet) -->
+          <div id="previewEmptyState" class="preview-state-box hidden">
+            <div class="empty-illustration sm" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 6h14l10 10v24a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
+                <path d="M28 6v10h10" />
+                <line x1="18" y1="24" x2="30" y2="24" />
+                <line x1="18" y1="30" x2="26" y2="30" />
+              </svg>
+            </div>
+            <h3>Preview appears after profile details are completed</h3>
+            <p class="muted small">Add your full name and cover letter text to generate your personalized A4 DIN 5008 preview and PDF.</p>
+            <button id="emptyCompleteProfileBtn" type="button" class="btn btn-primary btn-sm">Complete profile details</button>
+          </div>
+
+          <!-- Loading state -->
+          <div id="previewLoadingState" class="preview-state-box hidden">
+            <div class="skeleton-sheet" aria-hidden="true">
+              <div class="skeleton-line short"></div>
+              <div class="skeleton-line med"></div>
+              <div class="skeleton-gap"></div>
+              <div class="skeleton-line"></div>
+              <div class="skeleton-line"></div>
+              <div class="skeleton-line med"></div>
+              <div class="skeleton-line"></div>
+              <div class="skeleton-line short"></div>
+            </div>
+            <p class="muted small" style="margin-top:12px;">Generating your A4 cover letter preview…</p>
+          </div>
+
+          <!-- Error state -->
+          <div id="previewErrorState" class="preview-state-box hidden">
+            <h3>Could not build preview</h3>
+            <p id="previewErrorMsg" class="muted small">The preview could not be generated right now.</p>
+            <button id="retryPreviewBtn" type="button" class="btn btn-primary btn-sm">Try again</button>
+          </div>
+
+          <div id="paperPreviewWrap" class="paper-stage paper-obsidian hidden">
             <div class="a4-sheet a4-obsidian">
               <div id="paperSenderHeader" class="a4-sender"></div>
               <div id="paperReturnLine" class="a4-return-line"></div>
-              <pre id="paperBody" class="a4-body">Loading preview…</pre>
+              <pre id="paperBody" class="a4-body"></pre>
               <div id="paperSigWrap" class="a4-sig-wrap hidden">
                 <img id="paperSigImg" alt="Handwritten signature" />
               </div>
@@ -1194,7 +1332,7 @@
 
           <div id="mobilePdfOpenBar" class="drawer-box hidden mobile-only-btn" style="justify-content:space-between;align-items:center;">
             <span class="muted small">Mobile browsers may crop embedded PDFs.</span>
-            <a id="mobilePdfOpenLink" href="/api/letter/preview.pdf" target="_blank" class="btn btn-primary btn-xs">Open Fullscreen PDF ↗</a>
+            <a id="mobilePdfOpenLink" href="/api/letter/preview.pdf" target="_blank" class="btn btn-primary btn-xs">Open fullscreen PDF</a>
           </div>
           <iframe id="pdfFrame" class="hidden" title="Cover Letter PDF Preview" src="about:blank"></iframe>
         </div>
@@ -1222,56 +1360,56 @@
           <div class="stack gap-md">
             <div class="card cockpit-card stack gap-sm">
               <div class="cockpit-head">
-                <div class="step-label"><span class="step-num">1</span> EMAIL SENDING &amp; ACCOUNTS</div>
+                <div class="step-label"><span class="step-num">1</span> Email sending and accounts</div>
                 <span class="muted tiny">Gmail · Brevo · SMTP</span>
               </div>
 
               <label class="field">
-                <span>How Extra Accounts Share Sending</span>
+                <span title="Rotation balances outgoing emails across multiple sender accounts automatically">Extra account rotation</span>
                 <select id="rotationModeSelect">
                   <option value="pairs">Pairs (2 emails per account before switching)</option>
-                  <option value="round_robin">One by One (rotate after every email)</option>
-                  <option value="fill_first">Fill First (use one account's daily limit, then next)</option>
-                  <option value="none">Main Account Only (no rotation)</option>
+                  <option value="round_robin">One by one (switch after every email)</option>
+                  <option value="fill_first">Fill first (finish one account's daily limit first)</option>
+                  <option value="none">Primary account only (no rotation)</option>
                 </select>
               </label>
 
               <div class="settings-action-list">
                 <button id="settingsOpenDeliveryBtn" type="button" class="setting-tile">
                   <span class="setting-tile-copy">
-                    <strong>Email Server / Provider</strong>
+                    <strong>Email server and provider</strong>
                     <small>Gmail App Password, Brevo (300/day free), or Resend</small>
                   </span>
-                  <span class="setting-tile-cta">Open →</span>
+                  <span class="setting-tile-cta">Open</span>
                 </button>
                 <button id="settingsOpenPoolBtn" type="button" class="setting-tile">
                   <span class="setting-tile-copy">
-                    <strong>Extra Sender Accounts</strong>
-                    <small>Add backup Gmail or email accounts to send more safely</small>
+                    <strong>Extra sender accounts</strong>
+                    <small>Add backup email accounts to send more applications safely</small>
                   </span>
-                  <span class="setting-tile-cta">Manage →</span>
+                  <span class="setting-tile-cta">Manage</span>
                 </button>
                 <button id="settingsOpenAttachBtn" type="button" class="setting-tile">
                   <span class="setting-tile-copy">
-                    <strong>Your Uploaded PDF Files</strong>
-                    <small>Cover Page (Deckblatt), CV (Lebenslauf), &amp; Certificates</small>
+                    <strong>Uploaded PDF documents</strong>
+                    <small>Cover page, CV (Lebenslauf), and certificates</small>
                   </span>
-                  <span class="setting-tile-cta">Files →</span>
+                  <span class="setting-tile-cta">Files</span>
                 </button>
               </div>
             </div>
 
             <div class="card cockpit-card stack gap-sm">
               <div class="cockpit-head">
-                <div class="step-label"><span class="step-num">2</span> WEBSITE EMAIL FINDER</div>
+                <div class="step-label"><span class="step-num">2</span> Website email finder</div>
                 <span class="muted tiny">Auto-saved</span>
               </div>
               <label class="field">
-                <span>Website Pages to Check for Emails (comma-separated)</span>
+                <span>Subpages to scan for contact emails (comma-separated)</span>
                 <textarea id="discoveryPathsInput" class="compact-textarea" rows="2" placeholder="impressum, kontakt, contact, karriere, jobs, bewerbung"></textarea>
               </label>
               <label class="field">
-                <span>Websites to Always Ignore</span>
+                <span>Websites to ignore during search</span>
                 <textarea id="domainBlacklistInput" class="compact-textarea" rows="2" placeholder="indeed.de, stepstone.de, monster.de"></textarea>
               </label>
             </div>
@@ -1280,8 +1418,8 @@
           <div class="stack gap-md">
             <div class="card cockpit-card stack gap-sm">
               <div class="cockpit-head">
-                <div class="step-label"><span class="step-num">3</span> SECURITY &amp; LICENSE</div>
-                <span id="licenseStateBadge" class="badge-status badge-pending">Trial Mode</span>
+                <div class="step-label"><span class="step-num">3</span> Security and license</div>
+                <span id="licenseStateBadge" class="badge-status badge-pending">Trial mode</span>
               </div>
 
               <div id="workspacePinSection" class="drawer-box stack gap-xs" style="padding:12px;">
@@ -1347,6 +1485,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.8.4"></script>
+  <script src="/app.js?v=1.9.0"></script>
 </body>
 </html>
