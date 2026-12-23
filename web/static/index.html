@@ -342,6 +342,58 @@
     </div>
   </div>
 
+  <!-- Active Processes Modal -->
+  <div id="jobsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="jobsModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="jobsModalTitle">Active Processes</h3>
+          <p class="muted tiny">Monitor or stop running searches, broadcasts, and scheduled campaigns.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="jobsModal">Close</button>
+      </div>
+      <div id="jobsModalList" class="queue-list" style="max-height:55vh;"></div>
+    </div>
+  </div>
+
+  <!-- Skip Rules & Exclusions Modal -->
+  <div id="skipModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="skipModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="skipModalTitle">Skip Rules &amp; Exclusions</h3>
+          <p class="muted tiny">Avoid re-emailing companies automatically across broadcasts.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="skipModal">Done</button>
+      </div>
+      <div class="stack gap-sm">
+        <label class="switch-label" style="justify-content:space-between;padding:8px 10px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;">
+          <span><strong>Auto-Skip Already Contacted</strong><br><small class="muted tiny">Skip emails already present in your Sent History when starting a broadcast.</small></span>
+          <input id="skipSentCheck" type="checkbox" class="toggle-switch" checked />
+        </label>
+        <label class="field">
+          <span>Sent History Scope</span>
+          <select id="skipScopeSelect">
+            <option value="all">All Sent History (Never email same address twice)</option>
+            <option value="beruf">Current Target Job / Beruf Only</option>
+          </select>
+        </label>
+        <label class="field">
+          <div class="row-xs" style="justify-content:space-between;">
+            <span>Manual Exclusion List (emails or domains, comma/newline separated)</span>
+            <label class="btn btn-secondary btn-xs file-btn">+ Upload .txt / .csv
+              <input id="skipFileInput" type="file" accept=".txt,.csv" hidden />
+            </label>
+          </div>
+          <textarea id="skipDomainsInput" rows="4" placeholder="hr@example.de, @blocked-company.de, competitor.com"></textarea>
+        </label>
+        <div class="row-end gap-sm">
+          <button id="saveSkipRulesBtn" type="button" class="btn btn-primary btn-sm">Save Skip Rules</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- App Shell -->
   <header class="topbar">
     <div class="topbar-inner">
@@ -379,6 +431,7 @@
       </nav>
 
       <div class="topbar-right">
+        <button id="activeJobsBtn" type="button" class="btn btn-ghost btn-xs" title="View running & scheduled tasks">Jobs (0)</button>
         <button id="themeToggleBtn" type="button" class="btn btn-ghost btn-xs theme-toggle-btn" title="Switch to Light Mode" aria-label="Toggle Light/Dark Mode">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         </button>
@@ -639,23 +692,54 @@
           </div>
 
           <div id="monitorOptionsPanel" class="drawer-box hidden">
-            <div class="monitor-params" style="padding-bottom:0;">
-              <div class="param-group">
-                <span class="label-cap">Delay (s)</span>
-                <input id="intervalInput" type="text" value="45" class="compact-input" title="Seconds between emails or min-max like 30-60" />
-                <span class="param-sep">|</span>
-                <span class="label-cap">Batch</span>
-                <input id="batchSizeInput" type="number" min="1" max="1000" value="50" class="compact-input" />
+            <div class="stack gap-xs">
+              <div class="monitor-params" style="padding-bottom:0;">
+                <div class="param-group">
+                  <span class="label-cap">Delay (s)</span>
+                  <input id="intervalInput" type="text" value="45" class="compact-input" title="Seconds between emails or random range like 30-90" />
+                  <span class="param-sep">|</span>
+                  <span class="label-cap">Batch</span>
+                  <input id="batchSizeInput" type="number" min="1" max="1000" value="50" class="compact-input" />
+                </div>
+                <div class="row-xs" style="flex-wrap:wrap;">
+                  <button id="openSkipModalBtn" type="button" class="btn btn-secondary btn-xs" title="Configure auto-skip & exclusion list">Skip Rules</button>
+                  <button id="openHistoryBtn" type="button" class="btn btn-secondary btn-xs" title="View previously sent outreach">History (0)</button>
+                  <a href="/api/queue/export.csv" id="exportQueueBtn" class="btn btn-ghost btn-xs" title="Export queue to CSV">Export</a>
+                  <button id="dedupQueueBtn" type="button" class="btn btn-ghost btn-xs" title="Remove exact & same-company duplicate recipients">Clean</button>
+                  <button id="retryFailedBtn" type="button" class="btn btn-secondary btn-xs hidden" title="Reset failed recipients back to pending">Retry Failed</button>
+                  <button id="purgeSentBtn" type="button" class="btn btn-ghost btn-xs">Purge Sent</button>
+                  <button id="clearQueueBtn" type="button" class="btn btn-danger-tint btn-xs">Clear</button>
+                </div>
               </div>
-              <div class="row-xs" style="flex-wrap:wrap;">
-                <button id="openHistoryBtn" type="button" class="btn btn-secondary btn-xs" title="View previously sent outreach">History (0)</button>
-                <a href="/api/queue/export.csv" id="exportQueueBtn" class="btn btn-ghost btn-xs" title="Export queue to CSV">Export</a>
-                <button id="dedupQueueBtn" type="button" class="btn btn-ghost btn-xs" title="Remove exact & same-company duplicate recipients">Clean</button>
-                <button id="retryFailedBtn" type="button" class="btn btn-secondary btn-xs hidden" title="Reset failed recipients back to pending">Retry Failed</button>
-                <button id="purgeSentBtn" type="button" class="btn btn-ghost btn-xs">Purge Sent</button>
-                <button id="clearQueueBtn" type="button" class="btn btn-danger-tint btn-xs">Clear</button>
+
+              <div class="monitor-params" style="padding-top:6px;padding-bottom:0;border-top:1px solid var(--border);">
+                <div class="param-group">
+                  <label class="switch-label" title="Pause automatically every N emails">
+                    <span class="tiny muted strong">Auto-Pause</span>
+                    <input id="autoPauseCheck" type="checkbox" class="toggle-switch" />
+                  </label>
+                  <span class="muted tiny">every</span>
+                  <input id="autoPauseEveryInput" type="number" min="1" max="1000" value="50" class="compact-input" title="Emails before pausing" />
+                  <span class="muted tiny">for</span>
+                  <input id="autoPauseMinsInput" type="number" min="1" max="720" value="30" class="compact-input" title="Pause duration (minutes)" />
+                  <span class="muted tiny">min</span>
+                  <select id="autoPauseModeSelect" class="compact-select" title="Fixed or random ±25% break duration">
+                    <option value="fixed">Fixed</option>
+                    <option value="random">Random (±25%)</option>
+                  </select>
+                </div>
+                <div class="param-group">
+                  <span class="label-cap">Schedule</span>
+                  <input id="scheduleAtInput" type="datetime-local" class="compact-dt" title="Run broadcast automatically at chosen date/time (even with tab closed)" />
+                  <button id="scheduleBroadcastBtn" type="button" class="btn btn-emerald-tint btn-xs">Schedule</button>
+                </div>
               </div>
             </div>
+          </div>
+
+          <div id="scheduleStatusStrip" class="schedule-banner hidden">
+            <span id="scheduleStatusText">Scheduled</span>
+            <button id="cancelScheduleBtn" type="button" class="btn btn-danger-tint btn-xs">Cancel Schedule</button>
           </div>
 
           <div class="monitor-subbar">
@@ -725,6 +809,7 @@
                 <option value="">All Sources</option>
                 <option value="jobsuche">Arbeitsagentur</option>
                 <option value="ausbildung">Ausbildung.de</option>
+                <option value="aubiplus">Aubi-Plus.de</option>
                 <option value="azubiyo">Azubiyo</option>
                 <option value="dasoertliche">Das Örtliche</option>
                 <option value="maps">Maps (OSM / GS)</option>
@@ -867,6 +952,14 @@
                 <strong>AUSBILDUNG.DE</strong>
                 <small>Apprenticeships &amp; dual</small>
               </button>
+              <button type="button" class="src-card" data-search-mode="aubiplus">
+                <div class="src-top">
+                  <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 7h7l-5.5 4.5 2 7L12 16l-6.5 4.5 2-7L2 9h7z"/></svg>
+                  <span class="src-check" aria-hidden="true">✓</span>
+                </div>
+                <strong>AUBI-PLUS.DE</strong>
+                <small>Apprenticeships &amp; dual</small>
+              </button>
               <button type="button" class="src-card" data-search-mode="azubiyo">
                 <div class="src-top">
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -891,6 +984,14 @@
                 <strong>MAPS DIRECTORY</strong>
                 <small>Gelbe Seiten &amp; OSM POIs</small>
               </button>
+              <button type="button" class="src-card" data-search-mode="multi">
+                <div class="src-top">
+                  <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
+                  <span class="src-check" aria-hidden="true">✓</span>
+                </div>
+                <strong>MULTI-SOURCE</strong>
+                <small>Combine portals + hint</small>
+              </button>
               <button type="button" class="src-card" data-search-mode="crawler">
                 <div class="src-top">
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
@@ -907,6 +1008,21 @@
               <div class="step-label"><span class="step-num">2</span> SEARCH CRITERIA</div>
               <span id="searchSourceDesc" class="muted tiny">Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.</span>
             </div>
+
+          <div id="multiSourceWrap" class="multi-src-bar hidden">
+            <div class="multi-src-checks">
+              <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="jobsuche" checked /><span>Arbeitsagentur</span></label>
+              <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="ausbildung" checked /><span>Ausbildung.de</span></label>
+              <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="aubiplus" checked /><span>Aubi-Plus.de</span></label>
+              <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="azubiyo" /><span>Azubiyo</span></label>
+              <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="dasoertliche" /><span>Das Örtliche</span></label>
+              <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="maps" /><span>Maps Directory</span></label>
+            </div>
+            <label class="field" style="margin:0;">
+              <span>Industry / Domain Hint (optional — prioritizes matching company websites &amp; emails)</span>
+              <input id="searchDomainHintInput" type="text" placeholder="e.g. pflege, klinik, altenheim, spedition" />
+            </label>
+          </div>
 
           <form id="jobSearchForm" class="search-grid">
             <label class="field">
@@ -1058,6 +1174,11 @@
               <span class="label-cap">Template</span>
               <div class="row-xs">
                 <button id="toggleFindReplaceBtn" type="button" class="btn btn-ghost btn-xs" title="Find & Replace in template">Find &amp; Replace</button>
+                <select id="letterStyleSelect" class="compact-select" title="Choose DIN 5008 PDF spacing & typography style">
+                  <option value="classic">Style: Classic DIN</option>
+                  <option value="modern">Style: Modern Clean</option>
+                  <option value="compact">Style: Compact</option>
+                </select>
                 <select id="letterPresetSelect" class="compact-select" title="Load role letter template">
                   <option value="">Role Presets…</option>
                   <option value="pflege">Pflegefachkraft</option>

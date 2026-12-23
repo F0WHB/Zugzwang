@@ -439,7 +439,7 @@ input:focus, select:focus, textarea:focus {
 /* Desktop Search Source Grid */
 .search-source-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
   gap: 9px;
 }
 .src-card {
@@ -573,6 +573,44 @@ input:focus, select:focus, textarea:focus {
   background: rgba(48, 209, 88, 0.12);
 }
 .state-badge.sending { color: var(--warn); background: rgba(255, 159, 10, 0.14); }
+.state-badge.paused { color: #64D2FF; background: rgba(100, 210, 255, 0.14); }
+.state-badge.scheduled { color: var(--emerald); background: rgba(48, 209, 88, 0.16); }
+
+.schedule-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(48, 209, 88, 0.10);
+  border: 1px solid rgba(48, 209, 88, 0.28);
+  font-size: 12px;
+}
+
+.multi-src-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+}
+
+.multi-src-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.compact-dt {
+  width: auto !important;
+  min-width: 175px;
+  padding: 4px 8px !important;
+  font-size: 11.5px !important;
+}
 
 .monitor-params { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; }
 .param-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

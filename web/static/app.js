@@ -301,6 +301,14 @@
     $("replyToInput").value = s.email_reply_to || "";
     $("intervalInput").value = s.email_interval || "45";
     $("batchSizeInput").value = s.batch_size || 50;
+    if ($("autoPauseCheck")) $("autoPauseCheck").checked = Boolean(s.auto_pause_enabled);
+    if ($("autoPauseEveryInput")) $("autoPauseEveryInput").value = s.auto_pause_every || 50;
+    if ($("autoPauseMinsInput")) $("autoPauseMinsInput").value = s.auto_pause_minutes || 30;
+    if ($("autoPauseModeSelect")) $("autoPauseModeSelect").value = s.auto_pause_mode || "fixed";
+    if ($("skipSentCheck")) $("skipSentCheck").checked = s.skip_sent_enabled !== false;
+    if ($("skipScopeSelect")) $("skipScopeSelect").value = s.skip_sent_scope || "all";
+    if ($("skipDomainsInput")) $("skipDomainsInput").value = s.skip_domains_text || "";
+    if ($("letterStyleSelect")) $("letterStyleSelect").value = s.letter_style || "classic";
 
     $("emailSubjectInput").value = s.email_subject || "";
     $("emailBodyInput").value = s.email_body || "";
@@ -443,6 +451,16 @@
       showRadius: true,
       endpoint: "/api/search-ausbildung",
     },
+    aubiplus: {
+      heading: "Aubi-Plus.de Apprenticeships",
+      desc: "Searches apprenticeships & dual studies on Aubi-Plus.de with radius geocoding and email discovery.",
+      kwLabel: "Ausbildung / Beruf *",
+      placeholder: "Pflegefachmann, Fachinformatiker…",
+      btn: "Search Aubi-Plus",
+      showOffer: false,
+      showRadius: true,
+      endpoint: "/api/search-aubiplus",
+    },
     azubiyo: {
       heading: "Azubiyo.de Apprenticeships",
       desc: "Searches Ausbildungsplätze & dual study programs on Azubiyo and extracts contact emails.",
@@ -473,6 +491,16 @@
       showRadius: false,
       endpoint: "/api/search-maps",
     },
+    multi: {
+      heading: "Multi-Source Search (Combined Portals)",
+      desc: "Searches all checked portals sequentially, deduplicates companies, and prioritizes matching industry domains.",
+      kwLabel: "Job / Ausbildung Keyword *",
+      placeholder: "Pflegefachmann, Bäckerei…",
+      btn: "Search Selected Sources",
+      showOffer: true,
+      showRadius: true,
+      endpoint: "/api/search-multi",
+    },
     crawler: {
       heading: "Website Email Extractor",
       desc: "Paste company domains or URLs to extract Impressum / Kontakt / Karriere emails directly.",
@@ -485,6 +513,7 @@
     const meta = SEARCH_MODE_META[m];
     document.querySelectorAll("[data-search-mode]").forEach((b) => b.classList.toggle("active", b.dataset.searchMode === m));
     const isCrawl = Boolean(meta.isCrawl);
+    $("multiSourceWrap")?.classList.toggle("hidden", m !== "multi");
     $("jobSearchForm")?.classList.toggle("hidden", isCrawl);
     $("crawlSitesForm")?.classList.toggle("hidden", !isCrawl);
     $("searchSourceHeading").textContent = meta.heading;
@@ -564,6 +593,14 @@
       email_interval: $("intervalInput").value.trim() || "45",
       email_rotation_mode: $("rotationModeSelect")?.value || "pairs",
       batch_size: parseInt($("batchSizeInput").value, 10) || 50,
+      auto_pause_enabled: Boolean($("autoPauseCheck")?.checked),
+      auto_pause_every: parseInt($("autoPauseEveryInput")?.value, 10) || 50,
+      auto_pause_minutes: parseInt($("autoPauseMinsInput")?.value, 10) || 30,
+      auto_pause_mode: $("autoPauseModeSelect")?.value || "fixed",
+      skip_sent_enabled: $("skipSentCheck") ? Boolean($("skipSentCheck").checked) : true,
+      skip_sent_scope: $("skipScopeSelect")?.value || "all",
+      skip_domains_text: $("skipDomainsInput")?.value || "",
+      letter_style: $("letterStyleSelect")?.value || "classic",
       email_subject: $("emailSubjectInput").value,
       email_body: $("emailBodyInput").value,
       email_body_html: $("htmlBodyCheck").checked,
@@ -840,23 +877,82 @@
     box.scrollTop = box.scrollHeight;
   }
 
+  function formatCountdown(secs) {
+    const s = Math.max(0, Math.floor(secs || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${rem}s`;
+    return `${rem}s`;
+  }
+
+  function renderActiveTasks(tasks) {
+    const list = tasks || [];
+    const btn = $("activeJobsBtn");
+    if (btn) {
+      btn.textContent = `Jobs (${list.length})`;
+      btn.classList.toggle("btn-emerald-tint", list.length > 0);
+      btn.classList.toggle("btn-ghost", list.length === 0);
+    }
+    const modalList = $("jobsModalList");
+    if (modalList) {
+      modalList.innerHTML = list.length
+        ? list.map((t) => `
+          <div class="queue-item" style="cursor:default;">
+            <div class="queue-main">
+              <div class="queue-email">${esc(t.label)}</div>
+              <div class="queue-meta">${esc((t.kind || "").toUpperCase())} · ${esc(t.started_at || "")}</div>
+            </div>
+            <button type="button" class="btn btn-danger-tint btn-xs" data-cancel-task="${esc(t.id)}">Stop</button>
+          </div>`).join("")
+        : `<div class="queue-empty">No background tasks or scheduled broadcasts active right now.</div>`;
+    }
+  }
+
   function updateBroadcastUI(st) {
     const running = Boolean(st.running);
+    const paused = Boolean(st.paused);
+    const sched = st.scheduled || null;
     $("sendAllBtn").disabled = running;
     $("sendOneBtn").disabled = running;
     $("stopBtn").disabled = !running;
     $("stopBtn").classList.toggle("hidden", !running);
-    $("monitorStateBadge").textContent = running ? "SENDING" : "READY";
-    $("monitorStateBadge").classList.toggle("sending", running);
+    const badge = $("monitorStateBadge");
+    if (running && paused) {
+      badge.textContent = "PAUSED";
+      badge.className = "state-badge paused";
+    } else if (running) {
+      badge.textContent = "SENDING";
+      badge.className = "state-badge sending";
+    } else if (sched) {
+      badge.textContent = "SCHEDULED";
+      badge.className = "state-badge scheduled";
+    } else {
+      badge.textContent = "READY";
+      badge.className = "state-badge";
+    }
+
+    const schedStrip = $("scheduleStatusStrip");
+    if (schedStrip) {
+      schedStrip.classList.toggle("hidden", !sched || running);
+      if (sched && $("scheduleStatusText")) {
+        $("scheduleStatusText").textContent = `Scheduled for ${sched.run_at_iso} (in ${formatCountdown(st.scheduled_in_sec)})`;
+      }
+    }
 
     const total = st.total || 0;
     const done = st.done || 0;
     const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
     $("progressBar").style.width = `${pct}%`;
 
-    $("broadcastSummary").textContent = running
-      ? `Sending… ${done}/${total} (${st.session_sent} sent, ${st.session_failed} failed)`
-      : `Idle · ${st.queue_pending} pending, ${st.queue_sent} sent, ${st.queue_failed} failed`;
+    $("broadcastSummary").textContent = running && paused
+      ? `Auto-pause resting (${formatCountdown(st.pause_remaining_sec)} left) · ${done}/${total}`
+      : running
+        ? `Sending… ${done}/${total} (${st.session_sent} sent, ${st.session_failed} failed)`
+        : `Idle · ${st.queue_pending} pending, ${st.queue_sent} sent, ${st.queue_failed} failed`;
+
+    renderActiveTasks(st.active_tasks || []);
 
     if (Array.isArray(st.logs) && st.logs.length) {
       appendLogEntries(st.logs);
@@ -871,6 +967,9 @@
         state.broadcastActive = true;
         clearTimeout(state.pollTimer);
         state.pollTimer = setTimeout(pollBroadcastStatus, 1000);
+      } else if (st.scheduled) {
+        clearTimeout(state.pollTimer);
+        state.pollTimer = setTimeout(pollBroadcastStatus, 5000);
       } else if (state.pollTimer || state.broadcastActive) {
         state.pollTimer = null;
         state.broadcastActive = false;
@@ -913,8 +1012,8 @@
     }
     if (data.status) {
       updateBroadcastUI(data.status);
-      if (data.status.running && !state.pollTimer) {
-        state.pollTimer = setTimeout(pollBroadcastStatus, 1000);
+      if ((data.status.running || data.status.scheduled) && !state.pollTimer) {
+        state.pollTimer = setTimeout(pollBroadcastStatus, data.status.running ? 1000 : 5000);
       }
     }
   }
@@ -1504,7 +1603,9 @@
       "fromNameInput", "replyToInput", "emailSubjectInput", "emailBodyInput",
       "intervalInput", "batchSizeInput", "autoPdfCheck", "htmlBodyCheck",
       "profNameInput", "profEmailInput", "profPhoneInput", "profBerufInput",
-      "profAddrInput", "profCityInput", "pdfExportModeSelect", "letterTemplateInput",
+      "profAddrInput", "profCityInput", "pdfExportModeSelect", "letterTemplateInput", "letterStyleSelect",
+      "autoPauseCheck", "autoPauseEveryInput", "autoPauseMinsInput", "autoPauseModeSelect",
+      "skipSentCheck", "skipScopeSelect", "skipDomainsInput",
       "quickAddInput", "queueFilterInput", "emailPresetSelect", "letterPresetSelect",
       "leadsSearchInput", "leadsSourceFilter", "leadsEmailFilter",
       "searchJobInput", "searchCityInput", "searchOfferSelect", "searchRadiusSelect", "searchMaxInput", "searchEmailOnlyCheck",
@@ -1520,7 +1621,7 @@
           renderAttachments();
           renderReadinessBar();
         }
-        if (id.startsWith("prof") || id === "letterTemplateInput" || id === "pdfExportModeSelect") {
+        if (id.startsWith("prof") || id === "letterTemplateInput" || id === "pdfExportModeSelect" || id === "letterStyleSelect") {
           clearTimeout(state.paperTimer);
           state.paperTimer = setTimeout(() => {
             if (document.querySelector("#tab-letters.active")) refreshPdfPreview();
@@ -2099,6 +2200,88 @@
       showToast(res.message || "Stopping…");
     });
 
+    // Schedule, Skip Rules & Active Processes
+    $("scheduleBroadcastBtn")?.addEventListener("click", async () => {
+      const dtVal = $("scheduleAtInput")?.value || "";
+      if (!dtVal) {
+        showToast("Choose a date and time first", true);
+        $("scheduleAtInput")?.focus();
+        return;
+      }
+      try {
+        await saveAllSettings(true, false, true);
+        const res = await api("/api/broadcast/schedule", {
+          json: {
+            run_at: dtVal,
+            batch_size: parseInt($("batchSizeInput").value, 10) || 0,
+          },
+        });
+        showToast(res.message || "Broadcast scheduled");
+        if (res.status) updateBroadcastUI(res.status);
+        clearTimeout(state.pollTimer);
+        state.pollTimer = setTimeout(pollBroadcastStatus, 3000);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("cancelScheduleBtn")?.addEventListener("click", async () => {
+      try {
+        const res = await api("/api/broadcast/schedule-cancel", { json: {} });
+        if (res.status) updateBroadcastUI(res.status);
+        showToast("Scheduled broadcast cancelled");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("openSkipModalBtn")?.addEventListener("click", () => openModal("skipModal"));
+    $("saveSkipRulesBtn")?.addEventListener("click", async () => {
+      try {
+        await saveAllSettings(false, false);
+        closeModal("skipModal");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+    $("skipFileInput")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const raw = await file.text();
+        const tokens = raw.split(/[\r\n,;]+/).map((s) => s.trim()).filter(Boolean);
+        const cur = ($("skipDomainsInput")?.value || "").trim();
+        const merged = Array.from(new Set([...(cur ? cur.split(/[\r\n,;]+/).map((s) => s.trim()).filter(Boolean) : []), ...tokens]));
+        if ($("skipDomainsInput")) $("skipDomainsInput").value = merged.join("\n");
+        showToast(`Loaded ${tokens.length} exclusion entries`);
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    $("activeJobsBtn")?.addEventListener("click", async () => {
+      try {
+        const res = await api("/api/jobs");
+        renderActiveTasks(res.tasks || []);
+        openModal("jobsModal");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("jobsModalList")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-cancel-task]");
+      if (!btn) return;
+      try {
+        const res = await api("/api/tasks/cancel", { json: { id: btn.dataset.cancelTask } });
+        renderActiveTasks(res.tasks || []);
+        await refreshState();
+        showToast("Task stopped");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
     // Leads & Inspector
     let leadsDebounce = null;
     $("leadsSearchInput").addEventListener("input", () => {
@@ -2542,9 +2725,24 @@
         const radVal = parseInt($("searchRadiusSelect").value, 10) || 25;
         const maxVal = parseInt($("searchMaxInput").value, 10) || 25;
         const meta = SEARCH_MODE_META[mode] || SEARCH_MODE_META.jobsuche;
-        const payload = mode === "jobsuche"
-          ? { job_title: kwVal, city: cityVal, offer_type: $("searchOfferSelect").value, radius: radVal, max_results: maxVal }
-          : { keyword: kwVal, city: cityVal, radius: radVal, max_results: maxVal, crawl_websites: true };
+        let payload;
+        if (mode === "multi") {
+          const picked = Array.from(document.querySelectorAll(".multi-src-cb:checked")).map((cb) => cb.value);
+          payload = {
+            sources: picked,
+            keyword: kwVal,
+            city: cityVal,
+            offer_type: $("searchOfferSelect").value,
+            radius: radVal,
+            max_results: maxVal,
+            crawl_websites: true,
+            domain_hint: $("searchDomainHintInput")?.value.trim() || "",
+          };
+        } else if (mode === "jobsuche") {
+          payload = { job_title: kwVal, city: cityVal, offer_type: $("searchOfferSelect").value, radius: radVal, max_results: maxVal };
+        } else {
+          payload = { keyword: kwVal, city: cityVal, radius: radVal, max_results: maxVal, crawl_websites: true };
+        }
         const res = await api(meta.endpoint, { json: payload });
         state.searchRenderLimit = 20;
         state.searchResults = res.leads || [];

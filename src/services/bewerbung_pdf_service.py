@@ -19,7 +19,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_JUSTIFY, TA_CENTER, TA_RIGHT
+from reportlab.lib.enums import TA_LEFT, TA_JUSTIFY, TA_CENTER, TA_RIGHT
 from reportlab.platypus.flowables import KeepTogether
 from reportlab.pdfgen import canvas
 
@@ -207,21 +207,32 @@ def render_letter_as_pdf_page(
             return personalized
 
     buffer = io.BytesIO()
+    pdf_cfg = dict(pdf_settings or load_pdf_styling_settings())
+    style_variant = str(pdf_cfg.get("style") or "classic").strip().lower()
+
+    if style_variant == "compact":
+        r_margin, l_margin, t_margin, b_margin = 7 * mm, 7 * mm, 6 * mm, 5 * mm
+        font_size, leading, alignment = 10, 12.5, TA_JUSTIFY
+        h1_size, h1_leading = 24, 28
+    elif style_variant == "modern":
+        r_margin, l_margin, t_margin, b_margin = 14 * mm, 14 * mm, 12 * mm, 8 * mm
+        font_size, leading, alignment = 10.5, 14.5, TA_LEFT
+        h1_size, h1_leading = 25, 29
+    else:
+        r_margin, l_margin, t_margin, b_margin = 10 * mm, 10 * mm, 8 * mm, 5 * mm
+        font_size, leading, alignment = 11, 14, TA_JUSTIFY
+        h1_size, h1_leading = 30, 34
 
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=10 * mm,
-        leftMargin=10 * mm,
-        topMargin=8 * mm,
-        bottomMargin=5 * mm,
+        rightMargin=r_margin,
+        leftMargin=l_margin,
+        topMargin=t_margin,
+        bottomMargin=b_margin,
     )
 
-    pdf_cfg = pdf_settings or load_pdf_styling_settings()
     font_name = pdf_cfg.get("font", "Helvetica")
-    font_size = 11
-    leading = 14
-    alignment = TA_JUSTIFY
 
     styles = getSampleStyleSheet()
     style_normal = styles["Normal"]
@@ -234,8 +245,8 @@ def render_letter_as_pdf_page(
         "H1",
         parent=style_normal,
         fontName=f"{font_name}-Bold" if font_name != "Times-Roman" else "Times-Bold",
-        fontSize=30,
-        leading=34,
+        fontSize=h1_size,
+        leading=h1_leading,
         spaceAfter=4,
         alignment=TA_CENTER,
     )

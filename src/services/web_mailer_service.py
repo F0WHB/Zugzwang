@@ -10,7 +10,9 @@ import asyncio
 import base64
 from collections import deque
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timezone
+import random
+import uuid
 from email import encoders
 from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
@@ -245,6 +247,10 @@ class WebMailerService:
         self._progress_total = 0
         self._progress_sent = 0
         self._progress_failed = 0
+        self._pause_until_ts: float = 0.0
+        self._active_tasks: dict[str, dict[str, Any]] = {}
+        self._task_cancel_events: dict[str, threading.Event] = {}
+        self._scheduler_stop = threading.Event()
         self._logs: deque[dict[str, Any]] = deque(maxlen=400)
         self._log_seq = 0
         self._export = ExportService()
@@ -265,6 +271,12 @@ class WebMailerService:
             if owner_email and not self._web_cfg.get("sender_email"):
                 self._web_cfg["sender_email"] = owner_email
             self._ensure_defaults()
+        self._scheduler_thread = threading.Thread(
+            target=self._run_schedule_watcher,
+            daemon=True,
+            name=f"WebScheduleWatcher-{self.workspace_id}",
+        )
+        self._scheduler_thread.start()
         self._log("INFO", f"ZUGZWANG Web Mailer v{APP_VERSION} (Build {APP_BUILD}) initialized")
 
     def workspace_ctx(self):
@@ -685,6 +697,14 @@ class WebMailerService:
                     "email_body_html": s.email_body_html,
                     "batch_size": int(self._web_cfg.get("batch_size", 50) or 50),
                     "auto_generate_pdf": bool(self._web_cfg.get("auto_generate_pdf", True)),
+                    "auto_pause_enabled": bool(self._web_cfg.get("auto_pause_enabled", False)),
+                    "auto_pause_every": max(1, int(self._web_cfg.get("auto_pause_every", 50) or 50)),
+                    "auto_pause_minutes": max(1, int(self._web_cfg.get("auto_pause_minutes", 30) or 30)),
+                    "auto_pause_mode": str(self._web_cfg.get("auto_pause_mode", "fixed") or "fixed"),
+                    "skip_sent_enabled": bool(self._web_cfg.get("skip_sent_enabled", True)),
+                    "skip_sent_scope": str(self._web_cfg.get("skip_sent_scope", "all") or "all"),
+                    "skip_domains_text": str(self._web_cfg.get("skip_domains_text", "") or ""),
+                    "letter_style": str(self._web_cfg.get("letter_style", "classic") or "classic"),
                     "bewerbung_export_mode": s.bewerbung_export_mode or "full",
                     "bewerbung_doc_order": s.bewerbung_doc_order or '["deckblatt", "anschreiben", "lebenslauf", "zeugnisse"]',
                     "letter_template": self._web_cfg.get("letter_template", _DEFAULT_LETTER_TEMPLATE),
@@ -743,13 +763,28 @@ class WebMailerService:
                 s.email_body_html = bool(data["email_body_html"])
 
             for key in (
-                "delivery_provider", "letter_template",
+                "delivery_provider", "letter_template", "letter_style",
                 "sender_name", "sender_email", "sender_phone",
                 "sender_address", "sender_city", "sender_beruf",
                 "discovery_paths", "domain_blacklist",
+                "auto_pause_mode", "skip_sent_scope", "skip_domains_text",
             ):
                 if key in data and data[key] is not None:
                     self._web_cfg[key] = str(data[key])
+            if "auto_pause_enabled" in data:
+                self._web_cfg["auto_pause_enabled"] = bool(data["auto_pause_enabled"])
+            if "skip_sent_enabled" in data:
+                self._web_cfg["skip_sent_enabled"] = bool(data["skip_sent_enabled"])
+            if "auto_pause_every" in data:
+                try:
+                    self._web_cfg["auto_pause_every"] = max(1, min(1000, int(data["auto_pause_every"])))
+                except Exception:
+                    pass
+            if "auto_pause_minutes" in data:
+                try:
+                    self._web_cfg["auto_pause_minutes"] = max(1, min(720, int(data["auto_pause_minutes"])))
+                except Exception:
+                    pass
             if "resend_api_key" in data and data["resend_api_key"] is not None:
                 raw_rk = str(data["resend_api_key"])
                 if raw_rk != _MASK_SENTINEL:
@@ -1492,6 +1527,12 @@ class WebMailerService:
                     ds = BeautifulSoup(dr.text, "html.parser")
                     jp = self._parse_jsonld_jobposting(ds)
                     company = jp.get("company") or ""
+                    if not company and ds.title and ds.title.string:
+                        m_co = re.search(r"\sbei\s+(.+?)(?:\s+in\s+.+)?$", ds.title.string.strip())
+                        if m_co:
+                            company = m_co.group(1).strip()
+                    if not company and ds.select_one("h2"):
+                        company = ds.select_one("h2").get_text(" ", strip=True)
                     title = jp.get("title") or (ds.select_one("h1").get_text(" ", strip=True) if ds.select_one("h1") else kw)
                     email = ""
                     mail_el = ds.select_one("a#t-link-email-contact, a[href^='mailto:']")
@@ -1615,6 +1656,12 @@ class WebMailerService:
                     ds = BeautifulSoup(dr.text, "html.parser")
                     jp = self._parse_jsonld_jobposting(ds)
                     company = jp.get("company") or ""
+                    if not company and ds.title and ds.title.string:
+                        m_co = re.search(r"\sbei\s+(.+?)(?:\s+in\s+.+)?$", ds.title.string.strip())
+                        if m_co:
+                            company = m_co.group(1).strip()
+                    if not company and ds.select_one("h2"):
+                        company = ds.select_one("h2").get_text(" ", strip=True)
                     title = jp.get("title") or (ds.select_one("h1").get_text(" ", strip=True) if ds.select_one("h1") else kw)
                     email = ""
                     mail_el = ds.select_one("a[href^='mailto:']")
@@ -1679,6 +1726,276 @@ class WebMailerService:
 
         records = asyncio.run(_runner())
         return self._finalize_search("Azubiyo", f"{kw} · {ci}".strip(" ·"), records, persist_limit=100)
+
+    def search_aubiplus(
+        self,
+        keyword: str,
+        city: str = "",
+        radius: int = 25,
+        max_results: int = 25,
+        crawl_websites: bool = True,
+    ) -> dict[str, Any]:
+        """Search Aubi-Plus.de apprenticeships over HTTP + Nominatim geocoding."""
+        kw = keyword.strip()
+        ci = city.strip()
+        limit = self._prepare_search_limit(kw, max_results, default_max=25, hard_cap=100)
+        rad = max(5, min(200, int(radius or 25)))
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+            "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
+        }
+
+        async def _runner() -> list[LeadRecord]:
+            async with httpx.AsyncClient(headers=headers, follow_redirects=True, verify=False, timeout=httpx.Timeout(7.5, connect=3.5)) as client:
+                lat_s, lon_s = "", ""
+                if ci:
+                    try:
+                        geo = await client.get(
+                            "https://nominatim.openstreetmap.org/search",
+                            params={"q": f"{ci}, Germany", "format": "json", "limit": 1},
+                        )
+                        if geo.status_code == 200:
+                            arr = geo.json()
+                            if arr:
+                                lat_s = f"{float(arr[0]['lat']):.4f}"
+                                lon_s = f"{float(arr[0]['lon']):.4f}"
+                    except Exception:
+                        pass
+
+                params_list: list[tuple[str, str]] = [
+                    ("mSuggest", kw),
+                    ("aSuggest", ci),
+                    ("fGeo", str(rad if ci else 0)),
+                    ("fLimit", str(min(max(limit, 20), 50))),
+                ]
+                if lat_s and lon_s:
+                    params_list.extend([("aSuggestLat", lat_s), ("aSuggestLon", lon_s)])
+
+                detail_urls: list[str] = []
+                seen_u: set[str] = set()
+                try:
+                    resp = await client.get("https://www.aubi-plus.de/suchmaschine/suche/", params=params_list)
+                    if resp.status_code < 400 and not self._looks_like_challenge(resp.text):
+                        soup = BeautifulSoup(resp.text, "html.parser")
+                        for a in soup.select('a[href*="/ausbildung/"], a[href*="/duales-studium/"]'):
+                            href = urljoin("https://www.aubi-plus.de", str(a.get("href") or "")).split("#")[0]
+                            if not re.search(r"-\d+/?$", href):
+                                continue
+                            if href not in seen_u:
+                                seen_u.add(href)
+                                detail_urls.append(href)
+                                if len(detail_urls) >= limit:
+                                    break
+                except Exception:
+                    pass
+
+                sem = asyncio.Semaphore(16)
+                site_cache: dict[str, asyncio.Task[dict[str, Any]]] = {}
+                deadline = time.monotonic() + 22.0
+
+                async def _parse_one(url: str) -> Optional[LeadRecord]:
+                    async with sem:
+                        try:
+                            dr = await client.get(url)
+                            if dr.status_code >= 400 or self._looks_like_challenge(dr.text):
+                                return None
+                        except Exception:
+                            return None
+                    ds = BeautifulSoup(dr.text, "html.parser")
+                    jp = self._parse_jsonld_jobposting(ds)
+                    company = jp.get("company") or ""
+                    if not company and ds.title and ds.title.string:
+                        m_co = re.search(r"\sbei\s+(.+?)(?:\s+in\s+.+)?$", ds.title.string.strip())
+                        if m_co:
+                            company = m_co.group(1).strip()
+                    if not company and ds.select_one("h2"):
+                        company = ds.select_one("h2").get_text(" ", strip=True)
+                    title = jp.get("title") or (ds.select_one("h1").get_text(" ", strip=True) if ds.select_one("h1") else kw)
+                    email = ""
+                    mail_el = ds.select_one("a[href^='mailto:']")
+                    if mail_el and mail_el.get("href"):
+                        cand = str(mail_el["href"]).replace("mailto:", "").split("?")[0].strip()
+                        if cand and "@" in cand and "aubi-plus.de" not in cand.lower():
+                            email = cand
+                    if not email:
+                        mails = [
+                            m for m in deduplicate_emails(extract_emails_from_html(dr.text))
+                            if not any(b in m.lower() for b in ("aubi-plus.de", "sentry", "usercentrics"))
+                        ]
+                        if mails:
+                            email = max(mails, key=_role_score)
+                    tel_el = ds.select_one("a[href^='tel:']")
+                    phone = tel_el.get_text(" ", strip=True) if tel_el else ""
+                    contact_person = extract_contact_person_from_html(dr.text)
+                    website = jp.get("company_url") or ""
+                    if "aubi-plus.de" in website.lower():
+                        website = ""
+                    if not website:
+                        for a in ds.select("a[href^='http']"):
+                            href = str(a.get("href") or "").strip()
+                            low = href.lower()
+                            if not any(b in low for b in (
+                                "aubi-plus.de", "facebook.", "instagram.", "linkedin.", "youtube.",
+                                "tiktok.", "twitter.", "x.com", "schema.org", "google.", "apple.", "spotify.",
+                            )):
+                                website = href
+                                break
+                    if not email and website and crawl_websites and time.monotonic() < deadline:
+                        crawled = await self._crawl_cached(client, sem, website, site_cache)
+                        if crawled["email"]:
+                            email = crawled["email"]
+                        if not contact_person and crawled["contact_person"]:
+                            contact_person = crawled["contact_person"]
+                    if not company and not email:
+                        return None
+                    return LeadRecord(
+                        source_type=SourceType.AUBIPLUS_DE,
+                        source_url=url,
+                        search_query=f"{kw} · {ci}".strip(" ·"),
+                        company_name=company or None,
+                        job_title=title or kw,
+                        email=email or None,
+                        phone=phone or None,
+                        website=normalize_website(website) if website else None,
+                        contact_person=contact_person or None,
+                        address=jp.get("street") or None,
+                        postal_code=jp.get("postal_code") or None,
+                        city=jp.get("city") or ci or None,
+                        country="Germany",
+                    ).normalize()
+
+                parsed = await asyncio.gather(*(_parse_one(u) for u in detail_urls))
+                return [r for r in parsed if r is not None]
+
+        tid, _cancel = self._start_task("search", f"Aubi-Plus: {kw}")
+        try:
+            records = asyncio.run(_runner())
+            return self._finalize_search("Aubi-Plus", f"{kw} · {ci}".strip(" ·"), records, persist_limit=100)
+        finally:
+            self._finish_task(tid)
+
+    def _start_task(self, kind: str, label: str) -> tuple[str, threading.Event]:
+        tid = f"{kind}-{uuid.uuid4().hex[:8]}"
+        cancel = threading.Event()
+        with self._lock:
+            self._active_tasks[tid] = {
+                "id": tid,
+                "kind": kind,
+                "label": label,
+                "started_at": datetime.now().strftime("%H:%M:%S"),
+            }
+            self._task_cancel_events[tid] = cancel
+        return tid, cancel
+
+    def _finish_task(self, tid: str) -> None:
+        with self._lock:
+            self._active_tasks.pop(tid, None)
+            self._task_cancel_events.pop(tid, None)
+
+    def list_active_tasks(self) -> list[dict[str, Any]]:
+        with self._lock:
+            tasks = list(self._active_tasks.values())
+            if self._broadcast_running:
+                tasks.insert(0, {
+                    "id": "broadcast",
+                    "kind": "broadcast",
+                    "label": (
+                        f"Auto-pause ({max(1, int((self._pause_until_ts - time.time()) // 60))}m left)"
+                        if self._pause_until_ts > time.time()
+                        else f"Broadcast ({self._progress_done}/{self._progress_total})"
+                    ),
+                    "started_at": "live",
+                })
+            sched = self._web_cfg.get("scheduled_broadcast")
+            if isinstance(sched, dict) and sched.get("run_at_ts"):
+                tasks.append({
+                    "id": "scheduled_broadcast",
+                    "kind": "schedule",
+                    "label": f"Scheduled Send ({sched.get('run_at_iso', '')})",
+                    "started_at": sched.get("run_at_iso", ""),
+                })
+            return tasks
+
+    def cancel_task(self, task_id: str) -> bool:
+        tid = (task_id or "").strip()
+        if tid == "broadcast":
+            self.stop_broadcast()
+            return True
+        if tid == "scheduled_broadcast":
+            self.cancel_scheduled_broadcast()
+            return True
+        with self._lock:
+            ev = self._task_cancel_events.get(tid)
+            if ev is not None:
+                ev.set()
+                self._active_tasks.pop(tid, None)
+                return True
+        return False
+
+    def search_multi(
+        self,
+        sources: list[str],
+        keyword: str,
+        city: str = "",
+        offer_type: str = "Arbeit",
+        radius: int = 25,
+        max_results: int = 25,
+        crawl_websites: bool = True,
+        domain_hint: str = "",
+    ) -> dict[str, Any]:
+        """Run selected search engines in sequence, merge, and prioritize optional domain hint."""
+        kw = keyword.strip()
+        ci = city.strip()
+        if not kw:
+            raise ValueError("Search keyword is required")
+        valid = [s for s in sources if s in ("jobsuche", "ausbildung", "aubiplus", "azubiyo", "dasoertliche", "maps")]
+        if not valid:
+            raise ValueError("Select at least one search source.")
+        per_limit = max(5, min(200, int(max_results or 25)))
+        tid, cancel_ev = self._start_task("search", f"Multi-search ({len(valid)}): {kw}")
+        combined: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+        hint_tokens = [t.strip().lower() for t in re.split(r"[\s,;]+", domain_hint or "") if t.strip()]
+        try:
+            for src in valid:
+                if cancel_ev.is_set():
+                    break
+                try:
+                    if src == "jobsuche":
+                        r = self.search_jobsuche(kw, ci, offer_type, per_limit, radius)
+                    elif src == "ausbildung":
+                        r = self.search_ausbildung(kw, ci, radius, per_limit, crawl_websites)
+                    elif src == "aubiplus":
+                        r = self.search_aubiplus(kw, ci, radius, per_limit, crawl_websites)
+                    elif src == "azubiyo":
+                        r = self.search_azubiyo(kw, ci, per_limit, crawl_websites)
+                    elif src == "dasoertliche":
+                        r = self.search_dasoertliche(kw, ci, per_limit, crawl_websites)
+                    else:
+                        r = self.search_maps(kw, ci, per_limit, crawl_websites)
+                    for item in r.get("leads") or []:
+                        lid = str(item.get("id") or "")
+                        if lid and lid in seen_ids:
+                            continue
+                        if lid:
+                            seen_ids.add(lid)
+                        combined.append(item)
+                except Exception as exc:
+                    self._log("WARNING", f"Source {src} error: {exc}")
+            if hint_tokens:
+                def _hint_score(it: dict[str, Any]) -> tuple[int, int]:
+                    blob = f"{it.get('email', '')} {it.get('website', '')} {it.get('company_name', '')}".lower()
+                    hit = 1 if any(h in blob for h in hint_tokens) else 0
+                    has_mail = 1 if it.get("email") else 0
+                    return (hit, has_mail)
+                combined.sort(key=_hint_score, reverse=True)
+            with self._lock:
+                self._web_cfg["last_search_results"] = combined[:250]
+                self._save_web_cfg()
+            found_emails = sum(1 for it in combined if it.get("email"))
+            return {"count": len(combined), "found_emails": found_emails, "leads": combined}
+        finally:
+            self._finish_task(tid)
 
     def search_maps(
         self,
@@ -2479,6 +2796,7 @@ class WebMailerService:
                     record=target_rec,
                     letter_text=letter_text,
                     output_dir=Path(tmp),
+                    pdf_settings={"style": str(self._web_cfg.get("letter_style", "classic") or "classic")},
                     signature_image_path=self._web_cfg.get("signature_image_path", ""),
                     allow_local_override=False,
                 )
@@ -2488,6 +2806,7 @@ class WebMailerService:
             letter_text,
             sender_name=self._web_cfg.get("sender_name", ""),
             signature_image_path=self._web_cfg.get("signature_image_path", ""),
+            pdf_settings={"style": str(self._web_cfg.get("letter_style", "classic") or "classic")},
             record=target_rec,
             allow_local_override=False,
         )
@@ -2535,6 +2854,7 @@ class WebMailerService:
                         letter_text,
                         sender_name=self._web_cfg.get("sender_name", ""),
                         signature_image_path=self._web_cfg.get("signature_image_path", ""),
+                        pdf_settings={"style": str(self._web_cfg.get("letter_style", "classic") or "classic")},
                         record=lead,
                         allow_local_override=False,
                     )
@@ -2548,6 +2868,7 @@ class WebMailerService:
                         record=lead,
                         letter_text=letter_text,
                         output_dir=tmp_dir,
+                        pdf_settings={"style": str(self._web_cfg.get("letter_style", "classic") or "classic")},
                         signature_image_path=self._web_cfg.get("signature_image_path", ""),
                         allow_local_override=False,
                     )
@@ -2573,8 +2894,15 @@ class WebMailerService:
             sent = sum(1 for q in self._queue if q.status == "sent")
             failed = sum(1 for q in self._queue if q.status == "failed")
             logs = [entry for entry in self._logs if entry["id"] > since_log_id]
+            pause_rem = max(0, int(self._pause_until_ts - time.time()))
+            sched = self._web_cfg.get("scheduled_broadcast")
+            sched_in = 0
+            if isinstance(sched, dict) and sched.get("run_at_ts"):
+                sched_in = max(0, int(float(sched["run_at_ts"]) - time.time()))
             return {
                 "running": self._broadcast_running,
+                "paused": pause_rem > 0 and self._broadcast_running,
+                "pause_remaining_sec": pause_rem,
                 "done": self._progress_done,
                 "total": self._progress_total,
                 "session_sent": self._progress_sent,
@@ -2582,8 +2910,120 @@ class WebMailerService:
                 "queue_pending": pending,
                 "queue_sent": sent,
                 "queue_failed": failed,
+                "scheduled": sched if isinstance(sched, dict) and sched.get("run_at_ts") else None,
+                "scheduled_in_sec": sched_in,
+                "active_tasks": self.list_active_tasks(),
                 "logs": logs,
             }
+
+    def _run_schedule_watcher(self) -> None:
+        while not self._scheduler_stop.wait(10.0):
+            try:
+                with self._lock:
+                    sched = self._web_cfg.get("scheduled_broadcast")
+                    if not isinstance(sched, dict) or not sched.get("run_at_ts"):
+                        continue
+                    due = time.time() >= float(sched["run_at_ts"])
+                    if not due or self._broadcast_running:
+                        continue
+                    batch_sz = int(sched.get("batch_size") or 0)
+                    self._web_cfg.pop("scheduled_broadcast", None)
+                    self._save_web_cfg()
+                with self.workspace_ctx():
+                    ok, msg = self.start_broadcast(send_one=False, batch_size=batch_sz)
+                    self._log("INFO" if ok else "WARNING", f"Scheduled broadcast trigger: {msg}")
+            except Exception as exc:
+                logger.debug("Schedule watcher iteration error: %s", exc)
+
+    def schedule_broadcast(self, run_at: str, batch_size: int = 0) -> tuple[bool, str, dict[str, Any]]:
+        raw = (run_at or "").strip()
+        if not raw:
+            return False, "Select a date and time to schedule.", self.get_broadcast_status()
+        try:
+            if raw.replace(".", "", 1).isdigit():
+                ts = float(raw)
+                dt = datetime.fromtimestamp(ts)
+            else:
+                norm = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+                dt = datetime.fromisoformat(norm)
+                ts = dt.timestamp()
+        except Exception:
+            return False, "Invalid schedule date/time format.", self.get_broadcast_status()
+
+        if ts <= time.time() + 10:
+            return False, "Choose a time at least 1 minute in the future.", self.get_broadcast_status()
+
+        with self._lock:
+            pending = [q for q in self._queue if q.status != "sent"]
+            if not pending:
+                return False, "Queue is empty — add recipients before scheduling.", self.get_broadcast_status()
+            if not self._has_ready_sender():
+                return False, "Configure SMTP credentials, Sender Pool, Resend, or Brevo first.", self.get_broadcast_status()
+            iso_disp = dt.strftime("%Y-%m-%d %H:%M")
+            self._web_cfg["scheduled_broadcast"] = {
+                "run_at_iso": iso_disp,
+                "run_at_ts": ts,
+                "batch_size": max(0, int(batch_size or 0)),
+            }
+            self._save_web_cfg()
+            self._log("INFO", f"Scheduled broadcast for {iso_disp} ({len(pending)} pending)")
+            return True, f"Scheduled for {iso_disp}", self.get_broadcast_status()
+
+    def cancel_scheduled_broadcast(self) -> dict[str, Any]:
+        with self._lock:
+            self._web_cfg.pop("scheduled_broadcast", None)
+            self._save_web_cfg()
+            self._log("INFO", "Cancelled scheduled broadcast")
+            return self.get_broadcast_status()
+
+    def _has_ready_sender(self) -> bool:
+        provider = self._web_cfg.get("delivery_provider", "smtp")
+        if provider == "resend":
+            return bool(self._decrypted_resend_key().strip())
+        if provider == "brevo":
+            return bool(self._decrypted_brevo_key().strip())
+        if config_manager.settings.email_smtp_user and self._decrypted_smtp_pass():
+            return True
+        return bool(get_active_pool(config_manager.settings.email_rotation_mode))
+
+    def _filter_skipped_targets(self, pending: list[QueueRecipient]) -> tuple[list[QueueRecipient], int]:
+        skip_sent = bool(self._web_cfg.get("skip_sent_enabled", True))
+        skip_scope = str(self._web_cfg.get("skip_sent_scope", "all") or "all")
+        current_beruf = (self._web_cfg.get("sender_beruf") or "").strip().lower()
+        sent_emails: set[str] = set()
+        if skip_sent:
+            for h in self._history:
+                em = str(h.get("email") or "").strip().lower()
+                if not em:
+                    continue
+                if skip_scope == "beruf" and current_beruf:
+                    h_job = str(h.get("job_title") or "").strip().lower()
+                    if h_job and h_job != current_beruf:
+                        continue
+                sent_emails.add(em)
+
+        raw_skip = str(self._web_cfg.get("skip_domains_text") or "")
+        skip_exact: set[str] = set()
+        skip_domains: set[str] = set()
+        for tok in re.split(r"[\s,;]+", raw_skip):
+            t = tok.strip().lower()
+            if not t:
+                continue
+            if "@" in t and not t.startswith("@"):
+                skip_exact.add(t)
+            else:
+                skip_domains.add(t.lstrip("@"))
+
+        kept: list[QueueRecipient] = []
+        skipped = 0
+        for rec in pending:
+            em_low = rec.email.strip().lower()
+            dom = em_low.split("@", 1)[1] if "@" in em_low else ""
+            if em_low in sent_emails or em_low in skip_exact or (dom and dom in skip_domains):
+                skipped += 1
+                continue
+            kept.append(rec)
+        return kept, skipped
 
     def start_broadcast(self, send_one: bool = False, batch_size: int = 0) -> tuple[bool, str]:
         with self._lock:
@@ -2606,6 +3046,13 @@ class WebMailerService:
                     if not get_active_pool(config_manager.settings.email_rotation_mode):
                         return False, "Configure SMTP credentials or a Sender Pool account first."
 
+            if not send_one:
+                pending, skipped_count = self._filter_skipped_targets(pending)
+                if not pending:
+                    return False, f"All {skipped_count} pending recipient(s) matched your Skip Rules / Sent History."
+                if skipped_count:
+                    self._log("INFO", f"Skip Rules excluded {skipped_count} recipient(s) before sending")
+
             if send_one:
                 targets = pending[:1]
             elif batch_size and batch_size > 0:
@@ -2619,6 +3066,7 @@ class WebMailerService:
                 targets = targets[:rem]
 
             self._stop_event.clear()
+            self._pause_until_ts = 0.0
             self._broadcast_running = True
             self._progress_done = 0
             self._progress_total = len(targets)
@@ -2627,7 +3075,7 @@ class WebMailerService:
 
             self._worker = threading.Thread(
                 target=self._run_broadcast_loop,
-                args=(targets,),
+                args=(targets, send_one),
                 daemon=True,
                 name="WebBroadcastWorker",
             )
@@ -2635,15 +3083,16 @@ class WebMailerService:
             return True, f"Started sending to {len(targets)} recipient(s)."
 
     def stop_broadcast(self) -> str:
+        self._pause_until_ts = 0.0
         self._stop_event.set()
         self._log("WARNING", "Stop requested by user — halting after active message")
         return "Stopping..."
 
-    def _run_broadcast_loop(self, targets: list[QueueRecipient]) -> None:
+    def _run_broadcast_loop(self, targets: list[QueueRecipient], send_one: bool = False) -> None:
         with self.workspace_ctx():
-            self._run_broadcast_loop_inner(targets)
+            self._run_broadcast_loop_inner(targets, send_one=send_one)
 
-    def _run_broadcast_loop_inner(self, targets: list[QueueRecipient]) -> None:
+    def _run_broadcast_loop_inner(self, targets: list[QueueRecipient], send_one: bool = False) -> None:
         s = config_manager.settings
         provider = self._web_cfg.get("delivery_provider", "smtp")
         rotation_mode = s.email_rotation_mode or "pairs"
@@ -2745,9 +3194,23 @@ class WebMailerService:
                     self._progress_done = idx + 1
 
                 if idx < len(targets) - 1 and not self._stop_event.is_set():
-                    delay = lo_s if lo_s == hi_s else (lo_s + (hi_s - lo_s) * 0.5)
-                    self._stop_event.wait(delay)
+                    auto_pause = bool(self._web_cfg.get("auto_pause_enabled", False)) and not send_one
+                    pause_every = max(1, int(self._web_cfg.get("auto_pause_every", 50) or 50))
+                    if auto_pause and ((idx + 1) % pause_every == 0):
+                        base_mins = max(1, int(self._web_cfg.get("auto_pause_minutes", 30) or 30))
+                        mode = str(self._web_cfg.get("auto_pause_mode", "fixed") or "fixed")
+                        pause_secs = float(base_mins * 60)
+                        if mode == "random":
+                            pause_secs *= random.uniform(0.75, 1.25)
+                        self._pause_until_ts = time.time() + pause_secs
+                        self._log("WARNING", f"Auto-pause active: resting ~{max(1, round(pause_secs / 60))} min after {idx + 1} emails")
+                        self._stop_event.wait(pause_secs)
+                        self._pause_until_ts = 0.0
+                    else:
+                        delay = lo_s if lo_s == hi_s else random.uniform(lo_s, hi_s)
+                        self._stop_event.wait(delay)
         finally:
+            self._pause_until_ts = 0.0
             with self._lock:
                 self._broadcast_running = False
             get_cloud_sync().flush(timeout=8.0)
@@ -3194,3 +3657,24 @@ def get_web_mailer_service(workspace_id: str = "default", owner_email: str = "")
             svc = WebMailerService(workspace_id=wid, data_dir=data_dir, owner_email=email_val)
             _SERVICES[key] = svc
         return svc
+
+
+def restore_scheduled_workspaces() -> int:
+    """Boot any workspace that has a persisted scheduled_broadcast on server startup."""
+    ensure_cloud_pulled()
+    base_dir = _default_base_app_data_dir()
+    booted = 0
+    for wid, cfg_path in [("default", base_dir / "web_settings.json")] + [
+        (p.parent.name, p) for p in (base_dir / "workspaces").glob("*/web_settings.json")
+    ]:
+        if not cfg_path.exists():
+            continue
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            sched = data.get("scheduled_broadcast")
+            if isinstance(sched, dict) and sched.get("run_at_ts"):
+                get_web_mailer_service(wid)
+                booted += 1
+        except Exception:
+            continue
+    return booted

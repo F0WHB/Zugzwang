@@ -42,6 +42,7 @@ from src.services.web_mailer_service import (  # noqa: E402
     has_registered_accounts,
     is_multiuser_enabled,
     register_user,
+    restore_scheduled_workspaces,
     sign_user_session,
     verify_user_session,
 )
@@ -458,6 +459,10 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, {"ok": True, **status})
                 return
 
+            if path == "/api/jobs":
+                self._send_json(HTTPStatus.OK, {"ok": True, "tasks": svc.list_active_tasks()})
+                return
+
             if path == "/api/history":
                 self._send_json(HTTPStatus.OK, {"ok": True, "history": svc.get_history()})
                 return
@@ -760,6 +765,32 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, {"ok": True, **res})
                 return
 
+            if path == "/api/search-aubiplus":
+                res = svc.search_aubiplus(
+                    keyword=str(data.get("keyword", "")),
+                    city=str(data.get("city", "")),
+                    radius=int(data.get("radius", 25) or 25),
+                    max_results=int(data.get("max_results", 25) or 25),
+                    crawl_websites=bool(data.get("crawl_websites", True)),
+                )
+                self._send_json(HTTPStatus.OK, {"ok": True, **res})
+                return
+
+            if path == "/api/search-multi":
+                sources = data.get("sources") or []
+                res = svc.search_multi(
+                    sources=[str(s) for s in sources],
+                    keyword=str(data.get("keyword", "")),
+                    city=str(data.get("city", "")),
+                    offer_type=str(data.get("offer_type", "Arbeit")),
+                    radius=int(data.get("radius", 25) or 25),
+                    max_results=int(data.get("max_results", 25) or 25),
+                    crawl_websites=bool(data.get("crawl_websites", True)),
+                    domain_hint=str(data.get("domain_hint", "")),
+                )
+                self._send_json(HTTPStatus.OK, {"ok": True, **res})
+                return
+
             if path == "/api/search-maps":
                 res = svc.search_maps(
                     keyword=str(data.get("keyword", "")),
@@ -793,6 +824,24 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
             if path == "/api/broadcast/stop":
                 msg = svc.stop_broadcast()
                 self._send_json(HTTPStatus.OK, {"ok": True, "message": msg})
+                return
+
+            if path == "/api/broadcast/schedule":
+                ok, msg, st = svc.schedule_broadcast(
+                    run_at=str(data.get("run_at", "")),
+                    batch_size=int(data.get("batch_size", 0) or 0),
+                )
+                self._send_json(HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST, {"ok": ok, "message": msg, "status": st})
+                return
+
+            if path == "/api/broadcast/schedule-cancel":
+                st = svc.cancel_scheduled_broadcast()
+                self._send_json(HTTPStatus.OK, {"ok": True, "status": st})
+                return
+
+            if path == "/api/tasks/cancel":
+                cancelled = svc.cancel_task(str(data.get("id", "")))
+                self._send_json(HTTPStatus.OK, {"ok": cancelled, "tasks": svc.list_active_tasks()})
                 return
 
             if path == "/api/preview-email":
@@ -883,6 +932,12 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
 
 def run_server(host: str | None = None, port: int | None = None) -> None:
     ensure_cloud_pulled()
+    try:
+        restored = restore_scheduled_workspaces()
+        if restored:
+            print(f"Restored {restored} scheduled workspace(s)", flush=True)
+    except Exception:
+        pass
     bind_host = host or os.environ.get("HOST", "0.0.0.0")
     bind_port = port if port is not None else int(os.environ.get("PORT", "7860"))
     ThreadingHTTPServer.allow_reuse_address = True
