@@ -554,6 +554,7 @@
     if (isCrawl) return;
     $("searchOfferWrap")?.classList.toggle("hidden", !meta.showOffer);
     $("searchRadiusWrap")?.classList.toggle("hidden", !meta.showRadius);
+    $("searchPublishedWrap")?.classList.toggle("hidden", m !== "jobsuche");
     $("searchKeywordLabel").textContent = meta.kwLabel;
     $("searchJobInput").placeholder = meta.placeholder;
     $("runSearchBtn").textContent = meta.btn;
@@ -2014,27 +2015,40 @@
       }
     });
 
+    function renderHistoryItems(items) {
+      const q = ($("historySearchInput")?.value || "").trim().toLowerCase();
+      const list = (items || []).filter((h) => {
+        if (!q) return true;
+        return `${h.email || ""} ${h.company_name || ""} ${h.job_title || ""} ${h.subject || ""}`.toLowerCase().includes(q);
+      });
+      $("historyList").innerHTML = list.length
+        ? list.map((h) => `
+          <div class="queue-item" style="cursor:default;">
+            <div class="queue-main">
+              <div class="queue-email">${esc(h.email)}</div>
+              <div class="queue-meta">${esc([h.company_name, h.job_title, h.subject].filter(Boolean).join(" · "))}</div>
+            </div>
+            <div class="row-xs">
+              <span class="badge-status badge-sent">${esc((h.provider || "smtp").toUpperCase())}</span>
+              <span class="muted tiny">${esc(h.sent_at || "")}</span>
+            </div>
+          </div>`).join("")
+        : `<div class="queue-empty">${items?.length ? "No applications match your filter." : "No sent outreach recorded yet."}</div>`;
+    }
+
     $("openHistoryBtn").addEventListener("click", async () => {
       try {
         const res = await api("/api/history");
-        const items = res.history || [];
-        $("historyList").innerHTML = items.length
-          ? items.map((h) => `
-            <div class="queue-item" style="cursor:default;">
-              <div class="queue-main">
-                <div class="queue-email">${esc(h.email)}</div>
-                <div class="queue-meta">${esc([h.company_name, h.job_title, h.subject].filter(Boolean).join(" · "))}</div>
-              </div>
-              <div class="row-xs">
-                <span class="badge-status badge-sent">${esc((h.provider || "smtp").toUpperCase())}</span>
-                <span class="muted tiny">${esc(h.sent_at || "")}</span>
-              </div>
-            </div>`).join("")
-          : `<div class="queue-empty">No sent outreach recorded yet.</div>`;
+        state.historyItems = res.history || [];
+        renderHistoryItems(state.historyItems);
         openModal("historyModal");
       } catch (err) {
         showToast(err.message, true);
       }
+    });
+
+    $("historySearchInput")?.addEventListener("input", () => {
+      renderHistoryItems(state.historyItems || []);
     });
 
     $("clearHistoryBtn").addEventListener("click", async () => {
@@ -2429,15 +2443,89 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const raw = await file.text();
-        const tokens = raw.split(/[\r\n,;]+/).map((s) => s.trim()).filter(Boolean);
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await api("/api/skip-rules/import", { method: "POST", body: fd });
+        const tokens = res.entries || [];
         const cur = ($("skipDomainsInput")?.value || "").trim();
         const merged = Array.from(new Set([...(cur ? cur.split(/[\r\n,;]+/).map((s) => s.trim()).filter(Boolean) : []), ...tokens]));
         if ($("skipDomainsInput")) $("skipDomainsInput").value = merged.join("\n");
-        showToast(`Loaded ${tokens.length} exclusion entries`);
+        showToast(`Loaded ${tokens.length} exclusion entries from ${file.name}`);
+      } catch (err) {
+        showToast(err.message, true);
       } finally {
         e.target.value = "";
       }
+    });
+
+    document.querySelectorAll("[data-fmt-tag]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ta = $("emailBodyInput");
+        if (!ta) return;
+        const tag = btn.dataset.fmtTag;
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+        const sel = ta.value.slice(start, end) || "text";
+        const wrapped = `<${tag}>${sel}</${tag}>`;
+        ta.value = ta.value.slice(0, start) + wrapped + ta.value.slice(end);
+        ta.focus();
+        ta.setSelectionRange(start + tag.length + 2, start + tag.length + 2 + sel.length);
+        if ($("htmlBodyCheck") && !$("htmlBodyCheck").checked) {
+          $("htmlBodyCheck").checked = true;
+          showToast("Formatted HTML enabled");
+        }
+        scheduleAutosave();
+      });
+    });
+
+    async function downloadDossiersZip(btn, ids = []) {
+      if (!hasLetterProfileReady()) {
+        showToast("Complete your profile name and cover letter first", true);
+        switchTab("letters");
+        return;
+      }
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Generating ZIP…";
+      try {
+        const resp = await fetch("/api/letter/export-zip", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ids,
+            filename_pattern: $("zipPatternInput")?.value.trim() || "Bewerbung_{{FIRMA}}",
+            letter_only: $("pdfExportModeSelect")?.value === "letter_only",
+          }),
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.error || "Failed to generate PDF pack");
+        }
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "ZUGZWANG_Bewerbungen.zip";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("Application PDF pack downloaded");
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    }
+
+    $("exportBatchZipBtn")?.addEventListener("click", () => {
+      const checked = Array.from(document.querySelectorAll(".lead-check:checked")).map((c) => c.value);
+      downloadDossiersZip($("exportBatchZipBtn"), checked);
+    });
+    $("lettersBatchZipBtn")?.addEventListener("click", () => {
+      downloadDossiersZip($("lettersBatchZipBtn"), []);
     });
 
     $("activeJobsBtn")?.addEventListener("click", async () => {
@@ -2870,19 +2958,58 @@
       }
     });
 
-    $("openManualLeadBtn").addEventListener("click", () => openModal("manualLeadModal"));
+    const resetManualRows = () => {
+      const wrap = $("manualRowsWrap");
+      if (!wrap) return;
+      const cards = wrap.querySelectorAll("[data-manual-row]");
+      cards.forEach((c, idx) => {
+        if (idx > 0) c.remove();
+        else c.querySelectorAll("input").forEach((inp) => { inp.value = ""; });
+      });
+    };
+
+    $("openManualLeadBtn").addEventListener("click", () => {
+      resetManualRows();
+      openModal("manualLeadModal");
+    });
+
+    $("addManualRowBtn")?.addEventListener("click", () => {
+      const wrap = $("manualRowsWrap");
+      const first = wrap?.querySelector("[data-manual-row]");
+      if (!wrap || !first) return;
+      const clone = first.cloneNode(true);
+      clone.querySelectorAll("input").forEach((inp) => {
+        inp.value = "";
+        inp.removeAttribute("required");
+      });
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "btn btn-danger-tint btn-xs";
+      removeBtn.style.marginTop = "10px";
+      removeBtn.textContent = "Remove row";
+      removeBtn.addEventListener("click", () => clone.remove());
+      clone.appendChild(removeBtn);
+      wrap.appendChild(clone);
+    });
+
     $("manualLeadForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      const payload = Object.fromEntries(fd.entries());
-      payload.also_queue = fd.get("also_queue") === "on";
+      const cards = Array.from(document.querySelectorAll("#manualRowsWrap [data-manual-row]"));
+      const rows = cards.map((card) => {
+        const row = {};
+        card.querySelectorAll("input[name]").forEach((inp) => {
+          row[inp.name] = inp.value.trim();
+        });
+        return row;
+      }).filter((r) => r.company_name || r.email);
+      const alsoQueue = Boolean(e.target.querySelector('input[name="also_queue"]')?.checked);
       try {
-        await api("/api/leads/manual", { json: payload });
-        e.target.reset();
+        const res = await api("/api/leads/manual-batch", { json: { rows, also_queue: alsoQueue } });
+        resetManualRows();
         closeModal("manualLeadModal");
         await refreshState();
         await loadLeads();
-        showToast("Lead saved");
+        showToast(`Saved ${res.count || rows.length} company(ies)`);
       } catch (err) {
         showToast(err.message, true);
       }
@@ -2923,7 +3050,8 @@
             domain_hint: $("searchDomainHintInput")?.value.trim() || "",
           };
         } else if (mode === "jobsuche") {
-          payload = { job_title: kwVal, city: cityVal, offer_type: $("searchOfferSelect").value, radius: radVal, max_results: maxVal };
+          const pubDays = parseInt($("searchPublishedSelect")?.value || "0", 10) || 0;
+          payload = { job_title: kwVal, city: cityVal, offer_type: $("searchOfferSelect").value, radius: radVal, max_results: maxVal, published_days: pubDays };
         } else {
           payload = { keyword: kwVal, city: cityVal, radius: radVal, max_results: maxVal, crawl_websites: true };
         }

@@ -22,6 +22,7 @@ from email.utils import formataddr
 import hashlib
 import hmac
 import html as html_lib
+import io
 import json
 import os
 from pathlib import Path
@@ -37,6 +38,7 @@ import threading
 import time
 from typing import Any, Optional
 from urllib.parse import quote, urljoin, urlparse
+import zipfile
 
 import httpx
 
@@ -1141,6 +1143,38 @@ class WebMailerService:
             self.queue_add_records([rec])
         return {"id": rec.id or rec.stable_id()}
 
+    def add_manual_leads_batch(self, rows: list[dict[str, Any]], also_queue: bool = False) -> dict[str, Any]:
+        records: list[LeadRecord] = []
+        for row in rows or []:
+            if not isinstance(row, dict):
+                continue
+            comp = str(row.get("company_name") or "").strip()
+            mail = str(row.get("email") or "").strip()
+            if not comp and not mail:
+                continue
+            rec = LeadRecord(
+                source_type=SourceType.MANUAL,
+                company_name=comp or None,
+                job_title=str(row.get("job_title") or "").strip() or None,
+                email=mail or None,
+                phone=str(row.get("phone") or "").strip() or None,
+                contact_person=str(row.get("contact_person") or "").strip() or None,
+                address=str(row.get("address") or "").strip() or None,
+                city=str(row.get("city") or "").strip() or None,
+                postal_code=str(row.get("postal_code") or "").strip() or None,
+                website=str(row.get("website") or "").strip() or None,
+            ).normalize()
+            records.append(rec)
+        if not records:
+            raise ValueError("Enter at least one company name or email address")
+        self._export.save_records_to_db(records, str(get_memory_db_path()))
+        self._sync_local(get_memory_db_path())
+        queued = 0
+        if also_queue:
+            queued = int(self.queue_add_records(records) or 0)
+        self._log("INFO", f"Saved {len(records)} manually entered company/companies")
+        return {"count": len(records), "queued": queued, "ids": [r.id or r.stable_id() for r in records]}
+
     def update_lead(self, payload: dict[str, Any]) -> dict[str, Any]:
         lead_id = str(payload.get("id") or "").strip()
         if not lead_id:
@@ -1224,6 +1258,7 @@ class WebMailerService:
         offer_type: str = "Arbeit",
         max_results: int = 30,
         radius: int = 25,
+        published_days: int = 0,
     ) -> dict[str, Any]:
         if not LicenseManager.can_extract():
             raise ValueError("Daily free trial search quota reached (20/day). Activate a ZUGZWANG License Key in Settings.")
@@ -1238,6 +1273,7 @@ class WebMailerService:
             source_type=SourceType.JOBSUCHE,
             offer_type=offer_type,
             radius=max(5, min(200, int(radius or 25))),
+            published_days=int(published_days) if int(published_days or 0) > 0 else None,
             max_results=req_limit,
         )
         client = JobsucheAPIClient()
@@ -2810,6 +2846,110 @@ class WebMailerService:
             record=target_rec,
             allow_local_override=False,
         )
+
+    def export_dossiers_zip(
+        self,
+        lead_ids: Optional[list[str]] = None,
+        filename_pattern: str = "Bewerbung_{{FIRMA}}",
+        letter_only: bool = False,
+    ) -> bytes:
+        self._sync_pdf_sender_db()
+        records = self._load_db_records()
+        id_set = {str(x).strip() for x in (lead_ids or []) if str(x).strip()}
+        targets = [r for r in records if (r.id or r.stable_id()) in id_set] if id_set else records[:50]
+        if not targets:
+            raise ValueError("No companies available to export")
+
+        pattern = (filename_pattern or "Bewerbung_{{FIRMA}}").strip() or "Bewerbung_{{FIRMA}}"
+        buf = io.BytesIO()
+        used_names: dict[str, int] = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for idx, rec in enumerate(targets[:100]):
+                    q_item = QueueRecipient(
+                        email=rec.email or "",
+                        company_name=rec.company_name or "",
+                        job_title=rec.job_title or "",
+                        contact_person=rec.contact_person or "",
+                        city=rec.city or "",
+                        postal_code=rec.postal_code or "",
+                        address=rec.address or "",
+                        lead_id=rec.id or rec.stable_id(),
+                    )
+                    letter_text = self._substitute_placeholders(
+                        self._web_cfg.get("letter_template", _DEFAULT_LETTER_TEMPLATE),
+                        q_item,
+                    )
+                    if not letter_only:
+                        out_dir = tmp_dir / f"item_{idx}"
+                        out_dir.mkdir(parents=True, exist_ok=True)
+                        paths = export_bewerbungsmappe(
+                            record=rec,
+                            letter_text=letter_text,
+                            output_dir=out_dir,
+                            pdf_settings={"style": str(self._web_cfg.get("letter_style", "classic") or "classic")},
+                            signature_image_path=self._web_cfg.get("signature_image_path", ""),
+                            allow_local_override=False,
+                        )
+                        pdf_bytes = paths[0].read_bytes() if paths and paths[0].exists() else render_letter_as_pdf_page(
+                            letter_text,
+                            sender_name=self._web_cfg.get("sender_name", ""),
+                            signature_image_path=self._web_cfg.get("signature_image_path", ""),
+                            pdf_settings={"style": str(self._web_cfg.get("letter_style", "classic") or "classic")},
+                            record=rec,
+                            allow_local_override=False,
+                        )
+                    else:
+                        pdf_bytes = render_letter_as_pdf_page(
+                            letter_text,
+                            sender_name=self._web_cfg.get("sender_name", ""),
+                            signature_image_path=self._web_cfg.get("signature_image_path", ""),
+                            pdf_settings={"style": str(self._web_cfg.get("letter_style", "classic") or "classic")},
+                            record=rec,
+                            allow_local_override=False,
+                        )
+
+                    raw_stem = self._substitute_placeholders(pattern, q_item)
+                    safe_stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", raw_stem).strip(" ._") or f"Bewerbung_{idx + 1}"
+                    if safe_stem.lower().endswith(".pdf"):
+                        safe_stem = safe_stem[:-4]
+                    count = used_names.get(safe_stem.lower(), 0) + 1
+                    used_names[safe_stem.lower()] = count
+                    final_name = f"{safe_stem}.pdf" if count == 1 else f"{safe_stem}_{count}.pdf"
+                    zf.writestr(final_name, pdf_bytes)
+        return buf.getvalue()
+
+    def parse_skip_file(self, filename: str, raw: bytes) -> list[str]:
+        ext = Path(filename or "").suffix.lower()
+        entries: list[str] = []
+        seen: set[str] = set()
+
+        def _collect_token(val: str) -> None:
+            for part in re.split(r"[\s,;]+", str(val or "").strip().lower()):
+                tok = part.strip("<>\"'()[]")
+                if not tok:
+                    continue
+                if "@" in tok or ("." in tok and not tok.startswith(".")):
+                    if tok not in seen:
+                        seen.add(tok)
+                        entries.append(tok)
+
+        if ext in (".xlsx", ".xlsm"):
+            import openpyxl
+            wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+            try:
+                for ws in wb.worksheets:
+                    for row in ws.iter_rows(values_only=True):
+                        for cell in row:
+                            if cell is not None:
+                                _collect_token(str(cell))
+            finally:
+                wb.close()
+        else:
+            text = raw.decode("utf-8", errors="ignore")
+            _collect_token(text)
+        return entries
 
     def _static_doc_paths(self) -> list[Path]:
         s = config_manager.settings

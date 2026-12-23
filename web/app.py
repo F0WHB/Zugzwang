@@ -636,6 +636,17 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, {"ok": True, **res})
                 return
 
+            if path == "/api/skip-rules/import":
+                ctype = self.headers.get("Content-Type", "")
+                fields, files = _parse_multipart(ctype, self._read_body())
+                upload = files.get("file")
+                if not upload:
+                    raise ValueError("Missing uploaded skip list file")
+                filename, raw = upload
+                entries = svc.parse_skip_file(filename, raw)
+                self._send_json(HTTPStatus.OK, {"ok": True, "entries": entries, "count": len(entries)})
+                return
+
             data = self._read_json()
 
             if path == "/api/settings":
@@ -725,6 +736,28 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, {"ok": True, **res})
                 return
 
+            if path == "/api/leads/manual-batch":
+                res = svc.add_manual_leads_batch(
+                    rows=data.get("rows") or [],
+                    also_queue=bool(data.get("also_queue", False)),
+                )
+                self._send_json(HTTPStatus.OK, {"ok": True, **res})
+                return
+
+            if path == "/api/letter/export-zip":
+                zip_bytes = svc.export_dossiers_zip(
+                    lead_ids=data.get("ids") or None,
+                    filename_pattern=str(data.get("filename_pattern") or "Bewerbung_{{FIRMA}}"),
+                    letter_only=bool(data.get("letter_only", False)),
+                )
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    "application/zip",
+                    zip_bytes,
+                    {"Content-Disposition": 'attachment; filename="ZUGZWANG_Bewerbungen.zip"'},
+                )
+                return
+
             if path == "/api/leads/update":
                 lead = svc.update_lead(data)
                 self._send_json(HTTPStatus.OK, {"ok": True, "lead": lead})
@@ -809,6 +842,7 @@ class ZugzwangWebHandler(BaseHTTPRequestHandler):
                     offer_type=str(data.get("offer_type", "Arbeit")),
                     max_results=int(data.get("max_results", 30) or 30),
                     radius=int(data.get("radius", 25) or 25),
+                    published_days=int(data.get("published_days", 0) or 0),
                 )
                 self._send_json(HTTPStatus.OK, {"ok": True, **res})
                 return

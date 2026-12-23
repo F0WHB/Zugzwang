@@ -84,6 +84,11 @@ def build_jobsuche_query(config: SearchConfig, page: int, page_size: int) -> Job
     if config.radius:
         params["umkreis"] = config.radius
 
+    if getattr(config, "published_days", None):
+        days = int(config.published_days)
+        if days > 0:
+            params["veroeffentlichtseit"] = min(100, days)
+
     query_string = urlencode(params, doseq=True)
     return JobsucheQuery(
         params=params,

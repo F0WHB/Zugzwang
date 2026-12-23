@@ -302,6 +302,7 @@ class SearchConfig:
     bypass_cache: bool = False
     extract_social_profiles: bool = False
     radius: int = 25  # Search radius in km (Jobsuche, Ausbildung, etc.)
+    published_days: Optional[int] = None  # Jobsuche freshness window (1, 7, 30 days)
     proxy: Optional[str] = None
     browser_engine: Optional[str] = None # Fallback to app default if None
     continue_from_previous: bool = False

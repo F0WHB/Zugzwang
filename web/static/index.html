@@ -27,7 +27,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=3.1.0" />
+  <link rel="stylesheet" href="/styles.css?v=3.2.0" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -96,15 +96,16 @@
     <div class="modal-card modal-lg">
       <div class="modal-head">
         <div>
-          <h3>Sent Outreach History</h3>
+          <h3>Sent outreach history</h3>
           <p class="muted small">Previously emailed contacts across sessions so you avoid duplicate applications.</p>
         </div>
         <div class="row-xs">
           <a href="/api/history/export.csv" class="btn btn-secondary btn-sm">Export CSV</a>
-          <button id="clearHistoryBtn" type="button" class="btn btn-danger-tint btn-sm">Clear History</button>
+          <button id="clearHistoryBtn" type="button" class="btn btn-danger-tint btn-sm">Clear history</button>
           <button type="button" class="btn btn-ghost btn-sm" data-close-modal="historyModal">Close</button>
         </div>
       </div>
+      <input id="historySearchInput" type="search" aria-label="Filter sent applications" placeholder="Filter by company, role, or email…" style="margin-bottom:10px;" />
       <div id="historyList" class="pool-list"></div>
     </div>
   </div>
@@ -288,58 +289,75 @@
     </div>
   </div>
 
-  <!-- Manual Lead Modal -->
+  <!-- Manual Lead Modal (Single or Multiple Companies) -->
   <div id="manualLeadModal" class="modal-backdrop hidden" aria-hidden="true">
-    <div class="modal-card">
+    <div class="modal-card modal-lg">
       <div class="modal-head">
         <div>
-          <h3>Add Lead</h3>
-          <p class="muted small">Save a contact to the database and optionally queue it right away.</p>
+          <h3 class="serif-title">Add companies manually</h3>
+          <p class="muted small">Add one or several employers at once. Empty contact person defaults automatically to Sehr geehrte Damen und Herren.</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" data-close-modal="manualLeadModal">Close</button>
       </div>
       <form id="manualLeadForm" class="stack gap-sm">
-        <div class="grid-2">
-          <label class="field">
-            <span>Company *</span>
-            <input name="company_name" type="text" required placeholder="Klinikum Musterstadt" />
-          </label>
-          <label class="field">
-            <span>Email *</span>
-            <input name="email" type="email" required placeholder="bewerbung@klinik.de" />
+        <div id="manualRowsWrap" class="stack gap-sm">
+          <div class="manual-row-card" data-manual-row>
+            <div class="grid-2">
+              <label class="field">
+                <span>Company *</span>
+                <input name="company_name" type="text" required placeholder="Klinikum Musterstadt" />
+              </label>
+              <label class="field">
+                <span>Email *</span>
+                <input name="email" type="email" required placeholder="bewerbung@klinik.de" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Contact person</span>
+                <input name="contact_person" type="text" placeholder="Frau Dr. Weber" />
+              </label>
+              <label class="field">
+                <span>Job title</span>
+                <input name="job_title" type="text" placeholder="Pflegefachkraft (m/w/d)" />
+              </label>
+            </div>
+            <div class="grid-3">
+              <label class="field">
+                <span>Street address</span>
+                <input name="address" type="text" placeholder="Musterstraße 12" />
+              </label>
+              <label class="field">
+                <span>Postal code</span>
+                <input name="postal_code" type="text" placeholder="10115" />
+              </label>
+              <label class="field">
+                <span>City</span>
+                <input name="city" type="text" placeholder="Berlin" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field" style="margin-bottom:0;">
+                <span>Phone</span>
+                <input name="phone" type="text" placeholder="+49 30 123456" />
+              </label>
+              <label class="field" style="margin-bottom:0;">
+                <span>Website</span>
+                <input name="website" type="text" placeholder="klinikum-muster.de" />
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="row-wrap gap-sm" style="justify-content:space-between;">
+          <button id="addManualRowBtn" type="button" class="btn btn-secondary btn-sm">+ Add another company</button>
+          <label class="checkbox-row">
+            <input name="also_queue" type="checkbox" checked />
+            <span>Add immediately to send list</span>
           </label>
         </div>
-        <div class="grid-2">
-          <label class="field">
-            <span>Contact Person</span>
-            <input name="contact_person" type="text" placeholder="Frau Dr. Weber" />
-          </label>
-          <label class="field">
-            <span>Job Title</span>
-            <input name="job_title" type="text" placeholder="Pflegefachkraft (m/w/d)" />
-          </label>
-        </div>
-        <div class="grid-3">
-          <label class="field">
-            <span>Street Address</span>
-            <input name="address" type="text" placeholder="Musterstraße 12" />
-          </label>
-          <label class="field">
-            <span>Postal Code</span>
-            <input name="postal_code" type="text" placeholder="10115" />
-          </label>
-          <label class="field">
-            <span>City</span>
-            <input name="city" type="text" placeholder="Berlin" />
-          </label>
-        </div>
-        <label class="checkbox-row">
-          <input name="also_queue" type="checkbox" checked />
-          <span>Add immediately to Send Queue</span>
-        </label>
         <div class="row-end gap-sm">
           <button type="button" class="btn btn-ghost" data-close-modal="manualLeadModal">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Lead</button>
+          <button type="submit" class="btn btn-primary">Save companies</button>
         </div>
       </form>
     </div>
@@ -384,8 +402,8 @@
         <label class="field">
           <div class="row-xs" style="justify-content:space-between;">
             <span>Manual Exclusion List (emails or domains, comma/newline separated)</span>
-            <label class="btn btn-secondary btn-xs file-btn">+ Upload .txt / .csv
-              <input id="skipFileInput" type="file" accept=".txt,.csv" hidden />
+            <label class="btn btn-secondary btn-xs file-btn">+ Upload .xlsx / .csv / .txt
+              <input id="skipFileInput" type="file" accept=".xlsx,.xlsm,.csv,.txt" hidden />
             </label>
           </div>
           <textarea id="skipDomainsInput" rows="4" placeholder="hr@example.de, @blocked-company.de, competitor.com"></textarea>
@@ -734,8 +752,13 @@
             </label>
 
             <details class="quiet-details" style="margin-top:8px;">
-              <summary class="muted tiny">Insert dynamic fields (company name, job, greeting…)</summary>
-              <div class="var-chips" style="margin:8px 0 0;" aria-label="Insert dynamic field">
+              <summary class="muted tiny">Formatting &amp; dynamic fields ({{FIRMA}}, {{BERUF}}, bold…)</summary>
+              <div class="fmt-toolbar">
+                <button type="button" class="btn btn-secondary btn-xs" data-fmt-tag="b" title="Make selected text bold"><strong>B</strong></button>
+                <button type="button" class="btn btn-secondary btn-xs" data-fmt-tag="i" title="Make selected text italic"><em>I</em></button>
+                <button type="button" class="btn btn-secondary btn-xs" data-fmt-tag="u" title="Underline selected text"><u>U</u></button>
+              </div>
+              <div class="var-chips" style="margin:6px 0 0;" aria-label="Insert dynamic field">
                 <button type="button" class="var-chip" data-var="{{ANREDE}}" title="Personalized greeting">{{ANREDE}}</button>
                 <button type="button" class="var-chip" data-var="{{FIRMA}}" title="Company name">{{FIRMA}}</button>
                 <button type="button" class="var-chip" data-var="{{BERUF}}" title="Target job title">{{BERUF}}</button>
@@ -943,6 +966,7 @@
                 <input id="leadsImportInput" type="file" accept=".db,.sqlite,.sqlite3,.csv,.xlsx,.txt" hidden />
               </label>
               <a href="/api/leads/export.csv" class="btn btn-secondary btn-xs">Download CSV</a>
+              <button id="exportBatchZipBtn" type="button" class="btn btn-secondary btn-xs" title="Generate and download tailored PDF applications (.zip) for selected or all companies">Download PDF pack (.zip)</button>
               <button id="enrichLeadsBtn" type="button" class="btn btn-secondary btn-xs" title="Visit company websites automatically to look up missing email addresses">Find missing emails</button>
               <button id="queueAllLeadsBtn" type="button" class="btn btn-secondary btn-xs">Add all to send list</button>
               <button id="deleteSelectedLeadsBtn" type="button" class="btn btn-danger-tint btn-xs">Delete selected</button>
@@ -1084,6 +1108,15 @@
                 <label class="filter-inline">
                   <span class="muted tiny">Max results:</span>
                   <input id="searchMaxInput" type="number" min="5" max="1000" value="30" class="compact-input" />
+                </label>
+                <label id="searchPublishedWrap" class="filter-inline">
+                  <span class="muted tiny">Published:</span>
+                  <select id="searchPublishedSelect" class="compact-select" aria-label="Listing freshness">
+                    <option value="0">Any time</option>
+                    <option value="1">Today</option>
+                    <option value="7">Last 7 days</option>
+                    <option value="30">Last 30 days</option>
+                  </select>
                 </label>
               </div>
             </details>
@@ -1255,6 +1288,17 @@
             <div class="field">
               <span>PDF page order</span>
               <div id="docOrderList" class="doc-order-row"></div>
+            </div>
+
+            <div class="drawer-box stack gap-xs">
+              <label class="field" style="margin-bottom:0;">
+                <span>Batch PDF output filename pattern</span>
+                <input id="zipPatternInput" type="text" value="Bewerbung_{{FIRMA}}" placeholder="Bewerbung_{{FIRMA}}" />
+              </label>
+              <div class="row-xs" style="justify-content:space-between;">
+                <span class="muted tiny">Downloads one personalized PDF per company inside a ZIP archive.</span>
+                <button id="lettersBatchZipBtn" type="button" class="btn btn-secondary btn-xs">Download batch (.zip)</button>
+              </div>
             </div>
           </div>
 
@@ -1540,6 +1584,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=3.1.0"></script>
+  <script src="/app.js?v=3.2.0"></script>
 </body>
 </html>

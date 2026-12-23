@@ -1846,6 +1846,20 @@ html[data-theme="light"] .toast {
   height: 64px;
 }
 
+.manual-row-card {
+  padding: 14px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.fmt-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .onboarding-shell {
   display: flex;
   justify-content: center;
