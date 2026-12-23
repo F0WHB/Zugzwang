@@ -404,23 +404,23 @@
       </div>
 
       <nav class="tabs" role="tablist">
-        <button type="button" class="tab" data-tab="dashboard">
+        <button type="button" class="tab active" data-tab="dashboard">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span class="tab-full">Dashboard</span><span class="tab-short">Home</span>
+          <span class="tab-full">Home</span><span class="tab-short">Home</span>
         </button>
         <button type="button" class="tab" data-tab="search">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <span class="tab-full">Search</span><span class="tab-short">Search</span>
+          <span class="tab-full">Find Jobs</span><span class="tab-short">Find</span>
         </button>
         <button type="button" class="tab" data-tab="leads">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span class="tab-full">Leads</span><span class="tab-short">Leads</span> <span id="leadsCountBadge" class="pill">0</span>
+          <span class="tab-full">Companies</span><span class="tab-short">List</span> <span id="leadsCountBadge" class="pill">0</span>
         </button>
         <button type="button" class="tab" data-tab="letters">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          <span class="tab-full">Letters</span><span class="tab-short">Letters</span>
+          <span class="tab-full">Cover Letter</span><span class="tab-short">Letter</span>
         </button>
-        <button type="button" class="tab active" data-tab="send">
+        <button type="button" class="tab" data-tab="send">
           <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4 20-7z"/></svg>
           <span class="tab-full">Send</span><span class="tab-short">Send</span>
         </button>
@@ -431,7 +431,8 @@
       </nav>
 
       <div class="topbar-right">
-        <button id="activeJobsBtn" type="button" class="btn btn-ghost btn-xs" title="View running & scheduled tasks">Jobs (0)</button>
+        <button id="startTourBtn" type="button" class="btn btn-emerald-tint btn-xs" title="Step-by-step walkthrough of how to use ZUGZWANG">? Guide</button>
+        <button id="activeJobsBtn" type="button" class="btn btn-ghost btn-xs" title="View running searches &amp; scheduled sends">Tasks (0)</button>
         <button id="themeToggleBtn" type="button" class="btn btn-ghost btn-xs theme-toggle-btn" title="Switch to Light Mode" aria-label="Toggle Light/Dark Mode">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         </button>
@@ -446,70 +447,71 @@
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
     <!-- TAB: DASHBOARD -->
-    <section id="tab-dashboard" class="tab-panel">
+    <section id="tab-dashboard" class="tab-panel active">
       <div class="stack gap-md">
         <div class="dash-head">
           <div>
-            <h2 class="dash-title">Dashboard</h2>
-            <p class="muted small">Overview of your workspace leads, active queue, and delivery capacity.</p>
+            <h2 class="dash-title">Welcome to ZUGZWANG</h2>
+            <p class="muted small">Apply to German companies in 4 simple steps: find companies, prepare your PDF cover letter, and send.</p>
           </div>
           <div class="row-xs">
-            <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="letters">Build Cover Letter</button>
-            <button type="button" class="btn btn-primary btn-sm" data-jump-tab="search">+ New Search</button>
+            <button id="dashTourBtn" type="button" class="btn btn-emerald-tint btn-sm">Start Quick Guide</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="letters">2. Write Cover Letter</button>
+            <button type="button" class="btn btn-primary btn-sm" data-jump-tab="search">1. Find Jobs &amp; Companies →</button>
           </div>
         </div>
 
-        <div class="card flow-strip">
+        <div id="dashFlowStrip" class="card flow-strip">
           <button type="button" class="flow-step" data-jump-tab="search">
             <span class="step-num">1</span>
-            <span class="flow-text"><strong>Find Companies</strong><span class="muted tiny" id="flowSearchMeta">Jobs, directory &amp; sites</span></span>
+            <span class="flow-text"><strong>Find Companies</strong><span class="muted tiny" id="flowSearchMeta">Job boards &amp; local firms</span></span>
           </button>
           <span class="flow-arrow">→</span>
           <button type="button" class="flow-step" data-jump-tab="leads">
             <span class="step-num">2</span>
-            <span class="flow-text"><strong>Review Leads</strong><span class="muted tiny" id="flowLeadsMeta">0 saved contacts</span></span>
+            <span class="flow-text"><strong>Check List &amp; Emails</strong><span class="muted tiny" id="flowLeadsMeta">0 saved companies</span></span>
           </button>
           <span class="flow-arrow">→</span>
           <button type="button" class="flow-step" data-jump-tab="letters">
             <span class="step-num">3</span>
-            <span class="flow-text"><strong>Prepare Letter</strong><span class="muted tiny" id="flowLetterMeta">DIN 5008 cover letter</span></span>
+            <span class="flow-text"><strong>Prepare Cover Letter</strong><span class="muted tiny" id="flowLetterMeta">Personalized PDF letter</span></span>
           </button>
           <span class="flow-arrow">→</span>
           <button type="button" class="flow-step" data-jump-tab="send">
             <span class="step-num">4</span>
-            <span class="flow-text"><strong>Send Applications</strong><span class="muted tiny" id="flowSendMeta">0 pending in queue</span></span>
+            <span class="flow-text"><strong>Send Applications</strong><span class="muted tiny" id="flowSendMeta">0 ready to send</span></span>
           </button>
         </div>
 
         <div class="kpi-grid">
           <div class="card kpi-card">
             <div class="cockpit-head" style="margin-bottom:0;">
-              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg><span class="label-cap">SAVED LEADS</span></span>
-              <span class="badge-status badge-sent">READY</span>
+              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg><span class="label-cap">SAVED COMPANIES</span></span>
+              <span class="badge-status badge-sent">SAVED</span>
             </div>
             <div id="dashTotalLeads" class="kpi-value">0</div>
             <div id="dashWithEmail" class="muted tiny">0 with email</div>
           </div>
           <div class="card kpi-card">
             <div class="cockpit-head" style="margin-bottom:0;">
-              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span class="label-cap">QUEUE PENDING</span></span>
-              <span class="badge-status badge-pending">LIVE</span>
+              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span class="label-cap">READY TO SEND</span></span>
+              <span class="badge-status badge-pending">WAITING</span>
             </div>
             <div id="dashQueuePending" class="kpi-value text-emerald">0</div>
             <div id="dashQueueStatus" class="muted tiny">0 sent · 0 failed</div>
           </div>
           <div class="card kpi-card">
             <div class="cockpit-head" style="margin-bottom:0;">
-              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="label-cap">OUTREACH HISTORY</span></span>
-              <span class="badge-status badge-sent">LOGGED</span>
+              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="label-cap">APPLICATIONS SENT</span></span>
+              <span class="badge-status badge-sent">TOTAL</span>
             </div>
             <div id="dashHistoryTotal" class="kpi-value">0</div>
-            <div class="muted tiny">Recorded across campaigns</div>
+            <div class="muted tiny">Emails sent so far</div>
           </div>
           <div class="card kpi-card">
             <div class="cockpit-head" style="margin-bottom:0;">
-              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2v6M12 16v6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M16 12h6"/></svg><span class="label-cap">SENDER POOL QUOTA</span></span>
-              <span class="badge-status badge-pending">POOL</span>
+              <span class="kpi-icon-title"><svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2v6M12 16v6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M16 12h6"/></svg><span class="label-cap">DAILY ACCOUNT LIMIT</span></span>
+              <span class="badge-status badge-pending">ACCOUNTS</span>
             </div>
             <div id="dashPoolUsage" class="kpi-value">0 / 0</div>
             <div id="dashPoolActive" class="muted tiny">0 active account(s)</div>
@@ -520,24 +522,24 @@
           <div class="card cockpit-card stack gap-sm">
             <div class="cockpit-head">
               <div>
-                <h2>Recent Searches &amp; Sources</h2>
-                <p class="muted small">Standalone workspace — independent from any desktop install.</p>
+                <h2>Your Searches &amp; Sources</h2>
+                <p class="muted small">Click a past search to run it again, or start a new one.</p>
               </div>
-              <button type="button" class="btn btn-primary btn-xs" data-jump-tab="search">+ New Search</button>
+              <button type="button" class="btn btn-primary btn-xs" data-jump-tab="search">+ Find Jobs</button>
             </div>
             <div id="dashSourcesList" class="chip-list"></div>
             <div id="dashSearchList" class="pool-list"></div>
             <div class="row-wrap gap-sm" style="margin-top:4px;">
-              <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="send">Open Send Cockpit</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="letters">Build Cover Letter PDF</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="send">Go to Send Page</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="letters">Edit Cover Letter</button>
             </div>
           </div>
 
           <div class="card cockpit-card stack gap-sm">
             <div class="cockpit-head">
               <div>
-                <h2>Activity Log &amp; Recent Outreach</h2>
-                <p class="muted small">Latest workspace events and delivered emails.</p>
+                <h2>Recent Activity &amp; Sent Emails</h2>
+                <p class="muted small">Live updates on searches and sent applications.</p>
               </div>
             </div>
             <div id="dashActivityLog" class="activity-box"></div>
@@ -548,15 +550,15 @@
     </section>
 
     <!-- TAB: SEND COCKPIT -->
-    <section id="tab-send" class="tab-panel active">
+    <section id="tab-send" class="tab-panel">
       <div id="sendReadinessBar" class="readiness-strip"></div>
       <div class="cockpit-grid">
-        <!-- LEFT COLUMN: 1 ZUGZWANG IDENTITY + 2 AUDIENCE & PAYLOAD -->
+        <!-- LEFT COLUMN: 1 EMAIL ACCOUNT + 2 MESSAGE -->
         <div class="stack gap-md">
           <!-- 1 SENDER ACCOUNT -->
-          <div class="card cockpit-card">
+          <div id="sendAccountCard" class="card cockpit-card">
             <div class="cockpit-head">
-              <div class="step-label"><span class="step-num">1</span> Sender Account</div>
+              <div class="step-label"><span class="step-num">1</span> Your Email Account</div>
               <div class="row-xs">
                 <span id="connDotWrap" class="conn-status"><span class="dot"></span> <span id="connStatusLabel">Ready</span></span>
                 <select id="quickProviderSelect" class="compact-select" title="Switch Mail Provider">
@@ -569,31 +571,32 @@
                   <option value="brevo">Brevo (300/day Free)</option>
                   <option value="resend">Resend</option>
                 </select>
-                <button id="toggleAccountPanelBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">Configure ▾</button>
+                <button id="toggleAccountPanelBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">More Options ▾</button>
               </div>
             </div>
 
             <div class="grid-2">
               <label class="field">
-                <span id="quickUserLabel">Email Address</span>
+                <span id="quickUserLabel">Your Email Address</span>
                 <input id="smtpUserInput" type="email" placeholder="you@gmail.com" />
               </label>
               <label class="field">
                 <span id="quickPassLabel">App Password</span>
                 <div class="pass-wrap">
-                  <input id="smtpPassInput" type="password" placeholder="•••• •••• •••• ••••" />
+                  <input id="smtpPassInput" type="password" placeholder="16-letter App Password" />
                   <button id="togglePassVisBtn" type="button" class="icon-inline-btn" title="Show/Hide">◉</button>
                 </div>
               </label>
             </div>
+            <p class="muted tiny" style="margin:6px 0 0;">Tip: For Gmail, use a 16-letter <strong>App Password</strong> (from Google Account → Security → App Passwords), not your normal login password.</p>
 
             <div id="accountAdvancedBar" class="drawer-box hidden">
               <div class="identity-bar" style="padding:0 0 8px;">
                 <strong id="providerSummaryText" class="mono tiny muted">SMTP.GMAIL.COM:587</strong>
                 <div class="row-xs">
-                  <button id="openPoolBtn" type="button" class="btn btn-emerald-tint btn-xs">Pool (0)</button>
-                  <button id="openDeliveryModalBtn" type="button" class="btn btn-secondary btn-xs">SMTP / Resend</button>
-                  <button id="testConnBtn" type="button" class="btn btn-secondary btn-xs">Test Connection</button>
+                  <button id="openPoolBtn" type="button" class="btn btn-emerald-tint btn-xs">Extra Accounts (0)</button>
+                  <button id="openDeliveryModalBtn" type="button" class="btn btn-secondary btn-xs">Server Settings</button>
+                  <button id="testConnBtn" type="button" class="btn btn-secondary btn-xs">Test Login</button>
                 </div>
               </div>
               <div id="identityMetaStrip" class="meta-strip" style="margin-top:0;padding-top:8px;">
@@ -606,9 +609,9 @@
           </div>
 
           <!-- 2 EMAIL MESSAGE -->
-          <div class="card cockpit-card">
+          <div id="sendComposerCard" class="card cockpit-card">
             <div class="cockpit-head">
-              <div class="step-label"><span class="step-num">2</span> Email Message</div>
+              <div class="step-label"><span class="step-num">2</span> Your Message &amp; PDF</div>
               <div class="row-xs">
                 <select id="emailPresetSelect" class="compact-select" title="Load a quick email template">
                   <option value="">Templates…</option>
@@ -617,19 +620,19 @@
                   <option value="kurz">Kurz &amp; Direkt</option>
                   <option value="followup">Follow-Up</option>
                 </select>
-                <button id="openAttachBtn" type="button" class="btn btn-secondary btn-xs">Files (0)</button>
-                <button id="previewEmailBtn" type="button" class="btn btn-secondary btn-xs" title="Preview personalized email">Preview</button>
+                <button id="openAttachBtn" type="button" class="btn btn-secondary btn-xs">Attachments (0)</button>
+                <button id="previewEmailBtn" type="button" class="btn btn-secondary btn-xs" title="See how this email looks before sending">Preview</button>
                 <button id="toggleComposerMoreBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">More ▾</button>
               </div>
             </div>
 
             <div class="grid-2">
               <label class="field">
-                <span>Your Name</span>
+                <span>Your Full Name</span>
                 <input id="fromNameInput" type="text" placeholder="Max Mustermann" />
               </label>
               <label class="field">
-                <span>Subject</span>
+                <span>Email Subject</span>
                 <input id="emailSubjectInput" type="text" placeholder="Bewerbung als {{BERUF}}" />
               </label>
             </div>
@@ -637,12 +640,12 @@
             <div id="composerMorePanel" class="drawer-box hidden">
               <div class="row-wrap gap-md" style="justify-content:space-between;">
                 <label class="field" style="flex:1 1 180px;margin-bottom:0;">
-                  <span>Reply-To Email</span>
+                  <span>Reply-To Email (optional)</span>
                   <input id="replyToInput" type="email" placeholder="reply@domain.com" />
                 </label>
                 <div class="row-sm" style="padding-top:14px;">
                   <label class="switch-label" title="Send formatted HTML email alongside plain text">
-                    <span class="tiny muted">HTML Email</span>
+                    <span class="tiny muted">Styled HTML Email</span>
                     <input id="htmlBodyCheck" type="checkbox" class="toggle-switch" />
                   </label>
                   <button id="saveComposerBtn" type="button" class="btn btn-secondary btn-xs">Save Now</button>
@@ -652,23 +655,24 @@
 
             <div class="payload-toolbar">
               <div class="var-chips" style="margin-bottom:0;" aria-label="Insert template variable">
-                <button type="button" class="var-chip" data-var="{{ANREDE}}">{{ANREDE}}</button>
-                <button type="button" class="var-chip" data-var="{{FIRMA}}">{{FIRMA}}</button>
-                <button type="button" class="var-chip" data-var="{{BERUF}}">{{BERUF}}</button>
-                <button type="button" class="var-chip" data-var="{{ORT}}">{{ORT}}</button>
-                <button type="button" class="var-chip" data-var="{{DATUM}}">{{DATUM}}</button>
-                <button type="button" class="var-chip" data-var="{{SENDER_NAME}}">{{SENDER_NAME}}</button>
+                <button type="button" class="var-chip" data-var="{{ANREDE}}" title="Greeting (e.g. Sehr geehrte Damen und Herren,)">{{ANREDE}}</button>
+                <button type="button" class="var-chip" data-var="{{FIRMA}}" title="Company Name">{{FIRMA}}</button>
+                <button type="button" class="var-chip" data-var="{{BERUF}}" title="Job Title">{{BERUF}}</button>
+                <button type="button" class="var-chip" data-var="{{ORT}}" title="City">{{ORT}}</button>
+                <button type="button" class="var-chip" data-var="{{DATUM}}" title="Today's Date">{{DATUM}}</button>
+                <button type="button" class="var-chip" data-var="{{SENDER_NAME}}" title="Your Name">{{SENDER_NAME}}</button>
               </div>
-              <label class="switch-label" title="Auto-attach personalized DIN 5008 PDF cover letter">
-                <span class="tiny muted">Auto-PDF</span>
+              <label class="switch-label" title="Automatically attach your personalized Cover Letter PDF to every email">
+                <span class="tiny muted">Attach PDF Letter</span>
                 <input id="autoPdfCheck" type="checkbox" class="toggle-switch" />
               </label>
             </div>
+            <p class="muted tiny" style="margin:-4px 0 8px;">Click any green tag above to insert it — each company's real name and job fills in automatically.</p>
 
             <textarea id="emailBodyInput" rows="8" placeholder="{{ANREDE}}..."></textarea>
 
             <div id="inlineAttachStrip" class="inline-attach-strip">
-              <span class="label-cap">Attached</span>
+              <span class="label-cap">Attachments</span>
               <div id="inlineAttachChips" class="chip-list">
                 <span class="muted tiny">No files attached</span>
               </div>
@@ -677,17 +681,17 @@
         </div>
 
         <!-- RIGHT COLUMN: 3 BROADCAST QUEUE -->
-        <div class="card cockpit-card monitor-card">
+        <div id="sendQueueCard" class="card cockpit-card monitor-card">
           <div class="cockpit-head">
             <div class="row-xs">
-              <div class="step-label"><span class="step-num">3</span> Send Queue</div>
+              <div class="step-label"><span class="step-num">3</span> Send List</div>
               <span id="monitorStateBadge" class="state-badge">READY</span>
             </div>
             <div class="row-xs">
-              <button id="toggleMonitorOptsBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">Options ▾</button>
-              <button id="sendOneBtn" type="button" class="btn btn-secondary btn-sm">Send One</button>
+              <button id="toggleMonitorOptsBtn" type="button" class="btn btn-ghost btn-xs" aria-expanded="false">Timing &amp; Schedule ▾</button>
+              <button id="sendOneBtn" type="button" class="btn btn-secondary btn-sm" title="Send only to the next 1 company so you can test">Test With 1</button>
               <button id="stopBtn" type="button" class="btn btn-danger-tint btn-sm hidden" disabled>Stop</button>
-              <button id="sendAllBtn" type="button" class="btn btn-primary btn-sm">Send All</button>
+              <button id="sendAllBtn" type="button" class="btn btn-primary btn-sm">Send All Now</button>
             </div>
           </div>
 
@@ -695,43 +699,43 @@
             <div class="stack gap-xs">
               <div class="monitor-params" style="padding-bottom:0;">
                 <div class="param-group">
-                  <span class="label-cap">Delay (s)</span>
-                  <input id="intervalInput" type="text" value="45" class="compact-input" title="Seconds between emails or random range like 30-90" />
+                  <span class="label-cap">Wait (sec)</span>
+                  <input id="intervalInput" type="text" value="45" class="compact-input" title="Seconds between emails (e.g. 45 or 30-90 for natural timing)" />
                   <span class="param-sep">|</span>
-                  <span class="label-cap">Batch</span>
+                  <span class="label-cap">Max / Run</span>
                   <input id="batchSizeInput" type="number" min="1" max="1000" value="50" class="compact-input" />
                 </div>
                 <div class="row-xs" style="flex-wrap:wrap;">
-                  <button id="openSkipModalBtn" type="button" class="btn btn-secondary btn-xs" title="Configure auto-skip & exclusion list">Skip Rules</button>
-                  <button id="openHistoryBtn" type="button" class="btn btn-secondary btn-xs" title="View previously sent outreach">History (0)</button>
-                  <a href="/api/queue/export.csv" id="exportQueueBtn" class="btn btn-ghost btn-xs" title="Export queue to CSV">Export</a>
-                  <button id="dedupQueueBtn" type="button" class="btn btn-ghost btn-xs" title="Remove exact & same-company duplicate recipients">Clean</button>
-                  <button id="retryFailedBtn" type="button" class="btn btn-secondary btn-xs hidden" title="Reset failed recipients back to pending">Retry Failed</button>
-                  <button id="purgeSentBtn" type="button" class="btn btn-ghost btn-xs">Purge Sent</button>
-                  <button id="clearQueueBtn" type="button" class="btn btn-danger-tint btn-xs">Clear</button>
+                  <button id="openSkipModalBtn" type="button" class="btn btn-secondary btn-xs" title="Choose companies or domains to skip">Skip Rules</button>
+                  <button id="openHistoryBtn" type="button" class="btn btn-secondary btn-xs" title="View previously sent emails">Sent History (0)</button>
+                  <a href="/api/queue/export.csv" id="exportQueueBtn" class="btn btn-ghost btn-xs" title="Download this list as CSV">Download CSV</a>
+                  <button id="dedupQueueBtn" type="button" class="btn btn-ghost btn-xs" title="Remove duplicate emails and same-company duplicates">Remove Duplicates</button>
+                  <button id="retryFailedBtn" type="button" class="btn btn-secondary btn-xs hidden" title="Put failed emails back into pending">Retry Failed</button>
+                  <button id="purgeSentBtn" type="button" class="btn btn-ghost btn-xs">Clear Sent</button>
+                  <button id="clearQueueBtn" type="button" class="btn btn-danger-tint btn-xs">Clear All</button>
                 </div>
               </div>
 
               <div class="monitor-params" style="padding-top:6px;padding-bottom:0;border-top:1px solid var(--border);">
                 <div class="param-group">
-                  <label class="switch-label" title="Pause automatically every N emails">
-                    <span class="tiny muted strong">Auto-Pause</span>
+                  <label class="switch-label" title="Take an automatic break every N emails so Gmail stays safe">
+                    <span class="tiny muted strong">Auto-Break</span>
                     <input id="autoPauseCheck" type="checkbox" class="toggle-switch" />
                   </label>
                   <span class="muted tiny">every</span>
-                  <input id="autoPauseEveryInput" type="number" min="1" max="1000" value="50" class="compact-input" title="Emails before pausing" />
+                  <input id="autoPauseEveryInput" type="number" min="1" max="1000" value="50" class="compact-input" title="Emails before taking a break" />
                   <span class="muted tiny">for</span>
-                  <input id="autoPauseMinsInput" type="number" min="1" max="720" value="30" class="compact-input" title="Pause duration (minutes)" />
+                  <input id="autoPauseMinsInput" type="number" min="1" max="720" value="30" class="compact-input" title="Break length (minutes)" />
                   <span class="muted tiny">min</span>
-                  <select id="autoPauseModeSelect" class="compact-select" title="Fixed or random ±25% break duration">
+                  <select id="autoPauseModeSelect" class="compact-select" title="Fixed or natural random ±25% break length">
                     <option value="fixed">Fixed</option>
                     <option value="random">Random (±25%)</option>
                   </select>
                 </div>
                 <div class="param-group">
                   <span class="label-cap">Schedule</span>
-                  <input id="scheduleAtInput" type="datetime-local" class="compact-dt" title="Run broadcast automatically at chosen date/time (even with tab closed)" />
-                  <button id="scheduleBroadcastBtn" type="button" class="btn btn-emerald-tint btn-xs">Schedule</button>
+                  <input id="scheduleAtInput" type="datetime-local" class="compact-dt" title="Run automatically at chosen date/time" />
+                  <button id="scheduleBroadcastBtn" type="button" class="btn btn-emerald-tint btn-xs">Schedule Later</button>
                 </div>
               </div>
             </div>
@@ -744,8 +748,8 @@
 
           <div class="monitor-subbar">
             <div class="segmented segmented-sm">
-              <button type="button" class="seg-btn active" data-mon-pane="queue">Queue (<span id="cntPending">0</span>)</button>
-              <button type="button" class="seg-btn" data-mon-pane="log">Activity Log</button>
+              <button type="button" class="seg-btn active" data-mon-pane="queue">To Send (<span id="cntPending">0</span>)</button>
+              <button type="button" class="seg-btn" data-mon-pane="log">Live Log</button>
             </div>
             <div class="row-xs">
               <span class="muted tiny"><span id="queueCountText" class="text-emerald strong">0</span> total · <span id="cntSent">0</span> sent · <span id="cntFailed">0</span> failed</span>
@@ -823,20 +827,20 @@
               </select>
             </div>
             <div class="row-xs">
-              <button id="openManualLeadBtn" type="button" class="btn btn-secondary btn-sm">+ Add</button>
-              <button id="queueSelectedLeadsBtn" type="button" class="btn btn-primary btn-sm">Queue Selected</button>
-              <button id="toggleLeadsMoreBtn" type="button" class="btn btn-ghost btn-sm" aria-expanded="false">More ▾</button>
+              <button id="openManualLeadBtn" type="button" class="btn btn-secondary btn-sm">+ Add Company</button>
+              <button id="queueSelectedLeadsBtn" type="button" class="btn btn-primary btn-sm">Add Selected to Send List</button>
+              <button id="toggleLeadsMoreBtn" type="button" class="btn btn-ghost btn-sm" aria-expanded="false">More Tools ▾</button>
             </div>
           </div>
 
           <div id="leadsMorePanel" class="drawer-box hidden" style="margin-bottom:12px;">
             <div class="row-xs" style="flex-wrap:wrap;">
-              <label class="btn btn-secondary btn-xs file-btn">+ Import
+              <label class="btn btn-secondary btn-xs file-btn">+ Import File
                 <input id="leadsImportInput" type="file" accept=".db,.sqlite,.sqlite3,.csv,.xlsx,.txt" hidden />
               </label>
-              <a href="/api/leads/export.csv" class="btn btn-secondary btn-xs">Export CSV</a>
-              <button id="enrichLeadsBtn" type="button" class="btn btn-secondary btn-xs" title="Crawl websites of leads missing an email">Enrich Emails</button>
-              <button id="queueAllLeadsBtn" type="button" class="btn btn-emerald-tint btn-xs">Queue All</button>
+              <a href="/api/leads/export.csv" class="btn btn-secondary btn-xs">Download CSV</a>
+              <button id="enrichLeadsBtn" type="button" class="btn btn-secondary btn-xs" title="Visit company websites to find missing emails">Find Missing Emails</button>
+              <button id="queueAllLeadsBtn" type="button" class="btn btn-emerald-tint btn-xs">Add All to Send List</button>
               <button id="deleteSelectedLeadsBtn" type="button" class="btn btn-danger-tint btn-xs">Delete Selected</button>
             </div>
           </div>
@@ -929,27 +933,28 @@
     <!-- TAB: FIND & CRAWL -->
     <section id="tab-search" class="tab-panel">
       <div class="stack gap-md">
-        <div class="card cockpit-card stack gap-md">
+        <div id="searchCardRoot" class="card cockpit-card stack gap-md">
           <div class="stack gap-sm">
             <div class="cockpit-head" style="margin-bottom:2px;">
-              <div class="step-label"><span class="step-num">1</span> SEARCH SOURCE</div>
-              <span class="muted tiny" id="searchSourceHeading">Arbeitsagentur Jobsuche</span>
+              <div class="step-label"><span class="step-num">1</span> CHOOSE WHERE TO SEARCH</div>
+              <span class="muted tiny" id="searchSourceHeading">Arbeitsagentur (Recommended)</span>
             </div>
+            <p class="muted tiny" style="margin:-2px 0 4px;">Pick one website to search, or choose <strong>Search All Portals</strong> to check several at once. ZUGZWANG automatically finds company emails for you.</p>
             <div class="search-source-grid">
               <button type="button" class="src-card active" data-search-mode="jobsuche">
                 <div class="src-top">
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                   <span class="src-check" aria-hidden="true">✓</span>
                 </div>
-                <strong>JOBSUCHE (BA)</strong>
-                <small>Federal listings &amp; emails</small>
+                <strong>Arbeitsagentur</strong>
+                <small>Official German job board</small>
               </button>
               <button type="button" class="src-card" data-search-mode="ausbildung">
                 <div class="src-top">
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
                   <span class="src-check" aria-hidden="true">✓</span>
                 </div>
-                <strong>AUSBILDUNG.DE</strong>
+                <strong>Ausbildung.de</strong>
                 <small>Apprenticeships &amp; dual</small>
               </button>
               <button type="button" class="src-card" data-search-mode="aubiplus">
@@ -957,7 +962,7 @@
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 7h7l-5.5 4.5 2 7L12 16l-6.5 4.5 2-7L2 9h7z"/></svg>
                   <span class="src-check" aria-hidden="true">✓</span>
                 </div>
-                <strong>AUBI-PLUS.DE</strong>
+                <strong>Aubi-Plus.de</strong>
                 <small>Apprenticeships &amp; dual</small>
               </button>
               <button type="button" class="src-card" data-search-mode="azubiyo">
@@ -965,48 +970,48 @@
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                   <span class="src-check" aria-hidden="true">✓</span>
                 </div>
-                <strong>AZUBIYO.DE</strong>
-                <small>Apprenticeships &amp; companies</small>
+                <strong>Azubiyo.de</strong>
+                <small>Apprenticeship companies</small>
               </button>
               <button type="button" class="src-card" data-search-mode="dasoertliche">
                 <div class="src-top">
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
                   <span class="src-check" aria-hidden="true">✓</span>
                 </div>
-                <strong>DAS ÖRTLICHE</strong>
-                <small>Local German directory</small>
+                <strong>Das Örtliche</strong>
+                <small>Local German phonebook</small>
               </button>
               <button type="button" class="src-card" data-search-mode="maps">
                 <div class="src-top">
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
                   <span class="src-check" aria-hidden="true">✓</span>
                 </div>
-                <strong>MAPS DIRECTORY</strong>
-                <small>Gelbe Seiten &amp; OSM POIs</small>
+                <strong>Maps Search</strong>
+                <small>Nearby clinics &amp; shops</small>
               </button>
               <button type="button" class="src-card" data-search-mode="multi">
                 <div class="src-top">
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
                   <span class="src-check" aria-hidden="true">✓</span>
                 </div>
-                <strong>MULTI-SOURCE</strong>
-                <small>Combine portals + hint</small>
+                <strong>Search All Portals</strong>
+                <small>Run multiple sources</small>
               </button>
               <button type="button" class="src-card" data-search-mode="crawler">
                 <div class="src-top">
                   <svg class="src-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                   <span class="src-check" aria-hidden="true">✓</span>
                 </div>
-                <strong>WEBSITE URLS</strong>
-                <small>Direct /impressum crawl</small>
+                <strong>Paste Websites</strong>
+                <small>Get emails from URLs</small>
               </button>
             </div>
           </div>
 
           <div class="stack gap-xs">
             <div class="cockpit-head" style="margin-bottom:2px;">
-              <div class="step-label"><span class="step-num">2</span> SEARCH CRITERIA</div>
-              <span id="searchSourceDesc" class="muted tiny">Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.</span>
+              <div class="step-label"><span class="step-num">2</span> ENTER JOB &amp; CITY</div>
+              <span id="searchSourceDesc" class="muted tiny">Searches official German job openings and finds company contact emails.</span>
             </div>
 
           <div id="multiSourceWrap" class="multi-src-bar hidden">
@@ -1016,43 +1021,43 @@
               <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="aubiplus" checked /><span>Aubi-Plus.de</span></label>
               <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="azubiyo" /><span>Azubiyo</span></label>
               <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="dasoertliche" /><span>Das Örtliche</span></label>
-              <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="maps" /><span>Maps Directory</span></label>
+              <label class="checkbox-row"><input type="checkbox" class="multi-src-cb" value="maps" /><span>Maps Search</span></label>
             </div>
             <label class="field" style="margin:0;">
-              <span>Industry / Domain Hint (optional — prioritizes matching company websites &amp; emails)</span>
+              <span>Industry Hint (optional — puts matching companies first)</span>
               <input id="searchDomainHintInput" type="text" placeholder="e.g. pflege, klinik, altenheim, spedition" />
             </label>
           </div>
 
           <form id="jobSearchForm" class="search-grid">
             <label class="field">
-              <span id="searchKeywordLabel">Job Title / Keyword *</span>
+              <span id="searchKeywordLabel">What job are you looking for? *</span>
               <input id="searchJobInput" type="text" required placeholder="Pflegefachkraft" />
             </label>
             <label class="field">
-              <span>City / Postal Code</span>
+              <span>City or ZIP Code</span>
               <input id="searchCityInput" type="text" placeholder="Berlin" />
             </label>
             <label id="searchOfferWrap" class="field">
-              <span>Offer Type</span>
+              <span>Job Type</span>
               <select id="searchOfferSelect">
-                <option value="Arbeit">Arbeit</option>
                 <option value="Ausbildung">Ausbildung</option>
+                <option value="Arbeit">Arbeit</option>
                 <option value="Praktikum">Praktikum</option>
                 <option value="Selbstständigkeit">Selbstständigkeit</option>
               </select>
             </label>
             <label id="searchRadiusWrap" class="field">
-              <span>Radius (km)</span>
+              <span>Distance</span>
               <select id="searchRadiusSelect">
-                <option value="10">10 km</option>
-                <option value="25" selected>25 km</option>
-                <option value="50">50 km</option>
-                <option value="100">100 km</option>
+                <option value="10">Within 10 km</option>
+                <option value="25" selected>Within 25 km</option>
+                <option value="50">Within 50 km</option>
+                <option value="100">Within 100 km</option>
               </select>
             </label>
             <label class="field">
-              <span>Max Results</span>
+              <span>How Many Results</span>
               <input id="searchMaxInput" type="number" min="5" max="1000" value="30" />
             </label>
             <div class="field align-end">
@@ -1085,8 +1090,8 @@
               </label>
             </div>
             <div class="row-xs">
-              <button id="jumpToSendBtn" type="button" class="btn btn-secondary btn-sm hidden">Go to Send Queue →</button>
-              <button id="queueSearchResultsBtn" type="button" class="btn btn-primary btn-sm">Add Results with Email to Queue</button>
+              <button id="jumpToSendBtn" type="button" class="btn btn-secondary btn-sm hidden">Go to Send Page →</button>
+              <button id="queueSearchResultsBtn" type="button" class="btn btn-primary btn-sm">Add All With Email to Send List</button>
             </div>
           </div>
           <div id="searchResultsList" class="search-results"></div>
@@ -1098,16 +1103,16 @@
     <!-- TAB: LETTERS & PDF -->
     <section id="tab-letters" class="tab-panel">
       <div class="letters-layout">
-        <div class="card cockpit-card stack gap-sm">
+        <div id="lettersCardLeft" class="card cockpit-card stack gap-sm">
           <div class="cockpit-head">
             <div>
-              <h2>Cover Letter &amp; Profile</h2>
-              <p class="muted small">Personalized DIN 5008 Anschreiben &amp; merged Bewerbungsmappe.</p>
+              <h2>Your Cover Letter &amp; Profile</h2>
+              <p class="muted small">Fill in your details once — ZUGZWANG automatically creates a custom German PDF letter for every company.</p>
             </div>
             <div class="row-xs">
               <div class="segmented segmented-sm">
-                <button type="button" class="seg-btn active" data-letter-pane="editor">Cover Letter</button>
-                <button type="button" class="seg-btn" data-letter-pane="profile">Profile &amp; PDF</button>
+                <button type="button" class="seg-btn active" data-letter-pane="editor">1. Letter Text</button>
+                <button type="button" class="seg-btn" data-letter-pane="profile">2. Your Info &amp; PDF Order</button>
               </div>
               <button id="mobJumpPreviewBtn" type="button" class="btn btn-secondary btn-xs mobile-only-btn">Preview ↓</button>
             </div>
@@ -1156,15 +1161,15 @@
             </div>
 
             <label class="field">
-              <span>PDF Attachment Mode</span>
+              <span>How to Attach Your Application PDF</span>
               <select id="pdfExportModeSelect">
-                <option value="full">Full Bewerbungsmappe (Deckblatt + Anschreiben + CV + Zeugnisse)</option>
-                <option value="letter_only">Anschreiben Only (+ separate CV/Zeugnisse attachments)</option>
+                <option value="full">One Combined PDF (Cover Page + Cover Letter + CV + Certificates)</option>
+                <option value="letter_only">Cover Letter Only (+ attach CV &amp; Certificates separately)</option>
               </select>
             </label>
 
             <div class="field">
-              <span>Bewerbungsmappe Merge Order</span>
+              <span>PDF Page Order (drag or use arrows)</span>
               <div id="docOrderList" class="doc-order-row"></div>
             </div>
           </div>
@@ -1207,6 +1212,7 @@
               <button type="button" class="var-chip" data-letter-var="{{BERUF}}">{{BERUF}}</button>
               <button type="button" class="var-chip" data-letter-var="{{ANREDE}}">{{ANREDE}}</button>
             </div>
+            <p class="muted tiny" style="margin:-2px 0 4px;">Keep green <code>{{...}}</code> tags — they automatically fill in each company's real name, address, and city on the PDF.</p>
 
             <label class="field">
               <textarea id="letterTemplateInput" rows="13"></textarea>
@@ -1222,11 +1228,11 @@
           </div>
         </div>
 
-        <div class="card cockpit-card pdf-preview-card">
+        <div id="lettersCardPreview" class="card cockpit-card pdf-preview-card">
           <div class="cockpit-head">
             <div>
-              <h2>Live DIN 5008 Preview</h2>
-              <p id="paperTargetSubtitle" class="muted small">Formatted A4 Anschreiben &amp; downloadable ReportLab PDF.</p>
+              <h2>Live PDF Preview</h2>
+              <p id="paperTargetSubtitle" class="muted small">See how your A4 German cover letter looks before sending.</p>
             </div>
             <div class="row-xs">
               <select id="pdfLeadSelect" class="compact-select" title="Preview for specific recipient">
@@ -1284,39 +1290,39 @@
           <div class="stack gap-md">
             <div class="card cockpit-card stack gap-sm">
               <div class="cockpit-head">
-                <div class="step-label"><span class="step-num">1</span> MAIL DELIVERY &amp; POOL</div>
-                <span class="muted tiny">HTTPS · SMTP</span>
+                <div class="step-label"><span class="step-num">1</span> EMAIL SENDING &amp; ACCOUNTS</div>
+                <span class="muted tiny">Gmail · Brevo · SMTP</span>
               </div>
 
               <label class="field">
-                <span>Sender Pool Rotation Mode</span>
+                <span>How Extra Accounts Share Sending</span>
                 <select id="rotationModeSelect">
-                  <option value="pairs">Pairs (2 emails per account before rotating)</option>
-                  <option value="round_robin">Round Robin (1 email per account)</option>
-                  <option value="fill_first">Fill First (exhaust daily quota per account)</option>
-                  <option value="none">Primary Account Only (no pool rotation)</option>
+                  <option value="pairs">Pairs (2 emails per account before switching)</option>
+                  <option value="round_robin">One by One (rotate after every email)</option>
+                  <option value="fill_first">Fill First (use one account's daily limit, then next)</option>
+                  <option value="none">Main Account Only (no rotation)</option>
                 </select>
               </label>
 
               <div class="settings-action-list">
                 <button id="settingsOpenDeliveryBtn" type="button" class="setting-tile">
                   <span class="setting-tile-copy">
-                    <strong>Mail Delivery Provider</strong>
-                    <small>Brevo (300/day + Gmail), Resend HTTPS, or SMTP</small>
+                    <strong>Email Server / Provider</strong>
+                    <small>Gmail App Password, Brevo (300/day free), or Resend</small>
                   </span>
-                  <span class="setting-tile-cta">Configure →</span>
+                  <span class="setting-tile-cta">Open →</span>
                 </button>
                 <button id="settingsOpenPoolBtn" type="button" class="setting-tile">
                   <span class="setting-tile-copy">
-                    <strong>Sender Pool Accounts</strong>
-                    <small>Add multiple sender accounts &amp; daily quotas</small>
+                    <strong>Extra Sender Accounts</strong>
+                    <small>Add backup Gmail or email accounts to send more safely</small>
                   </span>
                   <span class="setting-tile-cta">Manage →</span>
                 </button>
                 <button id="settingsOpenAttachBtn" type="button" class="setting-tile">
                   <span class="setting-tile-copy">
-                    <strong>PDF Application Attachments</strong>
-                    <small>Lebenslauf, certificates &amp; handwritten signature</small>
+                    <strong>Your Uploaded PDF Files</strong>
+                    <small>Cover Page (Deckblatt), CV (Lebenslauf), &amp; Certificates</small>
                   </span>
                   <span class="setting-tile-cta">Files →</span>
                 </button>
@@ -1325,15 +1331,15 @@
 
             <div class="card cockpit-card stack gap-sm">
               <div class="cockpit-head">
-                <div class="step-label"><span class="step-num">2</span> DISCOVERY &amp; CRAWLER</div>
+                <div class="step-label"><span class="step-num">2</span> WEBSITE EMAIL FINDER</div>
                 <span class="muted tiny">Auto-saved</span>
               </div>
               <label class="field">
-                <span>Discovery Subpages (comma-separated)</span>
+                <span>Website Pages to Check for Emails (comma-separated)</span>
                 <textarea id="discoveryPathsInput" class="compact-textarea" rows="2" placeholder="impressum, kontakt, contact, karriere, jobs, bewerbung"></textarea>
               </label>
               <label class="field">
-                <span>Domain Blacklist (skipped during crawl)</span>
+                <span>Websites to Always Ignore</span>
                 <textarea id="domainBlacklistInput" class="compact-textarea" rows="2" placeholder="indeed.de, stepstone.de, monster.de"></textarea>
               </label>
             </div>
@@ -1409,6 +1415,21 @@
     </section>
   </main>
 
-  <script src="/app.js?v=1.8.2"></script>
+  <!-- Guided Quick Tour Card (Interactive Step-by-Step Guide) -->
+  <div id="tourPopover" class="tour-card hidden" role="dialog" aria-live="polite" aria-labelledby="tourStepTitle">
+    <div class="tour-head">
+      <span id="tourStepCounter" class="tour-step-pill">Step 1 of 7</span>
+      <button id="tourSkipBtn" type="button" class="btn btn-ghost btn-xs">Close</button>
+    </div>
+    <h3 id="tourStepTitle" class="tour-title">Welcome</h3>
+    <p id="tourStepBody" class="tour-body"></p>
+    <div class="tour-foot">
+      <button id="tourPrevBtn" type="button" class="btn btn-secondary btn-xs">← Back</button>
+      <div class="tour-dots" id="tourDots"></div>
+      <button id="tourNextBtn" type="button" class="btn btn-primary btn-xs">Next →</button>
+    </div>
+  </div>
+
+  <script src="/app.js?v=1.8.3"></script>
 </body>
 </html>

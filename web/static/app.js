@@ -222,29 +222,29 @@
 
     if (provider === "brevo") {
       $("providerSummaryText").textContent = "BREVO.COM (HTTPS:443)";
-      $("quickUserLabel").textContent = "VERIFIED SENDER EMAIL";
-      $("quickPassLabel").textContent = "BREVO API KEY";
+      $("quickUserLabel").textContent = "Verified Sender Email";
+      $("quickPassLabel").textContent = "Brevo API Key";
       $("metaHost").textContent = "api.brevo.com";
       $("metaPort").textContent = "443";
       $("metaTls").textContent = "HTTPS";
     } else if (provider === "resend") {
       $("providerSummaryText").textContent = "RESEND.COM (HTTPS:443)";
-      $("quickUserLabel").textContent = "VERIFIED FROM EMAIL";
-      $("quickPassLabel").textContent = "RESEND API KEY";
+      $("quickUserLabel").textContent = "Verified From Email";
+      $("quickPassLabel").textContent = "Resend API Key";
       $("metaHost").textContent = "api.resend.com";
       $("metaPort").textContent = "443";
       $("metaTls").textContent = "HTTPS";
     } else {
       $("providerSummaryText").textContent = `${host.toUpperCase()}:${port}`;
-      $("quickUserLabel").textContent = "SENDER IDENTITY";
-      $("quickPassLabel").textContent = "APP PASSWORD";
+      $("quickUserLabel").textContent = "Your Email Address";
+      $("quickPassLabel").textContent = "App Password";
       $("metaHost").textContent = host;
       $("metaPort").textContent = String(port);
       const tlsOn = $("smtpStarttlsCheck").checked || $("smtpSslCheck").checked;
       $("metaTls").textContent = tlsOn ? "Enabled" : "Plain";
     }
 
-    $("openPoolBtn").textContent = `Pool (${activePoolCount})`;
+    $("openPoolBtn").textContent = `Extra Accounts (${activePoolCount})`;
     $("metaPool").textContent = activePoolCount > 1 ? `${activePoolCount} rotating` : (activePoolCount === 1 ? "1 account" : "Primary");
     renderReadinessBar();
   }
@@ -266,13 +266,13 @@
 
     bar.innerHTML = `
       <button type="button" class="ready-pill ${hasCreds ? "" : "warn"}" data-ready-act="account">
-        ${hasCreds ? `✓ Sender: ${esc($("smtpUserInput")?.value.trim() || provider.toUpperCase())}` : "1. Add Email &amp; Password"}
+        ${hasCreds ? `✓ Email Ready: ${esc($("smtpUserInput")?.value.trim() || provider.toUpperCase())}` : "1. Add Email &amp; App Password"}
       </button>
       <button type="button" class="ready-pill ${pending > 0 ? "" : "warn"}" data-ready-act="queue">
-        ${pending > 0 ? `✓ Queue: ${pending} ready` : "2. Find or Add Recipients →"}
+        ${pending > 0 ? `✓ Send List: ${pending} ready` : "2. Find or Add Companies →"}
       </button>
       <button type="button" class="ready-pill ${autoPdf ? "" : "warn"}" data-ready-act="letter">
-        ${autoPdf ? `✓ Anschreiben PDF (${exportMode === "letter_only" ? "Separate" : "Mappe"})` : "Auto-PDF OFF (no Anschreiben)"} ${attCount ? `· ${attCount} file(s)` : ""}
+        ${autoPdf ? `✓ Cover Letter PDF ON (${exportMode === "letter_only" ? "Letter Only" : "Full PDF"})` : "3. PDF Letter Off (Click to set up)"} ${attCount ? `· ${attCount} file(s)` : ""}
       </button>`;
   }
 
@@ -432,29 +432,29 @@
 
   const SEARCH_MODE_META = {
     jobsuche: {
-      heading: "Arbeitsagentur Jobsuche",
-      desc: "Searches live German job listings on Arbeitsagentur and automatically extracts contact emails.",
-      kwLabel: "Job Title / Keyword *",
+      heading: "Arbeitsagentur (Recommended)",
+      desc: "Searches official German job openings and automatically finds company contact emails.",
+      kwLabel: "What job are you looking for? *",
       placeholder: "Pflegefachkraft",
-      btn: "Search Jobs",
+      btn: "Find Jobs",
       showOffer: true,
       showRadius: true,
       endpoint: "/api/search-jobsuche",
     },
     ausbildung: {
       heading: "Ausbildung.de Apprenticeships",
-      desc: "Searches apprenticeships & dual studies on Ausbildung.de and crawls company websites for emails.",
-      kwLabel: "Ausbildung / Beruf *",
+      desc: "Searches apprenticeships & dual studies on Ausbildung.de and checks company sites for emails.",
+      kwLabel: "Apprenticeship / Job *",
       placeholder: "Pflegefachmann, Fachinformatiker…",
-      btn: "Search Ausbildung",
+      btn: "Find Apprenticeships",
       showOffer: false,
       showRadius: true,
       endpoint: "/api/search-ausbildung",
     },
     aubiplus: {
       heading: "Aubi-Plus.de Apprenticeships",
-      desc: "Searches apprenticeships & dual studies on Aubi-Plus.de with radius geocoding and email discovery.",
-      kwLabel: "Ausbildung / Beruf *",
+      desc: "Searches apprenticeships on Aubi-Plus.de around your chosen city and finds contact emails.",
+      kwLabel: "Apprenticeship / Job *",
       placeholder: "Pflegefachmann, Fachinformatiker…",
       btn: "Search Aubi-Plus",
       showOffer: false,
@@ -463,8 +463,8 @@
     },
     azubiyo: {
       heading: "Azubiyo.de Apprenticeships",
-      desc: "Searches Ausbildungsplätze & dual study programs on Azubiyo and extracts contact emails.",
-      kwLabel: "Ausbildung / Keyword *",
+      desc: "Searches training spots & dual programs on Azubiyo and extracts company emails.",
+      kwLabel: "Apprenticeship / Keyword *",
       placeholder: "Pflege, Kaufmann, IT…",
       btn: "Search Azubiyo",
       showOffer: false,
@@ -472,38 +472,38 @@
       endpoint: "/api/search-azubiyo",
     },
     dasoertliche: {
-      heading: "Local Directory (Das Örtliche)",
-      desc: "Finds local German businesses with phone, address, website, and automatically extracts contact emails.",
-      kwLabel: "Business / Category *",
+      heading: "Local German Phonebook (Das Örtliche)",
+      desc: "Finds local companies with phone numbers, addresses, and websites, then fetches contact emails.",
+      kwLabel: "Business Type *",
       placeholder: "Pflegedienst, Apotheke…",
-      btn: "Search Businesses",
+      btn: "Find Local Businesses",
       showOffer: false,
       showRadius: false,
       endpoint: "/api/search-dasoertliche",
     },
     maps: {
-      heading: "Maps Directory (OpenStreetMap + Gelbe Seiten)",
-      desc: "Finds local companies via Gelbe Seiten & OpenStreetMap (no CAPTCHAs) and crawls websites for emails.",
-      kwLabel: "Business / Map Query *",
-      placeholder: "Pflegedienst, Handwerk, Klinik…",
-      btn: "Search Maps",
+      heading: "Maps Search (Nearby Businesses)",
+      desc: "Finds nearby clinics, shops, and businesses from local directories and crawls their email.",
+      kwLabel: "Business / Place *",
+      placeholder: "Pflegedienst, Bäckerei, Klinik…",
+      btn: "Search Nearby",
       showOffer: false,
       showRadius: false,
       endpoint: "/api/search-maps",
     },
     multi: {
-      heading: "Multi-Source Search (Combined Portals)",
-      desc: "Searches all checked portals sequentially, deduplicates companies, and prioritizes matching industry domains.",
-      kwLabel: "Job / Ausbildung Keyword *",
+      heading: "Search All Portals Together",
+      desc: "Searches all selected websites one by one, removes duplicate companies, and gathers emails.",
+      kwLabel: "Job / Apprenticeship Keyword *",
       placeholder: "Pflegefachmann, Bäckerei…",
-      btn: "Search Selected Sources",
+      btn: "Search Selected Sites",
       showOffer: true,
       showRadius: true,
       endpoint: "/api/search-multi",
     },
     crawler: {
-      heading: "Website Email Extractor",
-      desc: "Paste company domains or URLs to extract Impressum / Kontakt / Karriere emails directly.",
+      heading: "Get Emails From Websites",
+      desc: "Paste company website links below and ZUGZWANG will automatically find their contact emails.",
       isCrawl: true,
     },
   };
@@ -564,7 +564,7 @@
       state.savedPdfLeadId = ui.pdf_lead_id;
     }
 
-    if (ui.active_tab && ui.active_tab !== "send" && $(`tab-${ui.active_tab}`)) {
+    if (ui.active_tab && ui.active_tab !== "dashboard" && $(`tab-${ui.active_tab}`)) {
       setTimeout(() => switchTab(ui.active_tab, true), 0);
     }
   }
@@ -786,7 +786,7 @@
     if (att.signature) chipsHtml.push(`<span class="chip">Signature: ${esc(att.signature)}</span>`);
     attachedNames.forEach((n) => chipsHtml.push(`<span class="chip">${esc(n)}</span>`));
 
-    $("openAttachBtn").textContent = `Files (${attachedNames.length})`;
+    $("openAttachBtn").textContent = `Attachments (${attachedNames.length})`;
     $("inlineAttachChips").innerHTML = chipsHtml.length
       ? chipsHtml.join("")
       : `<span class="muted tiny">No files uploaded yet</span>`;
@@ -891,7 +891,7 @@
     const list = tasks || [];
     const btn = $("activeJobsBtn");
     if (btn) {
-      btn.textContent = `Jobs (${list.length})`;
+      btn.textContent = `Tasks (${list.length})`;
       btn.classList.toggle("btn-emerald-tint", list.length > 0);
       btn.classList.toggle("btn-ghost", list.length === 0);
     }
@@ -996,7 +996,7 @@
     state.attachments = data.attachments || {};
     state.queue = data.queue || [];
     if ($("openHistoryBtn")) {
-      $("openHistoryBtn").textContent = `History (${data.history_count || 0})`;
+      $("openHistoryBtn").textContent = `Sent History (${data.history_count || 0})`;
     }
     populateSettings(data.settings || {});
     setSaveState(false);
@@ -1015,6 +1015,9 @@
       if ((data.status.running || data.status.scheduled) && !state.pollTimer) {
         state.pollTimer = setTimeout(pollBroadcastStatus, data.status.running ? 1000 : 5000);
       }
+    }
+    if ($("tab-dashboard")?.classList.contains("active")) {
+      loadDashboard().catch(() => {});
     }
   }
 
@@ -1521,6 +1524,7 @@
         $("pinInput").value = "";
         showAuthOverlay(false);
         await refreshState();
+        maybeAutoStartTour();
         showToast(state.multiuser ? "Signed in" : "Unlocked");
       } catch (err) {
         $("authError").textContent = err.message;
@@ -1859,7 +1863,7 @@
     $("clearHistoryBtn").addEventListener("click", async () => {
       await api("/api/history/clear", { json: {} });
       $("historyList").innerHTML = `<div class="queue-empty">No sent outreach recorded yet.</div>`;
-      $("openHistoryBtn").textContent = "History (0)";
+      $("openHistoryBtn").textContent = "Sent History (0)";
       await refreshState();
       showToast("Outreach history cleared");
     });
@@ -2848,8 +2852,131 @@
     });
   }
 
+  // Interactive Step-by-Step Guided Tour
+  const TOUR_STEPS = [
+    {
+      tab: "dashboard",
+      target: "#dashFlowStrip",
+      title: "Welcome! 4 Easy Steps",
+      body: "ZUGZWANG helps you apply to dozens of German companies fast: (1) Find Companies, (2) Check Emails, (3) Prepare Your Cover Letter PDF, and (4) Send or Schedule.",
+    },
+    {
+      tab: "search",
+      target: "#searchCardRoot",
+      title: "Step 1: Find Companies & Emails",
+      body: "Choose a job site (Arbeitsagentur or Ausbildung.de), type your job + city, and click Find Jobs. ZUGZWANG automatically finds their contact emails for you.",
+    },
+    {
+      tab: "leads",
+      target: "#tab-leads .leads-toolbar",
+      title: "Step 2: Review Saved Companies",
+      body: "All found companies appear here. Use 'More Tools → Find Missing Emails' if any company is missing an email, then click 'Add Selected to Send List'.",
+    },
+    {
+      tab: "letters",
+      target: "#lettersCardLeft",
+      title: "Step 3: Write Your Cover Letter",
+      body: "Keep green tags like {{FIRMA}} so every PDF uses that company's real name automatically. Switch to '2. Your Info & PDF Order' to add your name, CV, and signature.",
+    },
+    {
+      tab: "letters",
+      target: "#lettersCardPreview",
+      title: "Check Your Live A4 PDF",
+      body: "Look at your formatted German cover letter right here. Pick 'Style: Classic DIN / Modern Clean / Compact' above the editor to change the PDF look.",
+    },
+    {
+      tab: "send",
+      target: "#sendAccountCard",
+      title: "Step 4: Connect Your Email",
+      body: "Enter your Gmail address and a 16-letter Google App Password (from Google Account → Security → App Passwords), and make sure 'Attach PDF Letter' is turned ON below.",
+    },
+    {
+      tab: "send",
+      target: "#sendQueueCard",
+      title: "Test With 1, Then Send or Schedule",
+      body: "Always try 'Test With 1' first! Click 'Timing & Schedule ▾' to set safe breaks (Auto-Break) or pick a future date/time so ZUGZWANG sends automatically.",
+    },
+  ];
+
+  const tourState = { index: 0, active: false };
+
+  function clearTourHighlight() {
+    document.querySelectorAll(".tour-highlight").forEach((el) => el.classList.remove("tour-highlight"));
+  }
+
+  function renderTourStep() {
+    const pop = $("tourPopover");
+    if (!pop) return;
+    if (!tourState.active) {
+      clearTourHighlight();
+      pop.classList.add("hidden");
+      return;
+    }
+    const step = TOUR_STEPS[tourState.index];
+    if (!step) return;
+    if (step.tab && !$(`tab-${step.tab}`)?.classList.contains("active")) {
+      switchTab(step.tab, true);
+    }
+    clearTourHighlight();
+    const target = step.target ? document.querySelector(step.target) : null;
+    if (target) {
+      target.classList.add("tour-highlight");
+      setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
+    }
+    $("tourStepCounter").textContent = `Step ${tourState.index + 1} of ${TOUR_STEPS.length}`;
+    $("tourStepTitle").textContent = step.title;
+    $("tourStepBody").textContent = step.body;
+    $("tourPrevBtn").disabled = tourState.index === 0;
+    $("tourNextBtn").textContent = tourState.index === TOUR_STEPS.length - 1 ? "Done ✓" : "Next →";
+    $("tourDots").innerHTML = TOUR_STEPS.map((_, idx) => `<span class="tour-dot ${idx === tourState.index ? "active" : ""}"></span>`).join("");
+    pop.classList.remove("hidden");
+  }
+
+  function startTour(index = 0) {
+    tourState.index = Math.max(0, Math.min(index, TOUR_STEPS.length - 1));
+    tourState.active = true;
+    renderTourStep();
+  }
+
+  function stopTour() {
+    tourState.active = false;
+    try {
+      localStorage.setItem("zugzwang_web_tour_done", "1");
+    } catch {}
+    renderTourStep();
+  }
+
+  function initTourControls() {
+    $("startTourBtn")?.addEventListener("click", () => startTour(0));
+    $("dashTourBtn")?.addEventListener("click", () => startTour(0));
+    $("tourSkipBtn")?.addEventListener("click", stopTour);
+    $("tourPrevBtn")?.addEventListener("click", () => {
+      if (tourState.index > 0) {
+        tourState.index -= 1;
+        renderTourStep();
+      }
+    });
+    $("tourNextBtn")?.addEventListener("click", () => {
+      if (tourState.index >= TOUR_STEPS.length - 1) {
+        stopTour();
+      } else {
+        tourState.index += 1;
+        renderTourStep();
+      }
+    });
+  }
+
+  function maybeAutoStartTour() {
+    try {
+      if (localStorage.getItem("zugzwang_web_tour_done") !== "1" && !tourState.active) {
+        setTimeout(() => startTour(0), 400);
+      }
+    } catch {}
+  }
+
   async function boot() {
     bindEvents();
+    initTourControls();
     try {
       const auth = await api("/api/auth/status");
       applyAuthOverlayMode(Boolean(auth.multiuser), auth.has_accounts !== false);
@@ -2859,6 +2986,7 @@
         return;
       }
       await refreshState();
+      maybeAutoStartTour();
     } catch (err) {
       showToast(err.message || "Failed to load workspace", true);
     }

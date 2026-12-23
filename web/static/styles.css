@@ -1513,3 +1513,98 @@ html[data-theme="light"] .toast {
     background: #ffffff;
   }
 }
+
+/* Interactive Quick Guide Card & Highlight */
+.tour-highlight {
+  position: relative;
+  z-index: 45;
+  outline: 2px solid var(--emerald) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(48, 209, 88, 0.16) !important;
+  transition: box-shadow 0.2s ease, outline-color 0.2s ease;
+}
+
+.tour-card {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 95;
+  width: min(360px, calc(100vw - 24px));
+  background: var(--surface);
+  border: 1px solid rgba(48, 209, 88, 0.42);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tour-head,
+.tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tour-step-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--emerald);
+  background: rgba(48, 209, 88, 0.12);
+  border: 1px solid rgba(48, 209, 88, 0.28);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.tour-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.tour-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.tour-dot.active {
+  width: 16px;
+  background: var(--emerald);
+}
+
+html[data-theme="light"] .tour-card {
+  background: #ffffff;
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18);
+}
+
+html[data-theme="light"] .tour-dot {
+  background: rgba(15, 23, 42, 0.18);
+}
+
+@media (max-width: 768px) {
+  .tour-card {
+    right: 12px;
+    left: 12px;
+    bottom: 74px;
+    width: auto;
+  }
+}
