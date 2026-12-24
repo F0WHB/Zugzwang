@@ -11,6 +11,7 @@ from dataclasses import replace
 from typing import Optional
 
 from PySide6.QtCore import Qt, QTimer, QSize, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QWidget, QFrame, QGridLayout, QLabel,
     QTextEdit, QSizePolicy, QPushButton
@@ -36,7 +37,7 @@ class MonitorControlButton(QPushButton):
         self.is_primary = is_primary
         self.is_success = is_success
         self.is_warning = is_warning
-        self._set_style()
+        Theme.bind(self, lambda: self._set_style())
 
     def _set_style(self):
         # Override default theme padding for tighter monitor layout, but KEEP THEME pseudo-classes for :disabled
@@ -106,9 +107,9 @@ class MonitorPage(QWidget):
 
     def _build_ui(self):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setStyleSheet(f"""
+        Theme.bind(self, lambda: f"""
             MonitorPage {{ background: {Theme.BG_OBSIDIAN}; }}
-            #Card {{ border: 1px solid rgba(255, 255, 255, 0.1); }}
+            #Card {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; }}
         """)
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 12, 16, 12)
@@ -138,12 +139,12 @@ class MonitorPage(QWidget):
         title_row = QHBoxLayout()
         title_row.setSpacing(8)
         self._query_label = QLabel(tr("monitor.query.idle", self._language))
-        self._query_label.setStyleSheet("color: white; font-family: 'PT Root UI', sans-serif; font-size: 14px; font-weight: 600;")
+        Theme.bind(self._query_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 14px; font-weight: 600; background: transparent; border: none;")
         title_row.addWidget(self._query_label, 1)
 
         self._status_badge = QLabel(tr("monitor.status.idle", self._language))
         self._status_badge.setAlignment(Qt.AlignCenter)
-        self._status_badge.setStyleSheet("color: #FF9F0A; background: #1C1C1E; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        Theme.bind(self._status_badge, lambda: f"color: {Theme.WARNING}; background: {Theme.WARNING_SOFT}; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
         title_row.addWidget(self._status_badge, 0, Qt.AlignRight)
         hero_layout.addLayout(title_row)
 
@@ -154,25 +155,25 @@ class MonitorPage(QWidget):
         self._progress_bar.setValue(0)
         self._progress_bar.setTextVisible(False)
         self._progress_bar.setFixedHeight(4)
-        self._progress_bar.setStyleSheet("""
-            QProgressBar {
-                background: #3A3A3C;
+        Theme.bind(self._progress_bar, lambda: f"""
+            QProgressBar {{
+                background: {Theme.BG_SURFACE_2};
                 border: none;
                 border-radius: 2px;
-            }
-            QProgressBar::chunk {
-                background: #30D158;
+            }}
+            QProgressBar::chunk {{
+                background: {Theme.ACCENT_PRIMARY};
                 border-radius: 2px;
-            }
+            }}
         """)
         hero_layout.addWidget(self._progress_bar)
 
         prog_hdr = QHBoxLayout()
         self._progress_label = QLabel(tr("monitor.status_line.idle", self._language))
-        self._progress_label.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        Theme.bind(self._progress_label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px; background: transparent; border: none;")
         prog_hdr.addWidget(self._progress_label, 1)
         self._pct_label = QLabel("0%")
-        self._pct_label.setStyleSheet("color: #30D158; font-family: 'PT Root UI', monospace; font-size: 12px; font-weight: 600;")
+        Theme.bind(self._pct_label, lambda: f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'PT Root UI', monospace; font-size: 12px; font-weight: 600; background: transparent; border: none;")
         prog_hdr.addWidget(self._pct_label)
         hero_layout.addLayout(prog_hdr)
 
@@ -207,15 +208,15 @@ class MonitorPage(QWidget):
         left_col.addWidget(hero)
 
         # ── Metrics Grid ──────────────────────────────────────────────────────
-        self._card_found  = StatCard(tr("monitor.metric.found", self._language),  "0", "—",        "#E5E5EA")
-        self._card_emails = StatCard(tr("monitor.metric.emails", self._language), "0", tr("dashboard.meta.valid", self._language).format(ratio=0), "#30D158")
-        self._card_sites  = StatCard(tr("monitor.metric.sites", self._language),  "0", "domains",     "#FFD60A")
-        self._card_errors = StatCard(tr("monitor.metric.errors", self._language), "0", "warnings",    "#FF453A")
+        self._card_found  = StatCard(tr("monitor.metric.found", self._language),  "0", "—")
+        self._card_emails = StatCard(tr("monitor.metric.emails", self._language), "0", tr("dashboard.meta.valid", self._language).format(ratio=0), "success")
+        self._card_sites  = StatCard(tr("monitor.metric.sites", self._language),  "0", "domains",     "accent")
+        self._card_errors = StatCard(tr("monitor.metric.errors", self._language), "0", "warnings",    "danger")
 
-        self._add_glass_icon(self._card_found, FluentIcon.PEOPLE, "#D4D4D2")
-        self._add_glass_icon(self._card_emails, FluentIcon.MAIL, "#30D158")
-        self._add_glass_icon(self._card_sites, FluentIcon.GLOBE, "#FFD60A")
-        self._add_glass_icon(self._card_errors, FluentIcon.INFO, "#FF453A")
+        self._add_glass_icon(self._card_found, FluentIcon.PEOPLE, "neutral")
+        self._add_glass_icon(self._card_emails, FluentIcon.MAIL, "success")
+        self._add_glass_icon(self._card_sites, FluentIcon.GLOBE, "accent")
+        self._add_glass_icon(self._card_errors, FluentIcon.INFO, "danger")
 
         tiles_grid = QGridLayout()
         tiles_grid.setHorizontalSpacing(10)
@@ -243,18 +244,18 @@ class MonitorPage(QWidget):
         session_head = QHBoxLayout()
         session_head.setContentsMargins(0, 0, 0, 0)
         lbl = QLabel("SESSION & LEAD QUALITY")
-        lbl.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1px;")
+        Theme.bind(lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1px; background: transparent; border: none;")
         session_head.addWidget(lbl)
         session_head.addStretch()
 
         self._snapshot_updated_value = QLabel("—")
-        self._snapshot_updated_value.setStyleSheet("color: #636366; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500;")
+        Theme.bind(self._snapshot_updated_value, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500; background: transparent; border: none;")
         session_head.addWidget(self._snapshot_updated_value)
         session_layout.addLayout(session_head)
 
-        def _mini_cell(title: str, value: str, color: str = "#8E8E93"):
+        def _mini_cell(title: str, value: str, role: str = "neutral"):
             cell = QFrame()
-            cell.setStyleSheet("QFrame { background: rgba(255,255,255,0.03); border-radius: 7px; border: 1px solid rgba(255,255,255,0.03); }")
+            Theme.bind(cell, lambda: f"QFrame {{ background: {Theme.BG_INPUT_ALT}; border-radius: 7px; border: 1px solid {Theme.BORDER_LIGHT}; }}")
             cl = QVBoxLayout(cell)
             cl.setContentsMargins(10, 7, 10, 7)
             cl.setSpacing(2)
@@ -263,15 +264,18 @@ class MonitorPage(QWidget):
             hdr.setContentsMargins(0, 0, 0, 0)
             hdr.setSpacing(5)
             dot = QLabel("●")
-            dot.setStyleSheet(f"color: {color}; font-size: 8px; background: transparent; border: none;")
+            def _dot_col():
+                c = Theme.SUCCESS if role == "success" else (Theme.WARNING if role == "warn" else (Theme.ACCENT_PRIMARY if role == "accent" else Theme.TEXT_TERTIARY))
+                return f"color: {c}; font-size: 8px; background: transparent; border: none;"
+            Theme.bind(dot, _dot_col)
             hdr.addWidget(dot)
             t_lbl = QLabel(title.upper())
-            t_lbl.setStyleSheet("color: #8E8E93; font-family: '-apple-system', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;")
+            Theme.bind(t_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: '-apple-system', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;")
             hdr.addWidget(t_lbl)
             hdr.addStretch()
 
             v_lbl = QLabel(value)
-            v_lbl.setStyleSheet("color: #E5E5EA; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
+            Theme.bind(v_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
             cl.addLayout(hdr)
             cl.addWidget(v_lbl)
             return cell, v_lbl
@@ -279,10 +283,10 @@ class MonitorPage(QWidget):
         meta_grid = QGridLayout()
         meta_grid.setHorizontalSpacing(8)
         meta_grid.setVerticalSpacing(8)
-        src_cell, self._snapshot_source_value = _mini_cell("Source", "—", "#E5E5EA")
-        city_cell, self._snapshot_city_value = _mini_cell("City", "—", "#30D158")
-        target_cell, self._snapshot_limit_value = _mini_cell("Target", "—", "#FF9F0A")
-        speed_cell, self._session_speed_value = _mini_cell("Speed", "—", "#BF5AF2")
+        src_cell, self._snapshot_source_value = _mini_cell("Source", "—", "neutral")
+        city_cell, self._snapshot_city_value = _mini_cell("City", "—", "accent")
+        target_cell, self._snapshot_limit_value = _mini_cell("Target", "—", "warn")
+        speed_cell, self._session_speed_value = _mini_cell("Speed", "—", "neutral")
         meta_grid.addWidget(src_cell, 0, 0)
         meta_grid.addWidget(city_cell, 0, 1)
         meta_grid.addWidget(target_cell, 0, 2)
@@ -292,16 +296,16 @@ class MonitorPage(QWidget):
         quality_grid = QGridLayout()
         quality_grid.setHorizontalSpacing(8)
         quality_grid.setVerticalSpacing(8)
-        fresh_cell, self._quality_fresh_value = _mini_cell("New / Library", "0 / 0", "#30D158")
-        phone_cell, self._quality_phone_value = _mini_cell("With Phone", "0 (0%)", "#56C972")
-        web_cell, self._quality_web_value = _mini_cell("With Website", "0 (0%)", "#FFD60A")
+        fresh_cell, self._quality_fresh_value = _mini_cell("New / Library", "0 / 0", "success")
+        phone_cell, self._quality_phone_value = _mini_cell("With Phone", "0 (0%)", "success")
+        web_cell, self._quality_web_value = _mini_cell("With Website", "0 (0%)", "accent")
         quality_grid.addWidget(fresh_cell, 0, 0)
         quality_grid.addWidget(phone_cell, 0, 1)
         quality_grid.addWidget(web_cell, 0, 2)
         session_layout.addLayout(quality_grid)
 
         recent_box = QFrame()
-        recent_box.setStyleSheet("QFrame { background: rgba(255,255,255,0.03); border-radius: 7px; border: 1px solid rgba(255,255,255,0.03); }")
+        Theme.bind(recent_box, lambda: f"QFrame {{ background: {Theme.BG_INPUT_ALT}; border-radius: 7px; border: 1px solid {Theme.BORDER_LIGHT}; }}")
         recent_l = QVBoxLayout(recent_box)
         recent_l.setContentsMargins(10, 8, 10, 8)
         recent_l.setSpacing(6)
@@ -309,11 +313,11 @@ class MonitorPage(QWidget):
         recent_hdr = QHBoxLayout()
         recent_hdr.setContentsMargins(0, 0, 0, 0)
         recent_title = QLabel("RECENTLY CAPTURED")
-        recent_title.setStyleSheet("color: #8E8E93; font-family: '-apple-system', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;")
+        Theme.bind(recent_title, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: '-apple-system', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;")
         recent_hdr.addWidget(recent_title)
         recent_hdr.addStretch()
         self._recent_count_lbl = QLabel("")
-        self._recent_count_lbl.setStyleSheet("color: #636366; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; background: transparent; border: none;")
+        Theme.bind(self._recent_count_lbl, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; background: transparent; border: none;")
         recent_hdr.addWidget(self._recent_count_lbl)
         recent_l.addLayout(recent_hdr)
 
@@ -324,19 +328,19 @@ class MonitorPage(QWidget):
         self._recent_feed.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._recent_feed.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
         self._recent_feed.setMinimumHeight(80)
-        self._recent_feed.setStyleSheet("""
-            QTextEdit {
+        Theme.bind(self._recent_feed, lambda: f"""
+            QTextEdit {{
                 background: transparent;
                 border: none;
                 padding: 0;
-                color: #8E8E93;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 12px;
                 line-height: 1.55;
-            }
+            }}
         """)
         self._recent_feed.document().setDocumentMargin(0)
-        self._recent_feed.setHtml("<span style='color:#636366;'>Waiting for a search to begin. Captured companies and contact badges will appear here.</span>")
+        self._recent_feed.setHtml(f"<span style='color:{Theme.TEXT_TERTIARY};'>Waiting for a search to begin. Captured companies and contact badges will appear here.</span>")
         recent_l.addWidget(self._recent_feed, 1)
 
         session_layout.addWidget(recent_box, 1)
@@ -349,15 +353,15 @@ class MonitorPage(QWidget):
         activity_card.body_layout().setSpacing(12)
         
         self._elapsed_value = QLabel(f"{tr('monitor.label.elapsed', self._language).upper()} 00:00:00")
-        self._elapsed_value.setStyleSheet("color: #636366; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500;")
+        Theme.bind(self._elapsed_value, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500;")
         activity_card.add_header_widget(self._elapsed_value)
         
         self._remaining_value = QLabel(f"{tr('monitor.label.remaining', self._language).upper()} —")
-        self._remaining_value.setStyleSheet("color: #636366; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500;")
+        Theme.bind(self._remaining_value, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500;")
         activity_card.add_header_widget(self._remaining_value)
         
         self._live_indicator = QLabel("● IDLE")
-        self._live_indicator.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
+        Theme.bind(self._live_indicator, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
         activity_card.add_header_widget(self._live_indicator)
 
         from PySide6.QtWidgets import QStackedWidget
@@ -379,17 +383,17 @@ class MonitorPage(QWidget):
         self._log_tail.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self._log_tail.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._log_tail.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self._log_tail.setStyleSheet("""
-            QTextEdit {
+        Theme.bind(self._log_tail, lambda: f"""
+            QTextEdit {{
                 background-color: transparent;
                 border: none;
                 font-family: 'SF Mono', 'JetBrains Mono', monospace;
                 padding: 0;
-                color: #8E8E93;
+                color: {Theme.TEXT_SECONDARY};
                 font-size: 11px;
                 line-height: 1.5;
-                selection-background-color: rgba(48, 209, 88, 0.3);
-            }
+                selection-background-color: {Theme.ACCENT_SOFT};
+            }}
         """)
         self._log_tail.document().setDocumentMargin(0)
         self._stream_stack.addWidget(self._log_tail)
@@ -559,20 +563,20 @@ class MonitorPage(QWidget):
                 import html as _html
                 tags_html = []
                 if data.get("email"):
-                    tags_html.append("<span style='color:#30D158;font-weight:600;'>Email ✓</span>")
+                    tags_html.append(f"<span style='color:{Theme.SUCCESS};font-weight:600;'>Email ✓</span>")
                 if data.get("phone"):
-                    tags_html.append("<span style='color:#56C972;font-weight:600;'>Phone ✓</span>")
+                    tags_html.append(f"<span style='color:{Theme.SUCCESS};font-weight:600;'>Phone ✓</span>")
                 if data.get("website"):
-                    tags_html.append("<span style='color:#FFD60A;font-weight:600;'>Web ✓</span>")
+                    tags_html.append(f"<span style='color:{Theme.WARNING};font-weight:600;'>Web ✓</span>")
                 if data.get("duplicate"):
-                    tags_html.append("<span style='color:#8E8E93;'>Library</span>")
+                    tags_html.append(f"<span style='color:{Theme.TEXT_SECONDARY};'>Library</span>")
                 lead_company = data.get("company") or "Lead"
                 if len(lead_company) > 30:
                     lead_company = lead_company[:27].rstrip() + "..."
                 lead_city = data.get("city") or ""
-                city_part = f" <span style='color:#636366;'>({ _html.escape(lead_city) })</span>" if lead_city and lead_city != "-" else ""
-                badges = " · ".join(tags_html) if tags_html else "<span style='color:#636366;'>Basic info</span>"
-                row_html = f"<div style='margin-bottom:4px;'><span style='color:#E5E5EA;font-weight:600;'>{_html.escape(lead_company)}</span>{city_part} <span style='color:#636366;'>—</span> {badges}</div>"
+                city_part = f" <span style='color:{Theme.TEXT_TERTIARY};'>({ _html.escape(lead_city) })</span>" if lead_city and lead_city != "-" else ""
+                badges = " · ".join(tags_html) if tags_html else f"<span style='color:{Theme.TEXT_TERTIARY};'>Basic info</span>"
+                row_html = f"<div style='margin-bottom:4px;'><span style='color:{Theme.TEXT_PRIMARY};font-weight:600;'>{_html.escape(lead_company)}</span>{city_part} <span style='color:{Theme.TEXT_TERTIARY};'>—</span> {badges}</div>"
                 self._recent_leads.insert(0, row_html)
                 if len(self._recent_leads) > 12:
                     self._recent_leads = self._recent_leads[:12]
@@ -631,7 +635,7 @@ class MonitorPage(QWidget):
         self._query_label.setText(query_text)
 
         self._status_badge.setText(tr("monitor.status.running", self._language))
-        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet(f"color: {Theme.ACCENT_ACTIVE_TEXT}; background: {Theme.ACCENT_SOFT}; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
         self._snapshot_source_value.setText(str(data.get('source_type', '')).upper() or "—")
         self._snapshot_city_value.setText(city or "—")
@@ -640,17 +644,17 @@ class MonitorPage(QWidget):
         self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
         self._recent_leads = []
         self._recent_count_lbl.setText("")
-        self._recent_feed.setHtml("<span style='color:#636366;'>Searching for matching leads...</span>")
+        self._recent_feed.setHtml(f"<span style='color:{Theme.TEXT_TERTIARY};'>Searching for matching leads...</span>")
         self._refresh_quality_breakdown()
 
         self._progress_bar.setValue(0)
         self._progress_label.setText(tr("monitor.status_line.running", self._language))
-        self._progress_label.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        self._progress_label.setStyleSheet(f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._pct_label.setText("0%")
         self._elapsed_value.setText(f"{tr('monitor.label.elapsed', self._language)} 00:00:00")
         self._remaining_value.setText(f"{tr('monitor.label.remaining', self._language)} —")
         self._live_indicator.setText("● LIVE")
-        self._live_indicator.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
+        self._live_indicator.setStyleSheet(f"color: {Theme.ACCENT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
 
         self._btn_more.setEnabled(True)
         self._btn_pause.setEnabled(True)
@@ -697,7 +701,7 @@ class MonitorPage(QWidget):
         if self._pct_label.text() != f"{pct}%":
             self._pct_label.setText(f"{pct}%")
         self._progress_label.setText(tr("monitor.progress.scanning", self._language))
-        self._progress_label.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        self._progress_label.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         elapsed = time.monotonic() - self._job_start_time
         self._elapsed_value.setText(f"{tr('monitor.label.elapsed', self._language)} {self._format_time(elapsed, fixed=True)}")
         if 0 < pct < 100:
@@ -729,16 +733,16 @@ class MonitorPage(QWidget):
         self._pct_label.setText("100%")
 
         self._status_badge.setText(tr("monitor.status.done", self._language))
-        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet(f"color: {Theme.SUCCESS}; background: {Theme.SUCCESS_SOFT_HEX}; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
         self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
 
         self._progress_label.setText(tr("monitor.progress.done", self._language))
-        self._progress_label.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        self._progress_label.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._elapsed_value.setText(f"{tr('monitor.label.elapsed', self._language)} {self._format_time(time.monotonic() - self._job_start_time, fixed=True)}")
         self._remaining_value.setText(f"{tr('monitor.label.remaining', self._language)} —")
         self._live_indicator.setText("● DONE")
-        self._live_indicator.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
+        self._live_indicator.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
         self._btn_more.setEnabled(bool(self._current_config))
         self._btn_pause.setEnabled(False)
         self._btn_resume.setEnabled(False)
@@ -750,14 +754,14 @@ class MonitorPage(QWidget):
         self._clock_timer.stop()
 
         self._status_badge.setText(tr("monitor.status.failed", self._language))
-        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet(f"color: {Theme.DANGER_TEXT}; background: {Theme.DANGER_SOFT}; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
         self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
 
         self._progress_label.setText(tr("monitor.status_line.failed", self._language).format(error=error or 'Unexpected error'))
-        self._progress_label.setStyleSheet("color: #FF453A; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        self._progress_label.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._live_indicator.setText("● IDLE")
-        self._live_indicator.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
+        self._live_indicator.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
         self._btn_more.setEnabled(bool(self._current_config))
         self._btn_pause.setEnabled(False)
         self._btn_resume.setEnabled(False)
@@ -765,11 +769,11 @@ class MonitorPage(QWidget):
 
     def _ui_paused(self):
         self._status_badge.setText(tr("monitor.status.paused", self._language))
-        self._status_badge.setStyleSheet("color: #FF9F0A; background: rgba(255,159,10,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet(f"color: {Theme.WARNING}; background: {Theme.WARNING_SOFT}; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
         self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
         self._progress_label.setText(tr("monitor.progress.paused", self._language))
-        self._progress_label.setStyleSheet("color: #FF9F0A; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        self._progress_label.setStyleSheet(f"color: {Theme.WARNING}; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._btn_pause.setEnabled(False)
         self._btn_resume.setEnabled(True)
         self._btn_cancel.setEnabled(True)
@@ -778,10 +782,10 @@ class MonitorPage(QWidget):
 
     def _ui_resumed(self):
         self._status_badge.setText(tr("monitor.status.running", self._language))
-        self._status_badge.setStyleSheet("color: #30D158; background: rgba(48,209,88,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet(f"color: {Theme.ACCENT_ACTIVE_TEXT}; background: {Theme.ACCENT_SOFT}; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
         self._progress_label.setText(tr("monitor.progress.scanning", self._language))
-        self._progress_label.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        self._progress_label.setStyleSheet(f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._btn_pause.setEnabled(True)
         self._btn_resume.setEnabled(False)
         self._btn_cancel.setEnabled(True)
@@ -793,17 +797,17 @@ class MonitorPage(QWidget):
         self._job_is_running = False
         self._clock_timer.stop()
         self._status_badge.setText("STOPPED")
-        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet(f"color: {Theme.DANGER_TEXT}; background: {Theme.DANGER_SOFT}; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
         self._snapshot_updated_value.setText(f"Updated {time.strftime('%H:%M:%S')}")
         self._progress_label.setText(tr("monitor.progress.cancelled", self._language))
-        self._progress_label.setStyleSheet("color: #FF453A; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        self._progress_label.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         if self._job_start_time > 0:
             elapsed = time.monotonic() - self._job_start_time
             self._elapsed_value.setText(f"{tr('monitor.label.elapsed', self._language)} {self._format_time(elapsed, fixed=True)}")
         self._remaining_value.setText(f"{tr('monitor.label.remaining', self._language)} —")
         self._live_indicator.setText("● IDLE")
-        self._live_indicator.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
+        self._live_indicator.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
         self._btn_more.setEnabled(bool(self._current_config))
         self._btn_pause.setEnabled(False)
         self._btn_resume.setEnabled(False)
@@ -816,12 +820,12 @@ class MonitorPage(QWidget):
         self._clock_timer.stop()
 
         self._status_badge.setText("TRIAL OVER")
-        self._status_badge.setStyleSheet("color: #FF453A; background: rgba(255,69,58,0.15); border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
+        self._status_badge.setStyleSheet(f"color: {Theme.DANGER_TEXT}; background: {Theme.DANGER_SOFT}; border-radius: 6px; padding: 3px 9px; font-family: 'PT Root UI', monospace; font-size: 10px; font-weight: 600;")
 
         self._progress_label.setText("Daily limit of 20 scraps reached. Upgrade to unlock unlimited scraping.")
-        self._progress_label.setStyleSheet("color: #FF453A; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
+        self._progress_label.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif; font-size: 12px;")
         self._live_indicator.setText("● IDLE")
-        self._live_indicator.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
+        self._live_indicator.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 10px;")
         self._btn_pause.setEnabled(False)
         self._btn_resume.setEnabled(False)
         self._btn_cancel.setEnabled(False)
@@ -856,18 +860,18 @@ class MonitorPage(QWidget):
         
         # Color mapping
         colors = {
-            "INFO": "#0A84FF",     # Blue
-            "WARNING": "#FF9F0A",  # Orange
-            "ERROR": "#FF453A",   # Red
-            "SUCCESS": "#30D158", # Green
-            "DEBUG": "#8E8E93"     # Gray
+            "INFO": Theme.ACCENT_ACTIVE_TEXT,
+            "WARNING": Theme.WARNING,
+            "ERROR": Theme.DANGER_TEXT,
+            "SUCCESS": Theme.SUCCESS,
+            "DEBUG": Theme.TEXT_SECONDARY,
         }
-        color = colors.get(level_text, "#8E8E93")
-        
-        timestamp = f"<span style='color: #636366;'>{time.strftime('%H:%M:%S')}</span>"
+        color = colors.get(level_text, Theme.TEXT_SECONDARY)
+
+        timestamp = f"<span style='color: {Theme.TEXT_TERTIARY};'>{time.strftime('%H:%M:%S')}</span>"
         tag = f"<span style='color: {color}; font-weight: bold;'>[{level_text}]</span>"
-        content = f"<span style='color: #E5E5EA;'>{display_msg}</span>"
-        
+        content = f"<span style='color: {Theme.TEXT_PRIMARY};'>{display_msg}</span>"
+
         line = f"{timestamp} {tag} {content}"
         return line, summary
 
@@ -875,28 +879,28 @@ class MonitorPage(QWidget):
         company = str(data.get("company") or "Unnamed employer").strip()
         title = str(data.get("title") or "-").strip()
         city = str(data.get("city") or "-").strip()
-        
+
         email_val = data.get("email")
-        email_color = "#30D158" if email_val else "#636366"
+        email_color = Theme.SUCCESS if email_val else Theme.TEXT_TERTIARY
         email_text = f"<span style='color: {email_color};'>email={'YES' if email_val else 'NO'}</span>"
-        
+
         phone_val = data.get("phone")
-        phone_color = "#30D158" if phone_val else "#636366"
+        phone_color = Theme.SUCCESS if phone_val else Theme.TEXT_TERTIARY
         phone_text = f"<span style='color: {phone_color};'>phone={'YES' if phone_val else 'NO'}</span>"
-        
+
         site_val = data.get("website")
-        site_color = "#30D158" if site_val else "#636366"
+        site_color = Theme.ACCENT_ACTIVE_TEXT if site_val else Theme.TEXT_TERTIARY
         site_text = f"<span style='color: {site_color};'>{'SITE' if site_val else 'NO-SITE'}</span>"
-        
+
         duplicate_text = ""
         if data.get("duplicate"):
-            duplicate_text = " | <span style='color: #FFD60A; font-weight: bold;'>LIBRARY</span>"
-            
+            duplicate_text = f" | <span style='color: {Theme.WARNING}; font-weight: bold;'>LIBRARY</span>"
+
         summary = f"{company} | {title}" if len(company) + len(title) <= 72 else f"{company[:30]}... | {title[:30]}..."
-        
-        timestamp = f"<span style='color: #636366;'>{time.strftime('%H:%M:%S')}</span>"
-        tag = f"<span style='color: #30D158; font-weight: bold;'>[LEAD]</span>"
-        content = f"<span style='color: #FFFFFF; font-weight: 600;'>{company}</span> | <span style='color: #AEAEB2;'>{title}</span> | <span style='color: #636366;'>{city}</span> | {email_text} | {phone_text} | {site_text}{duplicate_text}"
+
+        timestamp = f"<span style='color: {Theme.TEXT_TERTIARY};'>{time.strftime('%H:%M:%S')}</span>"
+        tag = f"<span style='color: {Theme.SUCCESS}; font-weight: bold;'>[LEAD]</span>"
+        content = f"<span style='color: {Theme.TEXT_PRIMARY}; font-weight: 600;'>{company}</span> | <span style='color: {Theme.TEXT_SECONDARY};'>{title}</span> | <span style='color: {Theme.TEXT_TERTIARY};'>{city}</span> | {email_text} | {phone_text} | {site_text}{duplicate_text}"
         
         line = f"{timestamp} {tag} {content}"
         return line, summary
@@ -997,44 +1001,55 @@ class MonitorPage(QWidget):
         if isinstance(card, StatCard):
             card.set_subtitle(text)
 
-    def _add_glass_icon(self, card: StatCard, icon_enum, color_hex: str):
-        r, g, b = int(color_hex[1:3], 16), int(color_hex[3:5], 16), int(color_hex[5:7], 16)
-        
-        # Enriched glass icon
+    def _add_glass_icon(self, card: StatCard, icon_enum, role: str):
         icon_bg = QFrame()
         icon_bg.setFixedSize(28, 28)
-        icon_bg.setStyleSheet(f"background: rgba({r},{g},{b},0.2); border-radius: 14px; border: none;")
         icon_l = QVBoxLayout(icon_bg)
         icon_l.setContentsMargins(0, 0, 0, 0)
-        
+
         icon_w = IconWidget(icon_enum)
         icon_w.setFixedSize(14, 14)
-        icon_w.setStyleSheet(f"color: {color_hex}; background: transparent;")
         icon_l.addWidget(icon_w, 0, Qt.AlignCenter)
 
         layout = card.layout()
         title_widget = layout.itemAt(0).widget()
-        
+
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         layout.removeWidget(title_widget)
         row.addWidget(title_widget, 0, Qt.AlignTop)
         row.addStretch()
         row.addWidget(icon_bg)
-        
+
         layout.insertLayout(0, row)
-        
-        # Enhance the numbers to be much bolder and larger
+
         val_lbl = card.findChild(QLabel, "CardValue")
         if val_lbl:
-            val_lbl.setStyleSheet(f"color: {color_hex}; font-family: 'PT Root UI', sans-serif; font-size: 34px; font-weight: 800; letter-spacing: -1.5px;")
             val_lbl.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-            
-        # Add more color by tinting the subtitle
         sub_lbl = card.findChild(QLabel, "CardSub")
         if sub_lbl:
-            sub_lbl.setStyleSheet(f"color: rgba({r},{g},{b},0.8); font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600;")
             sub_lbl.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+
+        def _apply_tile():
+            if role == "success":
+                color_hex = Theme.SUCCESS
+            elif role == "danger":
+                color_hex = Theme.DANGER_TEXT
+            elif role == "accent":
+                color_hex = Theme.ACCENT_ACTIVE_TEXT
+            elif role == "warn":
+                color_hex = Theme.WARNING
+            else:
+                color_hex = Theme.TEXT_PRIMARY
+            qc = QColor(color_hex)
+            icon_bg.setStyleSheet(f"background: rgba({qc.red()},{qc.green()},{qc.blue()},0.14); border-radius: 14px; border: none;")
+            icon_w.setStyleSheet(f"color: {color_hex}; background: transparent;")
+            if val_lbl:
+                val_lbl.setStyleSheet(f"color: {color_hex}; font-family: 'PT Root UI', sans-serif; font-size: 34px; font-weight: 800; letter-spacing: -1.5px; background: transparent; border: none;")
+            if sub_lbl:
+                sub_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+
+        Theme.bind(card, _apply_tile)
 
     @staticmethod
     def _format_time(seconds: float, fixed: bool = False) -> str:

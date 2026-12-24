@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.components import MacSwitch, MacComboBox, ZugzwangDialog
+from .theme import Theme
 from ..services import sender_pool_service
 from ..services.sender_pool_service import SenderAccount
 from ..core.config import config_manager
@@ -44,10 +45,11 @@ class VectorCloseButton(QPushButton):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.setBrush(QColor(255, 255, 255, 40 if self._hover else 20))
+        bg = QColor(Theme.BTN_SEC_HOVER if self._hover else Theme.BTN_SEC_BG)
+        p.setBrush(bg)
         p.setPen(Qt.NoPen)
         p.drawEllipse(self.rect().adjusted(1, 1, -1, -1))
-        pen = QPen(QColor(255, 255, 255 if self._hover else 210), 1.6)
+        pen = QPen(QColor(Theme.TEXT_PRIMARY if self._hover else Theme.TEXT_SECONDARY), 1.6)
         pen.setCapStyle(Qt.RoundCap)
         p.setPen(pen)
         cx, cy = self.width() / 2, self.height() / 2
@@ -77,10 +79,10 @@ class VectorDeleteButton(QPushButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         if self._hover:
-            p.setBrush(QColor(255, 69, 58, 35))
+            p.setBrush(QColor(Theme.DANGER_SOFT))
             p.setPen(Qt.NoPen)
             p.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 6, 6)
-        pen = QPen(QColor('#FF453A' if self._hover else '#8E8E93'), 1.5)
+        pen = QPen(QColor(Theme.DANGER_TEXT if self._hover else Theme.TEXT_SECONDARY), 1.5)
         pen.setCapStyle(Qt.RoundCap)
         p.setPen(pen)
         cx, cy = self.width() / 2, self.height() / 2
@@ -99,15 +101,15 @@ class AccountRowWidget(QFrame):
         super().__init__(parent)
         self.account = account
         self.setFixedHeight(58)
-        self.setStyleSheet("""
-            AccountRowWidget {
-                background: #252528;
-                border: 1px solid #333336;
+        self.setStyleSheet(f"""
+            AccountRowWidget {{
+                background: {Theme.BG_SURFACE_2};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 10px;
-            }
-            AccountRowWidget:hover {
-                border-color: #3E3E42;
-            }
+            }}
+            AccountRowWidget:hover {{
+                border-color: {Theme.BORDER_STRONG};
+            }}
         """)
 
         layout = QHBoxLayout(self)
@@ -116,9 +118,8 @@ class AccountRowWidget(QFrame):
 
         self._lang = getattr(parent, "_language", None) or get_language(getattr(getattr(config_manager, "settings", None), "app_language", None))
 
-        # 1. MacSwitch for enabled state
+        # 1. MacSwitch for enabled state (neutral slate in dense account rows)
         self.switch = MacSwitch(self)
-        self.switch.setOnColor("#30D158")
         self.switch.setChecked(account.is_enabled)
         self.switch.setToolTip(tr("sender_pool.toggle_tooltip", self._lang))
         self.switch.toggled.connect(self._on_toggle_enabled)
@@ -131,7 +132,7 @@ class AccountRowWidget(QFrame):
 
         self.lbl_email = QLabel(account.email)
         self.lbl_email.setStyleSheet(
-            "color: #FFFFFF; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; "
+            f"color: {Theme.TEXT_PRIMARY}; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; "
             "font-size: 13px; font-weight: 600; background: transparent; border: none;"
         )
         info_col.addWidget(self.lbl_email)
@@ -140,7 +141,7 @@ class AccountRowWidget(QFrame):
         cap_info = f"{display_name}  •  {tr('sender_pool.daily_cap', self._lang)}: {account.daily_limit} {tr('sender_pool.emails', self._lang)}  •  {tr('sender_pool.sent_today', self._lang)}: {account.sent_today}"
         self.lbl_sub = QLabel(cap_info)
         self.lbl_sub.setStyleSheet(
-            "color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; "
             "font-size: 11px; background: transparent; border: none;"
         )
         info_col.addWidget(self.lbl_sub)
@@ -152,26 +153,26 @@ class AccountRowWidget(QFrame):
         self.btn_test.setMinimumWidth(68)
         self.btn_test.setFocusPolicy(Qt.NoFocus)
         self.btn_test.setCursor(Qt.PointingHandCursor)
-        self.btn_test.setStyleSheet("""
-            QPushButton {
-                background: #2C2C2E;
-                color: #CED3DE;
-                border: 1px solid #3A3A3C;
+        self.btn_test.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.BTN_SEC_BG};
+                color: {Theme.BTN_SEC_TEXT};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 outline: none;
                 border-radius: 6px;
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
                 font-size: 11px;
                 font-weight: 600;
                 padding: 0 10px;
-            }
-            QPushButton:hover {
-                background: #3A3A3C;
-                color: #FFFFFF;
-                border-color: #48484A;
-            }
-            QPushButton:focus {
+            }}
+            QPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+                color: {Theme.TEXT_PRIMARY};
+                border-color: {Theme.BORDER_STRONG};
+            }}
+            QPushButton:focus {{
                 outline: none;
-            }
+            }}
         """)
         self.btn_test.clicked.connect(self._on_test_clicked)
         layout.addWidget(self.btn_test, 0)
@@ -210,39 +211,39 @@ class AccountRowWidget(QFrame):
         ok, msg = result
         if ok:
             self.btn_test.setText(tr("sender_pool.ready", self._lang))
-            self.btn_test.setStyleSheet("""
-                QPushButton {
-                    background: rgba(48, 209, 88, 0.16);
-                    color: #30D158;
-                    border: none;
+            self.btn_test.setStyleSheet(f"""
+                QPushButton {{
+                    background: {Theme.SUCCESS_SOFT_HEX};
+                    color: {Theme.SUCCESS};
+                    border: 1px solid {Theme.SUCCESS_BORDER};
                     outline: none;
                     border-radius: 6px;
                     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
                     font-size: 11px;
                     font-weight: 600;
                     padding: 0 10px;
-                }
-                QPushButton:focus {
+                }}
+                QPushButton:focus {{
                     outline: none;
-                }
+                }}
             """)
         else:
             self.btn_test.setText(tr("sender_pool.failed", self._lang))
-            self.btn_test.setStyleSheet("""
-                QPushButton {
-                    background: rgba(255, 69, 58, 0.16);
-                    color: #FF453A;
-                    border: none;
+            self.btn_test.setStyleSheet(f"""
+                QPushButton {{
+                    background: {Theme.DANGER_SOFT};
+                    color: {Theme.DANGER_TEXT};
+                    border: 1px solid {Theme.DANGER_BORDER};
                     outline: none;
                     border-radius: 6px;
                     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
                     font-size: 11px;
                     font-weight: 600;
                     padding: 0 10px;
-                }
-                QPushButton:focus {
+                }}
+                QPushButton:focus {{
                     outline: none;
-                }
+                }}
             """)
             dlg = ZugzwangDialog(
                 tr("sender_pool.test_failed", self._lang),
@@ -276,12 +277,12 @@ class SenderPoolDialog(QDialog):
 
         container = QFrame(self)
         container.setObjectName("PoolDialogContainer")
-        container.setStyleSheet("""
-            QFrame#PoolDialogContainer {
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+        container.setStyleSheet(f"""
+            QFrame#PoolDialogContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 16px;
-            }
+            }}
         """)
         root_layout.addWidget(container)
 
@@ -295,11 +296,11 @@ class SenderPoolDialog(QDialog):
         title_box.setSpacing(2)
 
         title = QLabel(tr("sender_pool.title", self._language))
-        title.setStyleSheet("color: #FFFFFF; font-family: system-ui, -apple-system, sans-serif; font-size: 18px; font-weight: 700; background: transparent; border: none;")
+        title.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 18px; font-weight: 700; background: transparent; border: none;")
         title_box.addWidget(title)
 
         sub = QLabel(tr("sender_pool.subtitle", self._language))
-        sub.setStyleSheet("color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; background: transparent; border: none;")
+        sub.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; background: transparent; border: none;")
         title_box.addWidget(sub)
         head_row.addLayout(title_box, 1)
 
@@ -310,16 +311,16 @@ class SenderPoolDialog(QDialog):
 
         guide_lbl = QLabel(tr("sender_pool.guide_tip", self._language))
         guide_lbl.setWordWrap(True)
-        guide_lbl.setStyleSheet("""
-            QLabel {
-                background: rgba(48, 209, 88, 0.08);
-                color: #B4EBC4;
-                border: 1px solid rgba(48, 209, 88, 0.24);
+        guide_lbl.setStyleSheet(f"""
+            QLabel {{
+                background: {Theme.ACCENT_SOFT};
+                color: {Theme.ACCENT_ACTIVE_TEXT};
+                border: 1px solid {Theme.ACCENT_BORDER};
                 border-radius: 8px;
                 padding: 8px 11px;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 11.5px;
-            }
+            }}
         """)
         main_lyt.addWidget(guide_lbl)
 
@@ -327,7 +328,7 @@ class SenderPoolDialog(QDialog):
         mode_box = QVBoxLayout()
         mode_box.setSpacing(6)
         lbl_rot = QLabel(tr("sender_pool.rotation_strategy", self._language))
-        lbl_rot.setStyleSheet("color: #636366; font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.1px; background: transparent; border: none;")
+        lbl_rot.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.1px; background: transparent; border: none;")
         mode_box.addWidget(lbl_rot)
 
         self.cmb_rotation = MacComboBox()
@@ -335,19 +336,19 @@ class SenderPoolDialog(QDialog):
         self.cmb_rotation.addItem(tr("sender_pool.rot_single", self._language), "single")
         self.cmb_rotation.addItem(tr("sender_pool.rot_batch5", self._language), "batch5")
         self.cmb_rotation.addItem(tr("sender_pool.rot_none", self._language), "none")
-        self.cmb_rotation.setStyleSheet("""
-            QComboBox {
-                background: #252528;
-                color: #FFFFFF;
-                border: 1px solid #333336;
+        self.cmb_rotation.setStyleSheet(f"""
+            QComboBox {{
+                background: {Theme.BG_INPUT};
+                color: {Theme.TEXT_PRIMARY};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 8px;
                 padding: 6px 12px;
                 font-size: 12px;
                 font-weight: 500;
-            }
-            QComboBox:hover {
-                border-color: #3E3E42;
-            }
+            }}
+            QComboBox:hover {{
+                border-color: {Theme.BORDER_STRONG};
+            }}
         """)
         current_mode = getattr(config_manager.settings, "email_rotation_mode", "pairs")
         idx = self.cmb_rotation.findData(current_mode)
@@ -361,37 +362,37 @@ class SenderPoolDialog(QDialog):
         acc_box = QVBoxLayout()
         acc_box.setSpacing(6)
         lbl_accounts = QLabel(tr("sender_pool.configured_accounts", self._language))
-        lbl_accounts.setStyleSheet("color: #636366; font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.1px; background: transparent; border: none;")
+        lbl_accounts.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.1px; background: transparent; border: none;")
         acc_box.addWidget(lbl_accounts)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("""
-            QScrollArea {
+        scroll.setStyleSheet(f"""
+            QScrollArea {{
                 background: transparent;
                 border: none;
-            }
-            QScrollBar:vertical {
+            }}
+            QScrollBar:vertical {{
                 border: none;
                 background: transparent;
                 width: 6px;
                 margin: 0px;
-            }
-            QScrollBar::handle:vertical {
-                background: #3A3A3C;
+            }}
+            QScrollBar::handle:vertical {{
+                background: {Theme.SCROLLBAR_HANDLE};
                 min-height: 24px;
                 border-radius: 3px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background: #48484A;
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+            }}
+            QScrollBar::handle:vertical:hover {{
+                background: {Theme.SCROLLBAR_HOVER};
+            }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 height: 0px;
                 border: none;
                 background: none;
-            }
+            }}
         """)
 
         self.accounts_container = QWidget()
@@ -407,19 +408,19 @@ class SenderPoolDialog(QDialog):
 
         # ── Add New Account Card ──
         add_card = QFrame()
-        add_card.setStyleSheet("""
-            QFrame {
-                background: #252528;
-                border: 1px solid #333336;
+        add_card.setStyleSheet(f"""
+            QFrame {{
+                background: {Theme.BG_SURFACE_2};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 10px;
-            }
+            }}
         """)
         add_lyt = QVBoxLayout(add_card)
         add_lyt.setContentsMargins(14, 12, 14, 12)
         add_lyt.setSpacing(10)
 
         lbl_add_title = QLabel(tr("sender_pool.add_title", self._language))
-        lbl_add_title.setStyleSheet("color: #636366; font-size: 10px; font-weight: 700; letter-spacing: 1.1px; background: transparent; border: none;")
+        lbl_add_title.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-size: 10px; font-weight: 700; letter-spacing: 1.1px; background: transparent; border: none;")
         add_lyt.addWidget(lbl_add_title)
 
         # Inputs Row 1: Email & Password
@@ -454,21 +455,7 @@ class SenderPoolDialog(QDialog):
         self.btn_add.setFixedHeight(34)
         self.btn_add.setMinimumWidth(140)
         self.btn_add.setCursor(Qt.PointingHandCursor)
-        self.btn_add.setStyleSheet("""
-            QPushButton {
-                background: #30D158;
-                color: #0D2012;
-                border: none;
-                border-radius: 7px;
-                padding: 0 16px;
-                font-family: system-ui, -apple-system, sans-serif;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            QPushButton:hover {
-                background: #57DE76;
-            }
-        """)
+        self.btn_add.setStyleSheet(Theme.zugzwang_primary_button(radius=7))
         self.btn_add.clicked.connect(self._on_add_account)
         r2.addWidget(self.btn_add, 0)
         add_lyt.addLayout(r2)
@@ -479,17 +466,17 @@ class SenderPoolDialog(QDialog):
         bot_row = QHBoxLayout()
         bot_row.setContentsMargins(0, 4, 0, 0)
         self.lbl_pool_status = QLabel("")
-        self.lbl_pool_status.setStyleSheet("""
-            QLabel {
-                background: rgba(48, 209, 88, 0.12);
-                border: none;
-                color: #30D158;
+        self.lbl_pool_status.setStyleSheet(f"""
+            QLabel {{
+                background: {Theme.SUCCESS_SOFT_HEX};
+                border: 1px solid {Theme.SUCCESS_BORDER};
+                color: {Theme.SUCCESS};
                 border-radius: 8px;
                 padding: 6px 12px;
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
                 font-size: 11px;
                 font-weight: 600;
-            }
+            }}
         """)
         bot_row.addWidget(self.lbl_pool_status, 1)
 
@@ -497,21 +484,7 @@ class SenderPoolDialog(QDialog):
         btn_done.setFixedHeight(32)
         btn_done.setMinimumWidth(92)
         btn_done.setCursor(Qt.PointingHandCursor)
-        btn_done.setStyleSheet("""
-            QPushButton {
-                background: #30D158;
-                border: none;
-                color: #0D2012;
-                border-radius: 8px;
-                padding: 0 16px;
-                font-family: system-ui, -apple-system, sans-serif;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            QPushButton:hover {
-                background: #57DE76;
-            }
-        """)
+        btn_done.setStyleSheet(Theme.zugzwang_primary_button(radius=8))
         btn_done.clicked.connect(self.accept)
         bot_row.addWidget(btn_done, 0)
         main_lyt.addLayout(bot_row)
@@ -519,19 +492,19 @@ class SenderPoolDialog(QDialog):
         self._load_accounts_ui()
 
     def _input_style(self) -> str:
-        return """
-            QLineEdit {
-                background: #1C1C1E;
-                color: #FFFFFF;
-                border: 1px solid #3A3A3C;
+        return f"""
+            QLineEdit {{
+                background: {Theme.BG_INPUT};
+                color: {Theme.TEXT_PRIMARY};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 7px;
                 padding: 0 10px;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
-            }
-            QLineEdit:focus {
-                border-color: #30D158;
-            }
+            }}
+            QLineEdit:focus {{
+                border-color: {Theme.ACCENT_PRIMARY};
+            }}
         """
 
     def _load_accounts_ui(self):

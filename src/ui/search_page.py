@@ -6,8 +6,8 @@ Target Generation workflow using Obsidian Core design language.
 from __future__ import annotations
 from src.ui.toast_system import ToastNotification
 
-from PySide6.QtCore import QEvent, QLocale, QRegularExpression, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QIntValidator, QPalette, QRegularExpressionValidator
+from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QRect, QRegularExpression, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QCursor, QIntValidator, QMouseEvent, QPalette, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QScrollArea, QSizePolicy, QStackedLayout, QVBoxLayout, QWidget,
@@ -29,6 +29,10 @@ SOURCE_ICONS = {
 }
 
 OFFER_VALUES = ("Arbeit", "Ausbildung/Duales Studium", "Praktikum/Trainee/Werkstudent", "Selbstständigkeit")
+
+DEFAULT_QUICK_ROLES: tuple[str, ...] = (
+    "Pflegefachmann", "Softwareentwickler", "Kraftfahrer", "Mechatroniker", "Bürokaufmann",
+)
 
 
 class SourceButton(QPushButton):
@@ -54,19 +58,17 @@ class SearchHistoryDropdown(QFrame):
         self.setStyleSheet("QFrame#HistoryDropdown { background: transparent; border: none; }")
         self._entries: list = []  # (id, job_title, city, source, offer_type, is_saved)
         self._anchor_widget = None
-
-        from PySide6.QtCore import QCoreApplication
-        QCoreApplication.instance().installEventFilter(self)
+        self._app_filter_installed = False
 
         # Container to hold styles and shadow
         self.container = QFrame(self)
         self.container.setObjectName("HistoryContainer")
-        self.container.setStyleSheet("""
-            QFrame#HistoryContainer {
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+        Theme.bind(self.container, lambda: f"""
+            QFrame#HistoryContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 10px;
-            }
+            }}
         """)
         # Main layout holds container
         main_layout = QVBoxLayout(self)
@@ -95,43 +97,56 @@ class SearchHistoryDropdown(QFrame):
         # Divider + Clear button
         div = QFrame()
         div.setFixedHeight(1)
-        div.setStyleSheet("background: #3A3A3C; border: none;")
+        Theme.bind(div, lambda: f"background: {Theme.BORDER_LIGHT}; border: none;")
         self.content_layout.addWidget(div)
 
         self._clear_btn = QPushButton(tr("search.history.clear", self._language).upper())
         self._clear_btn.setFixedHeight(36)
         self._clear_btn.setCursor(Qt.PointingHandCursor)
-        self._clear_btn.setStyleSheet("""
-            QPushButton {
+        Theme.bind(self._clear_btn, lambda: f"""
+            QPushButton {{
                 background: transparent; border: none;
-                color: #FF453A; font-family: 'PT Root UI', sans-serif;
+                color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif;
                 font-size: 12px; font-weight: 600; letter-spacing: 1.0px;
                 text-align: center;
-            }
-            QPushButton:hover { color: #FF5C52; }
-            QPushButton:pressed { color: #FF2D21; }
+            }}
+            QPushButton:hover {{ color: {Theme.DANGER}; }}
         """)
         self._clear_btn.clicked.connect(self._clear_history)
         self.content_layout.addWidget(self._clear_btn)
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._app_filter_installed:
+            app = QCoreApplication.instance()
+            if app is not None:
+                app.installEventFilter(self)
+                self._app_filter_installed = True
+
+    def hideEvent(self, event):
+        if self._app_filter_installed:
+            app = QCoreApplication.instance()
+            if app is not None:
+                app.removeEventFilter(self)
+            self._app_filter_installed = False
+        super().hideEvent(event)
+
     def eventFilter(self, obj, event):
-        from PySide6.QtCore import QEvent, QRect
-        from PySide6.QtGui import QMouseEvent
         if event.type() == QEvent.MouseButtonPress and self.isVisible():
             if isinstance(event, QMouseEvent):
                 try:
                     pos = event.globalPosition().toPoint() if hasattr(event, 'globalPosition') else event.globalPos()
                 except AttributeError:
-                    return super().eventFilter(obj, event)
-                
+                    return False
+
                 if not self.geometry().contains(pos):
                     if getattr(self, '_anchor_widget', None):
                         top_left = self._anchor_widget.mapToGlobal(self._anchor_widget.rect().topLeft())
                         bottom_right = self._anchor_widget.mapToGlobal(self._anchor_widget.rect().bottomRight())
                         if QRect(top_left, bottom_right).contains(pos):
-                            return super().eventFilter(obj, event)
+                            return False
                     self.hide()
-        return super().eventFilter(obj, event)
+        return False
 
     def _sync_visible_history(self):
         if self.isVisible():
@@ -159,7 +174,7 @@ class SearchHistoryDropdown(QFrame):
         if not self._entries:
             no_lbl = QLabel("  No recent searches")
             no_lbl.setFixedHeight(32)
-            no_lbl.setStyleSheet("color: #636366; font-size: 12px; font-family: 'PT Root UI', sans-serif; background: transparent; border: none;")
+            no_lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-size: 12px; font-family: 'PT Root UI', sans-serif; background: transparent; border: none;")
             self._list_layout.addWidget(no_lbl)
             self._clear_btn.hide()
             return
@@ -183,13 +198,13 @@ class SearchHistoryDropdown(QFrame):
         star = QPushButton("★" if is_saved else "☆")
         star.setFixedSize(20, 20)
         star.setCursor(Qt.PointingHandCursor)
-        star_color = "#FF9F0A" if is_saved else "#636366"
+        star_color = Theme.WARNING if is_saved else Theme.TEXT_TERTIARY
         star.setStyleSheet(f"""
             QPushButton {{
                 background: transparent; border: none;
                 color: {star_color}; font-size: 14px;
             }}
-            QPushButton:hover {{ color: #FF9F0A; }}
+            QPushButton:hover {{ color: {Theme.WARNING}; }}
         """)
         star.clicked.connect(lambda: config_manager.toggle_saved(rid))
         hl.addWidget(star, 0, Qt.AlignVCenter)
@@ -201,18 +216,18 @@ class SearchHistoryDropdown(QFrame):
         if source:
             label_text += f"  ·  {source}"
         lbl = QLabel(label_text)
-        lbl.setStyleSheet("color: #AEAEB2; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+        lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
         lbl.setToolTip(f"Re-apply this search configuration:\nRole: {job_title or 'Any'}\nCity: {city or 'Any'}\nSource: {source or 'Maps'}")
         hl.addWidget(lbl, 1)
 
         # Hover effect (event filter)
         item.mousePressEvent = lambda e, r=row: self._on_select(r)
-        
+
         def on_enter(e, l=lbl):
-            l.setStyleSheet("color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
-            
+            l.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+
         def on_leave(e, l=lbl):
-            l.setStyleSheet("color: #AEAEB2; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+            l.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
             
         item.enterEvent = on_enter
         item.leaveEvent = on_leave
@@ -268,7 +283,7 @@ class SearchToggleTile(QWidget):
 
         label = QLabel(title)
         label.setAttribute(Qt.WA_TransparentForMouseEvents)
-        label.setStyleSheet("QLabel { color: #ECEEF2; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none; } QLabel:disabled { color: #81868F; }")
+        Theme.bind(label, lambda: f"QLabel {{ color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none; }} QLabel:disabled {{ color: {Theme.TEXT_TERTIARY}; }}")
         layout.addWidget(label, 0, Qt.AlignVCenter)
         layout.addStretch(1)
 
@@ -335,13 +350,15 @@ class SearchPage(QWidget):
 
     def _build_ui(self) -> None:
         self.setObjectName("searchPage")
-        palette = self.palette()
-        palette.setColor(QPalette.Highlight, QColor("#36583D"))
-        palette.setColor(QPalette.HighlightedText, QColor("#FFFFFF"))
-        self.setPalette(palette)
+        def _sync_palette():
+            palette = self.palette()
+            palette.setColor(QPalette.Highlight, QColor(Theme.ACCENT_SOFT))
+            palette.setColor(QPalette.HighlightedText, QColor(Theme.TEXT_PRIMARY))
+            self.setPalette(palette)
+            return f"QWidget#searchPage {{ background: {Theme.BG_OBSIDIAN}; }}"
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setFocusPolicy(Qt.ClickFocus)
-        self.setStyleSheet(f"QWidget#searchPage {{ background: {Theme.BG_OBSIDIAN}; }}")
+        Theme.bind(self, _sync_palette)
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -353,12 +370,12 @@ class SearchPage(QWidget):
 
         self._clear_btn = QPushButton(tr("search.clear", self._language))
         self._clear_btn.setFixedHeight(42)
-        self._clear_btn.setStyleSheet("""
-            QPushButton { color: #D4D4D2; background: #242424; padding: 0 22px;
-                          border: 1px solid #474745; border-radius: 7px; font-size: 13px; }
-            QPushButton:hover { background: #333332; }
-            QPushButton:focus { border-color: #DADAD7; }
-            QPushButton:disabled { color: #878784; }
+        Theme.bind(self._clear_btn, lambda: f"""
+            QPushButton {{ color: {Theme.BTN_SEC_TEXT}; background: {Theme.BTN_SEC_BG}; padding: 0 22px;
+                          border: 1px solid {Theme.BTN_SEC_BORDER}; border-radius: 9px; font-size: 13px; font-weight: 600; }}
+            QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border-color: {Theme.BORDER_STRONG}; }}
+            QPushButton:focus {{ border-color: {Theme.ACCENT_PRIMARY}; }}
+            QPushButton:disabled {{ color: {Theme.BTN_DISABLED_TEXT}; background: {Theme.BTN_DISABLED_BG}; }}
         """)
         self._clear_btn.setCursor(Qt.PointingHandCursor)
         self._clear_btn.clicked.connect(self._clear_form)
@@ -389,7 +406,11 @@ class SearchPage(QWidget):
         # Pro Overlay
         self._pro_overlay = QFrame()
         self._pro_overlay.setObjectName("ProOverlay")
-        self._pro_overlay.setStyleSheet("QFrame#ProOverlay { background: rgba(16, 16, 18, 195); border-radius: 12px; }")
+        Theme.bind(self._pro_overlay, lambda: (
+            "QFrame#ProOverlay { background: rgba(16, 24, 40, 205); border-radius: 12px; }"
+            if Theme.is_dark() else
+            "QFrame#ProOverlay { background: rgba(246, 248, 252, 225); border: 1px solid #E4E7EC; border-radius: 12px; }"
+        ))
         self._pro_overlay.setCursor(Qt.PointingHandCursor)
         self._pro_overlay.mousePressEvent = self._show_pro_warning
         
@@ -399,15 +420,14 @@ class SearchPage(QWidget):
         
         lock_icon = IconWidget(FluentIcon.CERTIFICATE)
         lock_icon.setFixedSize(32, 32)
-        # Using a distinct color for the icon, or leaving default
         overlay_vbox.addWidget(lock_icon, 0, Qt.AlignHCenter)
         
         pro_label = QLabel(tr("tracking.pro.title", self._language))
-        pro_label.setStyleSheet("color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 16px; font-weight: 700; background: transparent; border: none;")
+        Theme.bind(pro_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 16px; font-weight: 700; background: transparent; border: none;")
         overlay_vbox.addWidget(pro_label, 0, Qt.AlignHCenter)
         
         pro_desc = QLabel(tr("tracking.pro.body", self._language))
-        pro_desc.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none;")
+        Theme.bind(pro_desc, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none;")
         overlay_vbox.addWidget(pro_desc, 0, Qt.AlignHCenter)
         
         coverage_layout.addWidget(self._pro_overlay)
@@ -421,12 +441,13 @@ class SearchPage(QWidget):
         self._launch_btn.setMinimumWidth(248)
         self._launch_btn.setFixedHeight(42)
         self._launch_btn.setCursor(Qt.PointingHandCursor)
-        self._launch_btn.setStyleSheet("""
-            QPushButton { color: #0D2012; background: #30D158; padding: 0 24px; border: 1px solid #30D158;
-                          border-radius: 9px; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-            QPushButton:hover { background: #57DE76; }
-            QPushButton:focus { border: 2px solid #FFFFFF; }
-            QPushButton:disabled { background: #30342F; color: #ADAFAB; border-color: #414440; }
+        Theme.bind(self._launch_btn, lambda: f"""
+            QPushButton {{ color: {Theme.ACCENT_INK}; background: {Theme.ACCENT_PRIMARY}; padding: 0 24px; border: 1px solid {Theme.ACCENT_PRIMARY};
+                          border-radius: 9px; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; }}
+            QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}
+            QPushButton:pressed {{ background: {Theme.ACCENT_PRESSED}; }}
+            QPushButton:focus {{ border: 2px solid {Theme.ACCENT_BORDER}; }}
+            QPushButton:disabled {{ background: {Theme.BTN_DISABLED_BG}; color: {Theme.BTN_DISABLED_TEXT}; border-color: {Theme.BORDER_SUBTLE}; }}
         """)
         self._launch_btn.setToolTip("Initiate the scraping job with the configured parameters")
         self._launch_btn.clicked.connect(self._launch)
@@ -468,9 +489,9 @@ class SearchPage(QWidget):
         number = QLabel(str(step))
         number.setFixedSize(22, 22)
         number.setAlignment(Qt.AlignCenter)
-        number.setStyleSheet("background: #323230; color: #F1F1ED; border-radius: 11px; font-weight: 700;")
+        Theme.bind(number, lambda: f"background: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; color: {Theme.TEXT_PRIMARY}; border-radius: 11px; font-weight: 700;")
         heading = QLabel(title.upper())
-        heading.setStyleSheet("background: transparent; color: #B4B4B0; font-size: 11px; font-weight: 700; letter-spacing: 1.4px;")
+        Theme.bind(heading, lambda: f"background: transparent; color: {Theme.TEXT_SECONDARY}; font-size: 11px; font-weight: 700; letter-spacing: 1.4px;")
         header.addWidget(number)
         header.addWidget(heading)
         header.addStretch()
@@ -478,7 +499,7 @@ class SearchPage(QWidget):
         if step > 1:
             divider = QFrame()
             divider.setFixedHeight(1)
-            divider.setStyleSheet("background: #383837;")
+            Theme.bind(divider, lambda: f"background: {Theme.BORDER_LIGHT};")
             layout.addWidget(divider)
         layout.addWidget(content)
         layout.addStretch()
@@ -505,12 +526,12 @@ class SearchPage(QWidget):
             button.setFocusPolicy(Qt.StrongFocus)
             button.setCursor(Qt.PointingHandCursor)
             button.setMinimumHeight(108)
-            button.setStyleSheet("""
-                QPushButton { background: #282827; border: 1px solid #363635; border-radius: 11px; }
-                QPushButton:hover { background: #30302F; border-color: #60605C; }
-                QPushButton:checked { background: #242824; border-color: #56C972; }
-                QPushButton:focus { border: 2px solid #D4D4CD; }
-                QPushButton:checked:focus { border-color: #8CE7A1; }
+            Theme.bind(button, lambda: f"""
+                QPushButton {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 11px; }}
+                QPushButton:hover {{ background: {Theme.BG_SURFACE_2}; border-color: {Theme.BORDER_STRONG}; }}
+                QPushButton:checked {{ background: {Theme.ACCENT_SOFT}; border: 1.5px solid {Theme.ACCENT_PRIMARY}; }}
+                QPushButton:focus {{ border: 2px solid {Theme.ACCENT_PRIMARY}; }}
+                QPushButton:checked:focus {{ border-color: {Theme.ACCENT_HOVER}; }}
             """)
             layout = QVBoxLayout(button)
             layout.setContentsMargins(12, 9, 12, 9)
@@ -518,22 +539,24 @@ class SearchPage(QWidget):
             top = QHBoxLayout()
             symbol = IconWidget(icon)
             symbol.setFixedSize(18, 18)
+            Theme.bind(symbol, lambda b=button, ic=symbol, i=icon: ic.setIcon(i.icon(color=QColor(Theme.ACCENT_ACTIVE_TEXT if b.isChecked() else Theme.TEXT_SECONDARY))))
+            button.toggled.connect(lambda _c, b=button, ic=symbol, i=icon: ic.setIcon(i.icon(color=QColor(Theme.ACCENT_ACTIVE_TEXT if b.isChecked() else Theme.TEXT_SECONDARY))))
             top.addWidget(symbol)
             top.addStretch()
             mark = QLabel("✓")
             mark.setAlignment(Qt.AlignCenter)
             mark.setFixedSize(16, 16)
-            mark.setStyleSheet("background: #30D158; color: #102413; border-radius: 8px; font-size: 11px; font-weight: 700;")
+            Theme.bind(mark, lambda: f"background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; border-radius: 8px; font-size: 11px; font-weight: 700;")
             mark.hide()
             button.toggled.connect(mark.setVisible)
             top.addWidget(mark)
             layout.addLayout(top)
             name = QLabel(title.upper())
-            name.setStyleSheet("background: transparent; color: #FAFAF8; font-size: 15px; font-weight: 700;")
+            Theme.bind(name, lambda: f"background: transparent; color: {Theme.TEXT_PRIMARY}; font-size: 15px; font-weight: 700;")
             detail = QLabel(description)
             detail.setWordWrap(True)
             detail.setAlignment(Qt.AlignLeading | Qt.AlignTop)
-            detail.setStyleSheet("background: transparent; color: #B9B9B5; font-size: 12px;")
+            Theme.bind(detail, lambda: f"background: transparent; color: {Theme.TEXT_SECONDARY}; font-size: 12px;")
             layout.addWidget(name)
             layout.addWidget(detail, 1)
             for child in (symbol, mark, name, detail):
@@ -579,7 +602,7 @@ class SearchPage(QWidget):
         loc_row.setContentsMargins(0, 0, 0, 0)
         loc_row.setSpacing(12)
 
-        self._country = MacComboBox(accent=Theme.SUCCESS)
+        self._country = MacComboBox()
         self._country.setFixedHeight(34)
         self._country.addItems(["Germany", "United States", "United Kingdom", "France", "Netherlands", "Switzerland", "Austria"])
         self._style_combo(self._country)
@@ -594,7 +617,7 @@ class SearchPage(QWidget):
         self._city.setToolTip("Target a specific city or region (e.g. 'Berlin', 'New York')")
         loc_row.addLayout(self._make_field(tr("search.field.city", self._language), self._city), 1)
         
-        self._radius = MacComboBox(accent=Theme.SUCCESS)
+        self._radius = MacComboBox()
         self._radius.setFixedHeight(34)
         self._radius.addItems(["0 km", "10 km", "20 km", "25 km", "50 km", "100 km", "200 km"])
         self._radius.setCurrentText("25 km")
@@ -604,6 +627,20 @@ class SearchPage(QWidget):
 
         layout.addLayout(loc_row)
 
+        # Single compact 34px row matching Step 3 height when Offer Type is hidden
+        self._quick_roles_wrap = QWidget()
+        self._quick_roles_wrap.setFixedHeight(36)
+        self._quick_roles_wrap.setStyleSheet("QWidget { background: transparent; border: none; }")
+        self._quick_roles_row = QHBoxLayout(self._quick_roles_wrap)
+        self._quick_roles_row.setContentsMargins(0, 4, 0, 0)
+        self._quick_roles_row.setSpacing(8)
+        layout.addWidget(self._quick_roles_wrap)
+
+        self._job_title.textChanged.connect(self._sync_quick_role_states)
+        self._city.textChanged.connect(self._sync_quick_role_states)
+        config_manager.history_updated.connect(self._rebuild_quick_roles)
+        self._rebuild_quick_roles()
+
         # Offer Type (Specific for Jobsuche)
         self._offer_type_container = QWidget()
         self._offer_type_container.setStyleSheet("QWidget { background: transparent; border: none; }")
@@ -611,7 +648,7 @@ class SearchPage(QWidget):
         offer_vbox.setContentsMargins(0, 0, 0, 0)
         offer_vbox.setSpacing(6)
         
-        self._offer_type = MacComboBox(accent=Theme.SUCCESS)
+        self._offer_type = MacComboBox()
         self._offer_type.setFixedHeight(34)
         self._offer_type.addItems([
             tr("search.offer.arbeit", self._language),
@@ -680,7 +717,7 @@ class SearchPage(QWidget):
         
         layout.addLayout(limits_row)
         self._limits_error = QLabel()
-        self._limits_error.setStyleSheet("color: #FFA49C; background: transparent; font-size: 12px;")
+        Theme.bind(self._limits_error, lambda: f"color: {Theme.DANGER_TEXT}; background: transparent; font-size: 12px;")
         self._limits_error.setWordWrap(True)
         self._limits_error.hide()
         layout.addWidget(self._limits_error)
@@ -690,7 +727,7 @@ class SearchPage(QWidget):
         divider = QFrame()
         divider.setObjectName("AdvDivider")
         divider.setFixedHeight(1)
-        divider.setStyleSheet(f"QFrame#AdvDivider {{ background: {Theme.BORDER_LIGHT}; border: none; }}")
+        Theme.bind(divider, lambda: f"QFrame#AdvDivider {{ background: {Theme.BORDER_LIGHT}; border: none; }}")
         layout.addWidget(divider)
 
         # Toggles Grid
@@ -705,7 +742,6 @@ class SearchPage(QWidget):
         self._chk_social = MacSwitch()
         
         for switch in [self._chk_emails, self._chk_headless, self._chk_latest, self._chk_robots, self._chk_refresh, self._chk_social]:
-            switch.setOnColor(Theme.SUCCESS)
             self._interactive_widgets.append(switch)
         
         self._chk_emails.setToolTip("Extract email addresses from the websites found")
@@ -728,10 +764,10 @@ class SearchPage(QWidget):
 
     def _field_label(self, text: str) -> QLabel:
         label = QLabel(text.upper())
-        label.setStyleSheet(
-            "color: #AAAAA6; font-size: 10px; font-weight: 600; "
+        Theme.bind(label, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-size: 10px; font-weight: 600; "
             "letter-spacing: 0.6px; background: transparent; border: none;"
-        )
+        ))
         return label
 
     def _style_combo(self, combo: QWidget) -> None:
@@ -741,57 +777,57 @@ class SearchPage(QWidget):
         elif hasattr(combo, "setCustomFocusedBorderColor"):
             from PySide6.QtGui import QColor
             combo.setCustomFocusedBorderColor(QColor(0,0,0,0), QColor(0,0,0,0))
-            
-        combo.setStyleSheet("""
-            QComboBox {
-                background-color: #252528;
-                border: 1px solid #2C2C2E;
+
+        Theme.bind(combo, lambda: f"""
+            QComboBox {{
+                background-color: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 padding-left: 10px;
                 padding-top: 4px;
                 padding-bottom: 4px;
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
-            }
-            QComboBox:focus { border: 1px solid #C3C3BB; }
-            QComboBox:hover {
-                background-color: #2C2C2E;
-                border: 1px solid #3A3A3C;
-            }
-            QComboBox:disabled {
-                background-color: #1C1C1E;
-                border: 1px solid #2C2C2E;
-                color: #48484A;
-            }
+            }}
+            QComboBox:focus {{ border: 1px solid {Theme.ACCENT_PRIMARY}; }}
+            QComboBox:hover {{
+                background-color: {Theme.BG_SURFACE_2};
+                border: 1px solid {Theme.BORDER_STRONG};
+            }}
+            QComboBox:disabled {{
+                background-color: {Theme.BG_SURFACE_2};
+                border: 1px solid {Theme.BORDER_LIGHT};
+                color: {Theme.TEXT_TERTIARY};
+            }}
         """)
 
     def _style_input(self, widget: QWidget) -> None:
         if hasattr(widget, "setCustomFocusedBorderColor"):
             from PySide6.QtGui import QColor
             widget.setCustomFocusedBorderColor(QColor(0,0,0,0), QColor(0,0,0,0))
-        widget.setStyleSheet("""
-            LineEdit {
-                background-color: #252528;
-                border: 1px solid #2C2C2E;
+        Theme.bind(widget, lambda: f"""
+            LineEdit {{
+                background-color: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 padding-left: 10px;
                 padding-top: 4px;
                 padding-bottom: 4px;
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
-            }
-            SearchLineEdit {
+            }}
+            SearchLineEdit {{
                 padding-left: 32px;
-            }
-            LineEdit:focus { border: 1px solid #C3C3BB; }
-            LineEdit:hover {
-                background-color: #2C2C2E;
-                border: 1px solid #3A3A3C;
-            }
+            }}
+            LineEdit:focus {{ border: 1px solid {Theme.ACCENT_PRIMARY}; }}
+            LineEdit:hover {{
+                background-color: {Theme.BG_SURFACE_2};
+                border: 1px solid {Theme.BORDER_STRONG};
+            }}
         """)
 
     def _clear_validation_error(self) -> None:
@@ -811,6 +847,109 @@ class SearchPage(QWidget):
             return fallback
         return max(0.1, value)
 
+    def _make_quick_chip(self, text: str, tooltip: str, on_click) -> QPushButton:
+        btn = QPushButton(text)
+        btn.setCheckable(True)
+        btn.setFixedHeight(26)
+        btn.setMinimumWidth(0)
+        btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.setToolTip(tooltip)
+
+        def _chip_css():
+            return f"""
+                QPushButton {{
+                    background: {Theme.BG_INPUT};
+                    border: 1px solid {Theme.BORDER_LIGHT};
+                    border-radius: 13px;
+                    color: {Theme.TEXT_SECONDARY};
+                    font-family: 'PT Root UI', sans-serif;
+                    font-size: 11.5px;
+                    font-weight: 500;
+                    padding: 0 11px;
+                }}
+                QPushButton:hover {{
+                    background: {Theme.BTN_SEC_HOVER};
+                    border-color: {Theme.BORDER_STRONG};
+                    color: {Theme.TEXT_PRIMARY};
+                }}
+                QPushButton:checked {{
+                    background: {Theme.ACCENT_SOFT};
+                    border-color: {Theme.ACCENT_PRIMARY};
+                    color: {Theme.ACCENT_ACTIVE_TEXT};
+                    font-weight: 600;
+                }}
+            """
+
+        Theme.bind(btn, _chip_css)
+        btn.clicked.connect(on_click)
+        return btn
+
+    def _clear_chip_row(self, row_layout: QHBoxLayout) -> None:
+        while row_layout.count():
+            item = row_layout.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
+
+    def _rebuild_quick_roles(self, *_args) -> None:
+        self._clear_chip_row(self._quick_roles_row)
+        history = config_manager.get_search_history() or []
+        label_txt = "RECENT" if history else "QUICK START"
+        prefix = self._field_label(label_txt)
+        self._quick_roles_row.addWidget(prefix, 0, Qt.AlignVCenter)
+
+        entries: list[tuple[str, str]] = []
+        for row in history:
+            jt = (row[1] or "").strip() if len(row) > 1 else ""
+            ct = (row[2] or "").strip() if len(row) > 2 else ""
+            if jt and not any(e[0].lower() == jt.lower() and e[1].lower() == ct.lower() for e in entries):
+                entries.append((jt, ct))
+            if len(entries) >= 5:
+                break
+        for role in DEFAULT_QUICK_ROLES:
+            if len(entries) >= 5:
+                break
+            if not any(e[0].lower() == role.lower() and not e[1] for e in entries):
+                entries.append((role, ""))
+
+        self._role_chips: dict[tuple[str, str], QPushButton] = {}
+        for jt, ct in entries[:5]:
+            text = f"{jt} · {ct}" if ct else jt
+            if len(text) > 22:
+                text = text[:20] + "…"
+            chip = self._make_quick_chip(
+                text,
+                f"Apply search: {jt}" + (f" in {ct}" if ct else ""),
+                lambda _checked=False, r=jt, c=ct: self._apply_quick_search(r, c),
+            )
+            self._role_chips[(jt.lower(), ct.lower())] = chip
+            self._quick_roles_row.addWidget(chip, 1, Qt.AlignVCenter)
+        self._sync_quick_role_states()
+
+    def _apply_quick_search(self, job_title: str, city: str) -> None:
+        self._job_title.blockSignals(True)
+        self._job_title.setText(job_title)
+        self._job_title.blockSignals(False)
+        self._clear_validation_error()
+        self._city.blockSignals(True)
+        if city:
+            self._city.setText(city)
+        self._city.blockSignals(False)
+        self._sync_quick_role_states()
+        QTimer.singleShot(0, self._sync_quick_role_states)
+
+    def _sync_quick_role_states(self, *_args) -> None:
+        active_job = self._job_title.text().strip().lower()
+        active_city = self._city.text().strip().lower()
+        for (jt, ct), chip in getattr(self, "_role_chips", {}).items():
+            matched = bool(active_job and jt == active_job and (not ct or ct == active_city))
+            chip.blockSignals(True)
+            chip.setChecked(matched)
+            chip.blockSignals(False)
+
     def _select_source(self, source: str, preserve_values: bool = False) -> None:
         if source == self._source and not preserve_values:
             return
@@ -818,6 +957,8 @@ class SearchPage(QWidget):
         self._source_buttons[source].setChecked(True)
         has_offers = source not in ("maps", "dasoertliche")
         self._offer_type_container.setVisible(has_offers)
+        if hasattr(self, "_quick_roles_wrap"):
+            self._quick_roles_wrap.setVisible(not has_offers)
         self._latest_tile.setEnabled(has_offers)
         if not has_offers:
             self._chk_latest.setChecked(False)

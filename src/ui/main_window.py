@@ -26,8 +26,8 @@ from qframelesswindow import FramelessWindow, TitleBar
 from .dashboard_page import DashboardPage
 from .. import ui
 from .theme import Theme as AppTheme
-from .stylesheet import APP_STYLESHEET
-from .icons import load_icon
+from .stylesheet import get_app_stylesheet
+from .icons import load_icon, _render_tinted_icon
 from .captcha_dialog import CaptchaDialog
 from ..core.config import APP_VERSION, config_manager
 from ..core.events import event_bus
@@ -40,22 +40,16 @@ from ..services.update_service import UpdateService
 
 logger = get_logger(__name__)
 
-# ── Palette (Obsidian Core) ──────────────────────────────────────────────────
-_BG       = AppTheme.BG_OBSIDIAN
-_HEADER   = AppTheme.BG_OBSIDIAN
-_DIVIDER  = AppTheme.BORDER_LIGHT
-_ACCENT   = AppTheme.ACCENT_PRIMARY
-
-_GLOBAL_CSS = f"""
+def _build_global_css() -> str:
+    return f"""
 * {{
-    font-family: "-apple-system", "PT Root UI", "BlinkMacSystemFont", "PT Root UI", sans-serif;
+    font-family: "-apple-system", "PT Root UI", "BlinkMacSystemFont", sans-serif;
 }}
 QWidget {{ color: {AppTheme.TEXT_PRIMARY}; font-size: 13px; }}
 QLabel {{ background: transparent; border: none; }}
-/* Specialized Typography */
-TitleLabel {{ font-family: "PT Root UI", sans-serif; font-size: 28px; font-weight: 600; color: {AppTheme.TEXT_PRIMARY}; }}
+TitleLabel {{ font-family: "PT Root UI", sans-serif; font-size: 26px; font-weight: 600; color: {AppTheme.TEXT_PRIMARY}; }}
 .SectionHeader {{ font-family: "PT Root UI", sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 1.2px; color: {AppTheme.TEXT_TERTIARY}; text-transform: uppercase; }}
-ElevatedCardWidget {{ background-color: {AppTheme.BG_ZINC}; border: none; border-radius: {AppTheme.RADIUS_CARD}px; }}
+ElevatedCardWidget {{ background-color: {AppTheme.BG_ZINC}; border: 1px solid {AppTheme.BORDER_LIGHT}; border-radius: {AppTheme.RADIUS_CARD}px; }}
 """
 
 
@@ -71,13 +65,13 @@ class _HeaderButton(QPushButton):
         self._update_style()
 
     def _update_style(self):
-        self.setStyleSheet("""
-            QPushButton { color: #B9B9B6; background: transparent; border: 1px solid transparent;
-                          border-radius: 7px; padding: 0 10px; font-size: 13px; font-weight: 550; }
-            QPushButton:hover { color: white; background: #2E2E2D; }
-            QPushButton:checked { color: #FAFAF7; background: #323231; border-color: #494946; }
-            QPushButton:focus { border-color: #BFBFB9; }
-            QPushButton::menu-indicator { image: none; width: 0; }
+        AppTheme.bind(self, lambda: f"""
+            QPushButton {{ color: {AppTheme.TEXT_SECONDARY}; background: transparent; border: 1px solid transparent;
+                          border-radius: 7px; padding: 0 10px; font-size: 13px; font-weight: 600; }}
+            QPushButton:hover {{ color: {AppTheme.TEXT_PRIMARY}; background: {AppTheme.HEADER_NAV_HOVER_BG}; }}
+            QPushButton:checked {{ color: {AppTheme.HEADER_NAV_ACTIVE_TEXT}; background: {AppTheme.HEADER_NAV_ACTIVE_BG}; border-color: {AppTheme.HEADER_NAV_ACTIVE_BORDER}; }}
+            QPushButton:focus {{ border-color: {AppTheme.ACCENT_PRIMARY}; }}
+            QPushButton::menu-indicator {{ image: none; width: 0; }}
         """)
 
 
@@ -112,7 +106,7 @@ class _CustomTitleBar(TitleBar):
         super().__init__(parent)
         self._is_mac = (sys.platform == "darwin")
         self.setFixedHeight(46 if self._is_mac else 48)
-        self.setStyleSheet(f"TitleBar {{ background-color: {_BG}; border-bottom: none; }}")
+        AppTheme.bind(self, lambda: f"TitleBar {{ background-color: {AppTheme.HEADER_BG}; border-bottom: 1px solid {AppTheme.BORDER_LIGHT}; }}")
 
         while self.hBoxLayout.count() > 0:
             item = self.hBoxLayout.takeAt(0)
@@ -122,7 +116,7 @@ class _CustomTitleBar(TitleBar):
 
         # Left spacer matched to right_area width so nav tabs stay centered
         left_area = QWidget(); left_area.setStyleSheet("background: transparent;")
-        left_area.setFixedWidth(100 if self._is_mac else 150)
+        left_area.setFixedWidth(100 if self._is_mac else 178)
         self.hBoxLayout.addWidget(left_area)
 
 
@@ -134,11 +128,37 @@ class _CustomTitleBar(TitleBar):
 
         right_area = QWidget()
         right_area.setStyleSheet("background: transparent;")
-        right_area.setFixedWidth(100 if self._is_mac else 150)
+        right_area.setFixedWidth(100 if self._is_mac else 178)
         right_layout = QHBoxLayout(right_area)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(0)
+        right_layout.setContentsMargins(0, 0, 14 if self._is_mac else 0, 0)
+        right_layout.setSpacing(6 if self._is_mac else 0)
         right_layout.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+
+        self._theme_icon_btn = QPushButton(right_area)
+        self._theme_icon_btn.setFixedSize(28, 28)
+        self._theme_icon_btn.setIconSize(QSize(15, 15))
+        self._theme_icon_btn.setCursor(Qt.PointingHandCursor)
+        self._theme_icon_btn.setToolTip("Switch Light / Dark mode")
+        def _apply_theme_icon_btn():
+            icon_file = "sun.svg" if AppTheme.is_dark() else "moon.svg"
+            self._theme_icon_btn.setIcon(_render_tinted_icon(icon_file, 15, AppTheme.TEXT_SECONDARY))
+            return f"""
+                QPushButton {{
+                    background: transparent;
+                    border: 1px solid transparent;
+                    border-radius: 7px;
+                    padding: 0;
+                }}
+                QPushButton:hover {{
+                    background: {AppTheme.HEADER_NAV_HOVER_BG};
+                    border-color: {AppTheme.BORDER_LIGHT};
+                }}
+            """
+        AppTheme.bind(self._theme_icon_btn, _apply_theme_icon_btn)
+        self._theme_icon_btn.clicked.connect(parent.toggle_theme)
+        right_layout.addWidget(self._theme_icon_btn)
+        if not self._is_mac:
+            right_layout.addSpacing(12)
 
         # Hide the library's own buttons - we draw our own
         self.minBtn.hide()
@@ -146,29 +166,35 @@ class _CustomTitleBar(TitleBar):
         self.closeBtn.hide()
 
         if not self._is_mac:
-            _btn_style = """
-                QPushButton {{
-                    background: transparent;
-                    border: none;
-                    color: #AEAEB2;
-                    font-size: {size}px;
-                    font-family: 'Segoe MDL2 Assets', 'Segoe Fluent Icons', 'Segoe UI Symbol';
-                    padding: 0;
-                }}
-                QPushButton:hover {{
-                    background: {hover};
-                    color: #FFFFFF;
-                }}
-                QPushButton:pressed {{
-                    background: {pressed};
-                    color: #FFFFFF;
-                }}
-            """
+            def _win_btn_style(hover: str | None = None, pressed: str | None = None, size: int = 10, danger: bool = False):
+                def _build():
+                    hv = hover or AppTheme.BG_HOVER
+                    pr = pressed or AppTheme.BG_SURFACE_2
+                    hv_fg = "#FFFFFF" if danger else AppTheme.TEXT_PRIMARY
+                    return f"""
+                        QPushButton {{
+                            background: transparent;
+                            border: none;
+                            color: {AppTheme.TEXT_SECONDARY};
+                            font-size: {size}px;
+                            font-family: 'Segoe MDL2 Assets', 'Segoe Fluent Icons', 'Segoe UI Symbol';
+                            padding: 0;
+                        }}
+                        QPushButton:hover {{
+                            background: {hv};
+                            color: {hv_fg};
+                        }}
+                        QPushButton:pressed {{
+                            background: {pr};
+                            color: {hv_fg};
+                        }}
+                    """
+                return _build
 
             # Minimize  (ChromeMinimize \uE921)
             self._min_btn = QPushButton("\uE921", right_area)
             self._min_btn.setFixedSize(46, 48)
-            self._min_btn.setStyleSheet(_btn_style.format(size=10, hover="rgba(255,255,255,0.08)", pressed="rgba(255,255,255,0.14)"))
+            AppTheme.bind(self._min_btn, _win_btn_style(size=10))
             self._min_btn.setCursor(Qt.ArrowCursor)
             self._min_btn.setToolTip("Minimize")
             self._min_btn.clicked.connect(parent.showMinimized)
@@ -177,7 +203,7 @@ class _CustomTitleBar(TitleBar):
             # Maximize (ChromeMaximize \uE922)
             self._max_btn = QPushButton("\uE922", right_area)
             self._max_btn.setFixedSize(46, 48)
-            self._max_btn.setStyleSheet(_btn_style.format(size=10, hover="rgba(255,255,255,0.08)", pressed="rgba(255,255,255,0.14)"))
+            AppTheme.bind(self._max_btn, _win_btn_style(size=10))
             self._max_btn.setCursor(Qt.ArrowCursor)
             self._max_btn.setToolTip("Maximize")
             self._max_btn.clicked.connect(self._toggle_maximize)
@@ -186,7 +212,7 @@ class _CustomTitleBar(TitleBar):
             # Close (ChromeClose \uE8BB)
             self._close_btn = QPushButton("\uE8BB", right_area)
             self._close_btn.setFixedSize(46, 48)
-            self._close_btn.setStyleSheet(_btn_style.format(size=12, hover="#C42B1C", pressed="#B8261A"))
+            AppTheme.bind(self._close_btn, _win_btn_style(hover="#C42B1C", pressed="#B8261A", size=12, danger=True))
             self._close_btn.setCursor(Qt.ArrowCursor)
             self._close_btn.setToolTip("Close")
             self._close_btn.clicked.connect(parent.close)
@@ -213,6 +239,17 @@ class _CustomTitleBar(TitleBar):
     def set_stats(self, count: int):
         pass
 
+    def _isDragRegion(self, pos):
+        w = self.childAt(pos)
+        while w is not None and w is not self:
+            if isinstance(w, QPushButton):
+                return False
+            w = w.parentWidget()
+        return True
+
+    def _hasButtonPressed(self):
+        return any(btn.isDown() for btn in self.findChildren(QPushButton))
+
     def eventFilter(self, obj, event):
         return super().eventFilter(obj, event)
 
@@ -230,13 +267,20 @@ class MainWindow(FramelessWindow):
         return super().systemTitleBarRect(size)
 
     def __init__(self):
+        app = QApplication.instance()
+        if app is not None:
+            app.setLayoutDirection(Qt.LeftToRight)
         super().__init__()
+        self.setLayoutDirection(Qt.LeftToRight)
         self._language = get_language(config_manager.settings.app_language)
-        setTheme(Theme.DARK); setThemeColor(QColor(_ACCENT))
+        mode = AppTheme.set_mode(getattr(config_manager.settings, "theme", "light"))
+        setTheme(Theme.LIGHT if mode == "light" else Theme.DARK)
+        setThemeColor(QColor(AppTheme.ACCENT_PRIMARY))
         setup_logging(config_manager.settings.log_level)
         self.setWindowTitle(f"{tr('app.title', self._language)} {APP_VERSION}")
         self.setWindowIcon(load_icon("logo-mark.png"))
         self.setTitleBar(_CustomTitleBar(self))
+        self.titleBar.setLayoutDirection(Qt.LeftToRight)
         if sys.platform == "darwin" and hasattr(self, "setSystemTitleBarButtonVisible"):
             self.setSystemTitleBarButtonVisible(True)
         if sys.platform == "darwin":
@@ -248,7 +292,13 @@ class MainWindow(FramelessWindow):
         else:
             self.resize(1600, 920)
         self.setMinimumSize(1280, 720)
-        self.setStyleSheet(_GLOBAL_CSS + APP_STYLESHEET)
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(AppTheme.global_app_stylesheet() + _build_global_css() + get_app_stylesheet())
+            try:
+                app.styleHints().colorSchemeChanged.connect(self._on_system_color_scheme_changed)
+            except Exception:
+                pass
         from .toast_system import ToastNotificationManager
         ToastNotificationManager.instance().set_host_window(self)
         QApplication.instance().setLayoutDirection(Qt.LeftToRight)
@@ -349,8 +399,9 @@ class MainWindow(FramelessWindow):
         self._nav_layout.setAlignment(Qt.AlignCenter)
         
         self._stack = QStackedWidget()
+        self._stack.setObjectName("MainStack")
         self._stack.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self._stack.setStyleSheet(f"background: {_BG};")
+        AppTheme.bind(self._stack, lambda: f"QStackedWidget#MainStack {{ background: {AppTheme.BG_OBSIDIAN}; }}")
         root.addWidget(self._stack, 1)
 
         # Map identifiers for text buttons
@@ -399,6 +450,7 @@ class MainWindow(FramelessWindow):
         help_menu.addAction("Telegram", lambda: QDesktopServices.openUrl(QUrl("https://t.me/+OsHHWTSv_bVkZTM0")))
         help_button.setMenu(help_menu)
         self._nav_layout.addWidget(help_button)
+
         self._switch(0)
         # Statistics page sync logic will happen via _on_db_updated
 
@@ -1131,9 +1183,38 @@ class MainWindow(FramelessWindow):
         results_page.load_records(records)
         self._results_need_sync = False
 
+    def toggle_theme(self) -> None:
+        self.set_theme_mode("light" if AppTheme.is_dark() else "dark")
+
+    def _on_system_color_scheme_changed(self, _scheme=None) -> None:
+        if AppTheme.PREF == "system":
+            self.set_theme_mode("system", persist=False)
+
+    def set_theme_mode(self, mode: str, persist: bool = True) -> None:
+        norm = AppTheme.set_mode(mode)
+        if persist:
+            config_manager.settings.theme = AppTheme.PREF
+            QTimer.singleShot(20, config_manager.save)
+
+        self.setUpdatesEnabled(False)
+        try:
+            setTheme(Theme.LIGHT if norm == "light" else Theme.DARK)
+            setThemeColor(QColor(AppTheme.ACCENT_PRIMARY))
+            app = QApplication.instance()
+            if app is not None:
+                app.setStyleSheet(AppTheme.global_app_stylesheet() + _build_global_css() + get_app_stylesheet())
+            AppTheme.refresh_all()
+
+            settings_page = self._page_instances.get(5)
+            if settings_page and hasattr(settings_page, "sync_theme_selection"):
+                settings_page.sync_theme_selection(AppTheme.PREF)
+        finally:
+            self.setUpdatesEnabled(True)
+            self.update()
+
     def paintEvent(self, e):
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(_BG))
+        painter.fillRect(self.rect(), QColor(AppTheme.BG_OBSIDIAN))
         painter.end()
 
 # 1.5.3

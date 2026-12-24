@@ -16,14 +16,14 @@ class HoverChangeRow(QFrame):
         super().__init__(parent)
         self.setMinimumHeight(40)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
-        self.setStyleSheet("""
-            HoverChangeRow {
+        self.setStyleSheet(f"""
+            HoverChangeRow {{
                 background: transparent;
                 border-radius: 6px;
-            }
-            HoverChangeRow:hover {
-                background: rgba(255, 255, 255, 0.03);
-            }
+            }}
+            HoverChangeRow:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+            }}
         """)
         row = QHBoxLayout(self)
         row.setContentsMargins(10, 6, 10, 6)
@@ -83,12 +83,12 @@ class WhatsNewDialog(QDialog):
         # ── 1. DIALOG CONTAINER ─────────────────────────────────────
         self.main_container = QFrame(self)
         self.main_container.setFixedSize(640, 720)
-        self.main_container.setStyleSheet("""
-            QFrame#MainContainer {
-                background-color: #1C1C1E;
+        self.main_container.setStyleSheet(f"""
+            QFrame#MainContainer {{
+                background-color: {Theme.BG_ZINC};
                 border-radius: 16px;
-                border: 1px solid #3A3A3C;
-            }
+                border: 1px solid {Theme.BORDER_LIGHT};
+            }}
         """)
         self.main_container.setObjectName("MainContainer")
         
@@ -119,12 +119,12 @@ class WhatsNewDialog(QDialog):
         close_btn = QPushButton("✕", top_row)
         close_btn.setFixedSize(16, 16)
         close_btn.setCursor(Qt.PointingHandCursor)
-        close_btn.setStyleSheet("""
-            QPushButton {
-                background: transparent; border: none; color: #8E8E93;
+        close_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: transparent; border: none; color: {Theme.TEXT_SECONDARY};
                 font-family: 'SF Pro Display', sans-serif; font-size: 14px; font-weight: bold; padding: 0;
-            }
-            QPushButton:hover { color: #FFFFFF; }
+            }}
+            QPushButton:hover {{ color: {Theme.TEXT_PRIMARY}; }}
         """)
         close_btn.clicked.connect(self.close_animated)
         close_btn.move(640 - 28 - 16, 0) # align with 28px padding right
@@ -136,17 +136,17 @@ class WhatsNewDialog(QDialog):
         self.sparkle_label = QLabel("✦")
         self.sparkle_label.setFixedSize(32, 32)
         self.sparkle_label.setAlignment(Qt.AlignCenter)
-        self.sparkle_label.setStyleSheet("color: #30D158; font-size: 32px; background: transparent; border: none;")
+        self.sparkle_label.setStyleSheet(f"color: {Theme.ACCENT_PRIMARY}; font-size: 32px; background: transparent; border: none;")
 
         title_col = QVBoxLayout()
         title_col.setContentsMargins(0, 0, 0, 0)
         title_col.setSpacing(3)
         
         self.title_label = QLabel("What's New")
-        self.title_label.setStyleSheet("color: #FFFFFF; font-family: 'Zariantz', '-apple-system', 'SF Pro Display', sans-serif; font-size: 24px; font-weight: 600; background: transparent; border: none;")
+        self.title_label.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Zariantz', '-apple-system', 'SF Pro Display', sans-serif; font-size: 24px; font-weight: 600; background: transparent; border: none;")
         
         self.subtitle_label = QLabel(f"ZUGZWANG v{self.current_version}")
-        self.subtitle_label.setStyleSheet("color: #636366; font-family: 'Menlo', monospace; font-size: 11px; background: transparent; border: none;")
+        self.subtitle_label.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'Menlo', monospace; font-size: 11px; background: transparent; border: none;")
         
         title_col.addWidget(self.title_label)
         
@@ -175,7 +175,7 @@ class WhatsNewDialog(QDialog):
 
         div = QFrame()
         div.setFixedHeight(1)
-        div.setStyleSheet("background: #3A3A3C; border: none; margin-top: 20px;")
+        div.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border: none; margin-top: 20px;")
         header_layout.addWidget(div)
 
         container_layout.addWidget(header)
@@ -184,30 +184,30 @@ class WhatsNewDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("""
-            QScrollArea {
+        scroll.setStyleSheet(f"""
+            QScrollArea {{
                 background: transparent;
                 border: none;
-            }
-            QScrollBar:vertical {
+            }}
+            QScrollBar:vertical {{
                 width: 4px;
                 background: transparent;
                 margin: 4px 0;
-            }
-            QScrollBar::handle:vertical {
-                background: #3A3A3C;
+            }}
+            QScrollBar::handle:vertical {{
+                background: {Theme.SCROLLBAR_HANDLE};
                 border-radius: 2px;
                 min-height: 20px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background: #48484A;
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+            }}
+            QScrollBar::handle:vertical:hover {{
+                background: {Theme.SCROLLBAR_HOVER};
+            }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 height: 0;
-            }
-            QWidget#ScrollContent {
+            }}
+            QWidget#ScrollContent {{
                 background: transparent;
-            }
+            }}
         """)
 
         content = QWidget()
@@ -230,12 +230,12 @@ class WhatsNewDialog(QDialog):
 
         div_foot = QFrame()
         div_foot.setFixedHeight(1)
-        div_foot.setStyleSheet("background: #3A3A3C; border: none;")
+        div_foot.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border: none;")
         footer_layout.addWidget(div_foot)
 
-        # ── Option 3: The What's New Supporter Footer ──────────────────────
+        # ── Supporter Footer ──────────────────────
         support_box = QFrame()
-        support_box.setStyleSheet("background: rgba(48, 209, 88, 0.08); border-radius: 8px;")
+        support_box.setStyleSheet(f"background: {Theme.ACCENT_SOFT}; border: 1px solid {Theme.ACCENT_BORDER}; border-radius: 8px;")
         sb_layout = QHBoxLayout(support_box)
         sb_layout.setContentsMargins(12, 10, 12, 10)
         sb_layout.setSpacing(10)
@@ -245,23 +245,23 @@ class WhatsNewDialog(QDialog):
         sb_layout.addWidget(sb_icon)
         
         sb_text = QLabel("ZUGZWANG is free and built with endless coffee.\nGot leads? Consider supporting the development!")
-        sb_text.setStyleSheet("color: #4EA1FF; font-size: 11px; font-family: 'PT Root UI', 'SF Pro Text', sans-serif; background: transparent; border: none;")
+        sb_text.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-size: 11px; font-family: 'PT Root UI', 'SF Pro Text', sans-serif; background: transparent; border: none;")
         sb_layout.addWidget(sb_text, 1)
         
         sb_btn = QPushButton("☕ Support")
         sb_btn.setCursor(Qt.PointingHandCursor)
-        sb_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(48, 209, 88, 0.14);
-                color: #56C972;
-                border: 1px solid rgba(48, 209, 88, 0.3);
+        sb_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.BG_ZINC};
+                color: {Theme.ACCENT_ACTIVE_TEXT};
+                border: 1px solid {Theme.ACCENT_BORDER};
                 border-radius: 6px;
                 padding: 4px 10px;
                 font-family: 'PT Root UI', sans-serif;
                 font-weight: 600;
                 font-size: 10px;
-            }
-            QPushButton:hover { background: rgba(48, 209, 88, 0.24); border: 1px solid rgba(48, 209, 88, 0.5); }
+            }}
+            QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border: 1px solid {Theme.ACCENT_PRIMARY}; }}
         """)
         sb_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://wa.me/212663007212?text=slm%20khoya%20khdmt%20b%20app%20dylk%20w%20bghit%20n%20supportik,")))
         sb_layout.addWidget(sb_btn)
@@ -275,17 +275,17 @@ class WhatsNewDialog(QDialog):
         view_text = "عرض سجل التغييرات الكامل ←" if self._language == "ar" else "View full changelog →"
         view_full = QPushButton(view_text)
         view_full.setCursor(Qt.PointingHandCursor)
-        view_full.setStyleSheet("""
-            QPushButton {
+        view_full.setStyleSheet(f"""
+            QPushButton {{
                 background: transparent;
-                color: #48484A;
+                color: {Theme.TEXT_TERTIARY};
                 border: none;
                 font-family: 'Zariantz', '-apple-system', 'SF Pro Text', sans-serif;
                 font-size: 12px;
                 text-align: left;
                 padding: 0;
-            }
-            QPushButton:hover { color: #8E8E93; }
+            }}
+            QPushButton:hover {{ color: {Theme.TEXT_SECONDARY}; }}
         """)
         view_full.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/whbexc/Zugzwang")))
         
@@ -293,21 +293,7 @@ class WhatsNewDialog(QDialog):
         self.got_it_btn = QPushButton(got_it_text)
         self.got_it_btn.setCursor(Qt.PointingHandCursor)
         self.got_it_btn.setFixedHeight(34)
-        self.got_it_btn.setStyleSheet("""
-            QPushButton {
-                background: #30D158;
-                color: #0D2012;
-                border: none;
-                border-radius: 8px;
-                font-family: 'Zariantz', '-apple-system', 'SF Pro Semibold', sans-serif;
-                font-size: 12px;
-                font-weight: 700;
-                letter-spacing: 1.2px;
-                text-transform: uppercase;
-                padding: 0 20px;
-            }
-            QPushButton:hover { background: #57DE76; }
-        """)
+        self.got_it_btn.setStyleSheet(Theme.zugzwang_primary_button(radius=8))
         self.got_it_btn.clicked.connect(self.close_animated)
         
         if self._is_rtl:
@@ -328,7 +314,7 @@ class WhatsNewDialog(QDialog):
             if i > 0:
                 sep = QFrame()
                 sep.setFixedHeight(1)
-                sep.setStyleSheet("background: #2C2C2E; border: none; margin: 16px 0;")
+                sep.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border: none; margin: 16px 0;")
                 self.list_layout.addWidget(sep)
             
             self._build_version_block(version_data)
@@ -343,17 +329,17 @@ class WhatsNewDialog(QDialog):
         hdr.setSpacing(8)
 
         v_lbl = QLabel(data["version"] if self._language == "ar" else "v" + data["version"])
-        v_lbl.setStyleSheet("color: #FFFFFF; font-family: 'Zariantz', '-apple-system', 'SF Pro Display', sans-serif; font-size: 17px; font-weight: 500; background: transparent; border: none;")
+        v_lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Zariantz', '-apple-system', 'SF Pro Display', sans-serif; font-size: 17px; font-weight: 500; background: transparent; border: none;")
         
         lbl_badge = None
         if data.get("label"):
             lbl_badge = QLabel(data["label"].upper())
-            # "LATEST" badge: transparent inline with 1px border
-            lbl_badge.setStyleSheet("""
-                QLabel {
-                    background: transparent;
-                    border: 1px solid #30D158;
-                    color: #30D158;
+            # "LATEST" badge: Cobalt pill outline
+            lbl_badge.setStyleSheet(f"""
+                QLabel {{
+                    background: {Theme.ACCENT_SOFT};
+                    border: 1px solid {Theme.ACCENT_BORDER};
+                    color: {Theme.ACCENT_ACTIVE_TEXT};
                     font-family: 'Zariantz', '-apple-system', 'SF Pro Semibold', sans-serif;
                     font-size: 9px;
                     font-weight: 600;
@@ -362,12 +348,12 @@ class WhatsNewDialog(QDialog):
                     border-radius: 5px;
                     padding: 2px 8px;
                     height: 18px;
-                }
+                }}
             """)
             lbl_badge.setFixedHeight(18)
         
         d_lbl = QLabel(data["date"])
-        d_lbl.setStyleSheet("color: #636366; font-family: 'Zariantz', '-apple-system', 'SF Pro Text', sans-serif; font-size: 12px; background: transparent; border: none;")
+        d_lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'Zariantz', '-apple-system', 'SF Pro Text', sans-serif; font-size: 12px; background: transparent; border: none;")
         
         if self._is_rtl:
             hdr.addWidget(d_lbl, 0, Qt.AlignVCenter)
@@ -391,25 +377,25 @@ class WhatsNewDialog(QDialog):
         for change in data.get("changes", []):
             c_type = change["type"].lower()
             if c_type == "new":
-                c_clr = "#30D158"
-                rgba_bg = "rgba(48,209,88,0.12)"
-                rgba_border = "rgba(48,209,88,0.35)"
+                c_clr = Theme.SUCCESS
+                rgba_bg = Theme.SUCCESS_SOFT_HEX
+                rgba_border = Theme.SUCCESS_BORDER
             elif c_type == "improved":
-                c_clr = "#0A84FF"
-                rgba_bg = "rgba(10,132,255,0.12)"
-                rgba_border = "rgba(10,132,255,0.35)"
+                c_clr = Theme.ACCENT_ACTIVE_TEXT
+                rgba_bg = Theme.ACCENT_SOFT
+                rgba_border = Theme.ACCENT_BORDER
             elif c_type == "fixed":
-                c_clr = "#FF9F0A"
-                rgba_bg = "rgba(255,159,10,0.12)"
-                rgba_border = "rgba(255,159,10,0.35)"
+                c_clr = Theme.WARNING
+                rgba_bg = Theme.WARNING_SOFT
+                rgba_border = Theme.WARNING
             elif c_type == "removed" or c_type == "deleted":
-                c_clr = "#FF453A"
-                rgba_bg = "rgba(255,69,58,0.12)"
-                rgba_border = "rgba(255,69,58,0.35)"
+                c_clr = Theme.DANGER_TEXT
+                rgba_bg = Theme.DANGER_SOFT
+                rgba_border = Theme.DANGER_BORDER
             else:
-                c_clr = "#8E8E93"
-                rgba_bg = "rgba(142,142,147,0.12)"
-                rgba_border = "rgba(142,142,147,0.35)"
+                c_clr = Theme.TEXT_SECONDARY
+                rgba_bg = Theme.BG_SURFACE_2
+                rgba_border = Theme.BORDER_LIGHT
 
             type_label = data.get("type_labels", {}).get(c_type, c_type.upper())
 
@@ -433,7 +419,7 @@ class WhatsNewDialog(QDialog):
             
             txt = QLabel(change["text"])
             txt.setWordWrap(True)
-            txt.setStyleSheet("color: #AEAEB2; font-family: 'Zariantz', '-apple-system', 'SF Pro Text', sans-serif; font-size: 14px; line-height: 1.45; background: transparent; border: none;")
+            txt.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Zariantz', '-apple-system', 'SF Pro Text', sans-serif; font-size: 14px; line-height: 1.45; background: transparent; border: none;")
             if self._is_rtl:
                 txt.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             else:

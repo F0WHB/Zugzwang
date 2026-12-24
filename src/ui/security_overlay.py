@@ -43,7 +43,7 @@ class SecurityOverlay(QDialog):
         self.container.setObjectName("MainContainer")
         self.container.setStyleSheet(f"""
             QFrame#MainContainer {{
-                background: #1C1C1E;
+                background: {Theme.BG_ZINC};
                 border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 20px;
             }}
@@ -67,15 +67,15 @@ class SecurityOverlay(QDialog):
         
         icon = IconWidget(FluentIcon.FINGERPRINT)
         icon.setFixedSize(48, 48)
-        icon.setStyleSheet(f"color: {Theme.ACCENT_BLUE};")
+        icon.setStyleSheet(f"color: {Theme.ACCENT_PRIMARY};")
         header.addWidget(icon, 0, Qt.AlignCenter)
         
         title = StrongBodyLabel("ZUGZWANG")
-        title.setStyleSheet("font-size: 20px; color: #FFFFFF;")
+        title.setStyleSheet(f"font-size: 20px; color: {Theme.TEXT_PRIMARY};")
         header.addWidget(title, 0, Qt.AlignCenter)
         
         subtitle = CaptionLabel("Protected by Startup Lock")
-        subtitle.setStyleSheet("color: #8E8E93;")
+        subtitle.setStyleSheet(f"color: {Theme.TEXT_SECONDARY};")
         header.addWidget(subtitle, 0, Qt.AlignCenter)
         
         layout.addLayout(header)
@@ -89,7 +89,7 @@ class SecurityOverlay(QDialog):
         for _ in range(4):
             dot = QFrame()
             dot.setFixedSize(14, 14)
-            dot.setStyleSheet("background: #2C2C2E; border-radius: 7px; border: 1px solid rgba(255,255,255,0.1);")
+            dot.setStyleSheet(f"background: {Theme.BG_SURFACE_2}; border-radius: 7px; border: 1px solid {Theme.BORDER_LIGHT};")
             self.pin_display.addWidget(dot)
             self.dots.append(dot)
         layout.addLayout(self.pin_display)
@@ -113,22 +113,22 @@ class SecurityOverlay(QDialog):
             btn.setFixedSize(64, 64)
             btn.setStyleSheet(f"""
                 PushButton {{
-                    background: #2C2C2E;
-                    border: 1px solid rgba(255,255,255,0.05);
+                    background: {Theme.BG_SURFACE_2};
+                    border: 1px solid {Theme.BORDER_LIGHT};
                     border-radius: 32px;
-                    color: #FFFFFF;
+                    color: {Theme.TEXT_PRIMARY};
                     font-size: 18px;
                     font-weight: 500;
                 }}
-                PushButton:hover {{ background: #3A3A3C; border-color: {Theme.BORDER_LIGHT}; }}
-                PushButton:pressed {{ background: {Theme.BG_HOVER}; }}
+                PushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border-color: {Theme.BORDER_STRONG}; }}
+                PushButton:pressed {{ background: {Theme.BTN_SEC_PRESSED}; }}
             """)
             if label == 'C':
                 btn.clicked.connect(self._clear_pin)
-                btn.setStyleSheet(btn.styleSheet() + " color: #FF453A; font-size: 14px;")
+                btn.setStyleSheet(btn.styleSheet() + f" color: {Theme.DANGER_TEXT}; font-size: 14px;")
             elif label == '⌫':
                 btn.clicked.connect(self._backspace)
-                btn.setStyleSheet(btn.styleSheet() + " color: #8E8E93; font-size: 16px;")
+                btn.setStyleSheet(btn.styleSheet() + f" color: {Theme.TEXT_SECONDARY}; font-size: 16px;")
             else:
                 btn.clicked.connect(lambda checked=False, val=label: self._handle_press(val))
             
@@ -162,9 +162,9 @@ class SecurityOverlay(QDialog):
     def _update_dots(self):
         for i, dot in enumerate(self.dots):
             if i < len(self._input_pin):
-                dot.setStyleSheet(f"background: {Theme.ACCENT_BLUE}; border-radius: 7px; border: none;")
+                dot.setStyleSheet(f"background: {Theme.ACCENT_PRIMARY}; border-radius: 7px; border: none;")
             else:
-                dot.setStyleSheet("background: #2C2C2E; border-radius: 7px; border: 1px solid rgba(255,255,255,0.1);")
+                dot.setStyleSheet(f"background: {Theme.BG_SURFACE_2}; border-radius: 7px; border: 1px solid {Theme.BORDER_LIGHT};")
                 
     def _check_pin(self):
         if self._input_pin == self._target_pin:
@@ -177,9 +177,8 @@ class SecurityOverlay(QDialog):
         self.authenticated.emit()
         
     def _on_failure(self):
-        # Shake effect could be cool, but for now just clear and red flash
         for dot in self.dots:
-            dot.setStyleSheet("background: #FF453A; border-radius: 7px; border: none;")
+            dot.setStyleSheet(f"background: {Theme.DANGER}; border-radius: 7px; border: none;")
             
         from PySide6.QtCore import QTimer
         QTimer.singleShot(400, self._clear_pin)

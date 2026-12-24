@@ -1,184 +1,466 @@
 """
 ZUGZWANG - Design System (Theme)
-"Obsidian Core" Aesthetic - Premium, highly-polished, modern design language.
+Cool, European-professional Deep Navy + Clean White + Cobalt Blue design system
+with intentional Light and Dark modes matching the ZUGZWANG web workspace.
 """
+
+from __future__ import annotations
+
+import inspect
+import weakref
+from typing import Callable
 
 from PySide6.QtGui import QColor
 
-class Theme:
-    # ── Colors (Apple/macOS Dark Mode Inspired) ─────────────────────────────────
-    # Neutral / Backgrounds
-    BG_OBSIDIAN    = "#1C1C1E" # Base background (macOS dark window)
-    BG_ZINC        = "#2C2C2E" # Elevated surfaces (Cards, Panels) — iOS dark secondary
-    BG_GLASS       = "rgba(44, 44, 46, 0.90)" # Translucent cards
-    BG_HOVER       = "rgba(255, 255, 255, 0.12)"
-    BG_HOVER_LIGHT = "rgba(255, 255, 255, 0.06)"
-    
-    # Border / Separators
-    BORDER_LIGHT   = "rgba(255, 255, 255, 0.14)"
-    BORDER_SUBTLE  = "rgba(255, 255, 255, 0.08)"    
-    # Accents (Clean ChatGPT-inspired emerald on obsidian dark)
-    ACCENT_PRIMARY   = "#30D158"
-    ACCENT_HOVER     = "#57DE76"
-    ACCENT_SECONDARY = "rgba(255, 255, 255, 0.1)"
-    
-    # Status
-    SUCCESS        = "#30D158"
-    DANGER         = "#FF453A"
-    WARNING        = "#FF9F0A"
-    INFO           = "#56C972"
-    
+
+_LIGHT_PALETTE: dict[str, str] = {
+    # Surfaces & Canvas
+    "BG_OBSIDIAN": "#F6F8FC",
+    "BG_ZINC": "#FFFFFF",
+    "BG_SURFACE_2": "#F1F4F9",
+    "BG_INPUT": "#FFFFFF",
+    "BG_INPUT_ALT": "#F8FAFD",
+    "BG_GLASS": "rgba(255, 255, 255, 0.94)",
+    "BG_HOVER": "#E5EAF2",
+    "BG_HOVER_LIGHT": "#F8FAFD",
+
+    # Borders & Dividers
+    "BORDER_LIGHT": "#E4E7EC",
+    "BORDER_STRONG": "#CFD5DF",
+    "BORDER_SUBTLE": "#E4E7EC",
+
+    # Cobalt Primary Accent (important CTAs, selected states, focus)
+    "ACCENT_PRIMARY": "#2F6FED",
+    "ACCENT_HOVER": "#2458C6",
+    "ACCENT_PRESSED": "#1D47A3",
+    "ACCENT_INK": "#FFFFFF",
+    "ACCENT_SOFT": "#EAF1FF",
+    "ACCENT_BORDER": "#C2D4FA",
+    "ACCENT_ACTIVE_TEXT": "#2458C6",
+    "ACCENT_SECONDARY": "rgba(47, 111, 237, 0.10)",
+
+    # Status (Green strictly for real success/completion)
+    "SUCCESS": "#16806A",
+    "SUCCESS_HOVER": "#1E9B80",
+    "SUCCESS_SOFT": "rgba(22, 128, 106, 0.11)",
+    "SUCCESS_SOFT_HEX": "#E6F4F0",
+    "SUCCESS_BORDER": "#A7D7CA",
+    "DANGER": "#C2413B",
+    "DANGER_TEXT": "#B43832",
+    "DANGER_HOVER": "#D6504A",
+    "DANGER_SOFT": "#FBECEB",
+    "DANGER_BORDER": "#EFC3C0",
+    "WARNING": "#B7791F",
+    "WARNING_HOVER": "#D18E2A",
+    "WARNING_SOFT": "#FEF6E7",
+    "INFO": "#2F6FED",
+
     # Typography
-    TEXT_PRIMARY   = "#FFFFFF"
-    TEXT_SECONDARY = "#8E8E93"
-    TEXT_TERTIARY  = "#636366"
-    
-    # ── Legacy Aliases (For gradual rollout) ───────────────────────────────────
+    "TEXT_PRIMARY": "#172033",
+    "TEXT_SECONDARY": "#667085",
+    "TEXT_TERTIARY": "#98A2B3",
+
+    # Secondary Buttons
+    "BTN_SEC_BG": "#F1F4F9",
+    "BTN_SEC_HOVER": "#E5EAF2",
+    "BTN_SEC_PRESSED": "#DCE3EE",
+    "BTN_SEC_TEXT": "#172033",
+    "BTN_SEC_BORDER": "#CFD5DF",
+    "BTN_DISABLED_BG": "#F6F8FC",
+    "BTN_DISABLED_TEXT": "#98A2B3",
+
+    # Switches (neutral slate so dense settings avoid blue noise)
+    "SWITCH_ON_BG": "#344054",
+    "SWITCH_ON_KNOB": "#FFFFFF",
+    "SWITCH_OFF_BG": "#E4E7EC",
+    "SWITCH_OFF_KNOB": "#FFFFFF",
+    "SWITCH_OFF_BORDER": "#CFD5DF",
+
+    # Shell / Header / Scrollbar / Tooltip
+    "HEADER_BG": "#FFFFFF",
+    "HEADER_NAV_HOVER_BG": "#F1F4F9",
+    "HEADER_NAV_ACTIVE_BG": "#EAF1FF",
+    "HEADER_NAV_ACTIVE_BORDER": "#C2D4FA",
+    "HEADER_NAV_ACTIVE_TEXT": "#2458C6",
+    "SCROLLBAR_HANDLE": "#CBD5E1",
+    "SCROLLBAR_HOVER": "#94A3B8",
+    "TOOLTIP_BG": "#172033",
+    "TOOLTIP_BORDER": "#2B3850",
+    "TOOLTIP_TEXT": "#F8FAFC",
+}
+
+_DARK_PALETTE: dict[str, str] = {
+    # Surfaces & Canvas
+    "BG_OBSIDIAN": "#101828",
+    "BG_ZINC": "#172033",
+    "BG_SURFACE_2": "#1F2A3D",
+    "BG_INPUT": "#131C2D",
+    "BG_INPUT_ALT": "#172033",
+    "BG_GLASS": "rgba(23, 32, 51, 0.94)",
+    "BG_HOVER": "#28364F",
+    "BG_HOVER_LIGHT": "#1B263B",
+
+    # Borders & Dividers
+    "BORDER_LIGHT": "#2B3850",
+    "BORDER_STRONG": "#3B4C6B",
+    "BORDER_SUBTLE": "#222E44",
+
+    # Cobalt Primary Accent (important CTAs, selected states, focus)
+    "ACCENT_PRIMARY": "#5B8CFF",
+    "ACCENT_HOVER": "#7AA2FF",
+    "ACCENT_PRESSED": "#4578F0",
+    "ACCENT_INK": "#0B1220",
+    "ACCENT_SOFT": "#1B315E",
+    "ACCENT_BORDER": "#335599",
+    "ACCENT_ACTIVE_TEXT": "#7AA2FF",
+    "ACCENT_SECONDARY": "rgba(91, 140, 255, 0.14)",
+
+    # Status (Green strictly for real success/completion)
+    "SUCCESS": "#36B38A",
+    "SUCCESS_HOVER": "#4DC79E",
+    "SUCCESS_SOFT": "rgba(54, 179, 138, 0.14)",
+    "SUCCESS_SOFT_HEX": "#16322D",
+    "SUCCESS_BORDER": "#276455",
+    "DANGER": "#F08080",
+    "DANGER_TEXT": "#F5A3A3",
+    "DANGER_HOVER": "#F59B9B",
+    "DANGER_SOFT": "#331E26",
+    "DANGER_BORDER": "#5A303B",
+    "WARNING": "#E0A74D",
+    "WARNING_HOVER": "#EBB968",
+    "WARNING_SOFT": "#33291A",
+    "INFO": "#5B8CFF",
+
+    # Typography
+    "TEXT_PRIMARY": "#F8FAFC",
+    "TEXT_SECONDARY": "#CBD5E1",
+    "TEXT_TERTIARY": "#94A3B8",
+
+    # Secondary Buttons
+    "BTN_SEC_BG": "#1F2A3D",
+    "BTN_SEC_HOVER": "#28364F",
+    "BTN_SEC_PRESSED": "#172033",
+    "BTN_SEC_TEXT": "#F8FAFC",
+    "BTN_SEC_BORDER": "#2B3850",
+    "BTN_DISABLED_BG": "#131C2D",
+    "BTN_DISABLED_TEXT": "#64748B",
+
+    # Switches (neutral slate so dense settings avoid blue noise)
+    "SWITCH_ON_BG": "#CBD5E1",
+    "SWITCH_ON_KNOB": "#101828",
+    "SWITCH_OFF_BG": "#1F2A3D",
+    "SWITCH_OFF_KNOB": "#94A3B8",
+    "SWITCH_OFF_BORDER": "#3B4C6B",
+
+    # Shell / Header / Scrollbar / Tooltip
+    "HEADER_BG": "#101828",
+    "HEADER_NAV_HOVER_BG": "#1F2A3D",
+    "HEADER_NAV_ACTIVE_BG": "#1B315E",
+    "HEADER_NAV_ACTIVE_BORDER": "#335599",
+    "HEADER_NAV_ACTIVE_TEXT": "#F8FAFC",
+    "SCROLLBAR_HANDLE": "#334155",
+    "SCROLLBAR_HOVER": "#475569",
+    "TOOLTIP_BG": "#1F2A3D",
+    "TOOLTIP_BORDER": "#3B4C6B",
+    "TOOLTIP_TEXT": "#F8FAFC",
+}
+
+
+class Theme:
+    MODE: str = "light"
+    PREF: str = "light"
+    _bindings: list[tuple[weakref.ref, Callable]] = []
+
+    # Active palette attributes (initialized to light defaults below)
+    BG_OBSIDIAN = _LIGHT_PALETTE["BG_OBSIDIAN"]
+    BG_ZINC = _LIGHT_PALETTE["BG_ZINC"]
+    BG_SURFACE_2 = _LIGHT_PALETTE["BG_SURFACE_2"]
+    BG_INPUT = _LIGHT_PALETTE["BG_INPUT"]
+    BG_INPUT_ALT = _LIGHT_PALETTE["BG_INPUT_ALT"]
+    BG_GLASS = _LIGHT_PALETTE["BG_GLASS"]
+    BG_HOVER = _LIGHT_PALETTE["BG_HOVER"]
+    BG_HOVER_LIGHT = _LIGHT_PALETTE["BG_HOVER_LIGHT"]
+
+    BORDER_LIGHT = _LIGHT_PALETTE["BORDER_LIGHT"]
+    BORDER_STRONG = _LIGHT_PALETTE["BORDER_STRONG"]
+    BORDER_SUBTLE = _LIGHT_PALETTE["BORDER_SUBTLE"]
+
+    ACCENT_PRIMARY = _LIGHT_PALETTE["ACCENT_PRIMARY"]
+    ACCENT_HOVER = _LIGHT_PALETTE["ACCENT_HOVER"]
+    ACCENT_PRESSED = _LIGHT_PALETTE["ACCENT_PRESSED"]
+    ACCENT_INK = _LIGHT_PALETTE["ACCENT_INK"]
+    ACCENT_SOFT = _LIGHT_PALETTE["ACCENT_SOFT"]
+    ACCENT_BORDER = _LIGHT_PALETTE["ACCENT_BORDER"]
+    ACCENT_ACTIVE_TEXT = _LIGHT_PALETTE["ACCENT_ACTIVE_TEXT"]
+    ACCENT_SECONDARY = _LIGHT_PALETTE["ACCENT_SECONDARY"]
+
+    SUCCESS = _LIGHT_PALETTE["SUCCESS"]
+    SUCCESS_HOVER = _LIGHT_PALETTE["SUCCESS_HOVER"]
+    SUCCESS_SOFT = _LIGHT_PALETTE["SUCCESS_SOFT"]
+    SUCCESS_SOFT_HEX = _LIGHT_PALETTE["SUCCESS_SOFT_HEX"]
+    SUCCESS_BORDER = _LIGHT_PALETTE["SUCCESS_BORDER"]
+    DANGER = _LIGHT_PALETTE["DANGER"]
+    DANGER_TEXT = _LIGHT_PALETTE["DANGER_TEXT"]
+    DANGER_HOVER = _LIGHT_PALETTE["DANGER_HOVER"]
+    DANGER_SOFT = _LIGHT_PALETTE["DANGER_SOFT"]
+    DANGER_BORDER = _LIGHT_PALETTE["DANGER_BORDER"]
+    WARNING = _LIGHT_PALETTE["WARNING"]
+    WARNING_HOVER = _LIGHT_PALETTE["WARNING_HOVER"]
+    WARNING_SOFT = _LIGHT_PALETTE["WARNING_SOFT"]
+    INFO = _LIGHT_PALETTE["INFO"]
+
+    TEXT_PRIMARY = _LIGHT_PALETTE["TEXT_PRIMARY"]
+    TEXT_SECONDARY = _LIGHT_PALETTE["TEXT_SECONDARY"]
+    TEXT_TERTIARY = _LIGHT_PALETTE["TEXT_TERTIARY"]
+
+    BTN_SEC_BG = _LIGHT_PALETTE["BTN_SEC_BG"]
+    BTN_SEC_HOVER = _LIGHT_PALETTE["BTN_SEC_HOVER"]
+    BTN_SEC_PRESSED = _LIGHT_PALETTE["BTN_SEC_PRESSED"]
+    BTN_SEC_TEXT = _LIGHT_PALETTE["BTN_SEC_TEXT"]
+    BTN_SEC_BORDER = _LIGHT_PALETTE["BTN_SEC_BORDER"]
+    BTN_DISABLED_BG = _LIGHT_PALETTE["BTN_DISABLED_BG"]
+    BTN_DISABLED_TEXT = _LIGHT_PALETTE["BTN_DISABLED_TEXT"]
+
+    SWITCH_ON_BG = _LIGHT_PALETTE["SWITCH_ON_BG"]
+    SWITCH_ON_KNOB = _LIGHT_PALETTE["SWITCH_ON_KNOB"]
+    SWITCH_OFF_BG = _LIGHT_PALETTE["SWITCH_OFF_BG"]
+    SWITCH_OFF_KNOB = _LIGHT_PALETTE["SWITCH_OFF_KNOB"]
+    SWITCH_OFF_BORDER = _LIGHT_PALETTE["SWITCH_OFF_BORDER"]
+
+    HEADER_BG = _LIGHT_PALETTE["HEADER_BG"]
+    HEADER_NAV_HOVER_BG = _LIGHT_PALETTE["HEADER_NAV_HOVER_BG"]
+    HEADER_NAV_ACTIVE_BG = _LIGHT_PALETTE["HEADER_NAV_ACTIVE_BG"]
+    HEADER_NAV_ACTIVE_BORDER = _LIGHT_PALETTE["HEADER_NAV_ACTIVE_BORDER"]
+    HEADER_NAV_ACTIVE_TEXT = _LIGHT_PALETTE["HEADER_NAV_ACTIVE_TEXT"]
+    SCROLLBAR_HANDLE = _LIGHT_PALETTE["SCROLLBAR_HANDLE"]
+    SCROLLBAR_HOVER = _LIGHT_PALETTE["SCROLLBAR_HOVER"]
+    TOOLTIP_BG = _LIGHT_PALETTE["TOOLTIP_BG"]
+    TOOLTIP_BORDER = _LIGHT_PALETTE["TOOLTIP_BORDER"]
+    TOOLTIP_TEXT = _LIGHT_PALETTE["TOOLTIP_TEXT"]
+
+    # Legacy Aliases
     BG_DARK = BG_OBSIDIAN
     BG_ELEVATED = BG_ZINC
     ACCENT_BLUE = ACCENT_PRIMARY
     ACCENT_BLUE_HOVER = ACCENT_HOVER
     TEXT_SUBTLE = TEXT_TERTIARY
     BORDER_ULTRA_LIGHT = BORDER_SUBTLE
-    
-    # ── Design Tokens ────────────────────────────────────────────────────────
-    RADIUS_CARD    = 14
-    RADIUS_BUTTON  = 10
+
+    # Geometry Tokens
+    RADIUS_CARD = 14
+    RADIUS_BUTTON = 10
+
+    @classmethod
+    def is_dark(cls) -> bool:
+        return cls.MODE != "light"
+
+    @classmethod
+    def resolve_mode(cls, pref: str | None) -> str:
+        raw = str(pref or "").strip().lower()
+        if raw == "dark":
+            return "dark"
+        if raw == "system":
+            try:
+                from PySide6.QtCore import Qt
+                from PySide6.QtWidgets import QApplication
+                app = QApplication.instance()
+                if app is not None and app.styleHints().colorScheme() == Qt.ColorScheme.Dark:
+                    return "dark"
+            except Exception:
+                pass
+            return "light"
+        return "light"
+
+    @classmethod
+    def set_mode(cls, mode: str) -> str:
+        raw = str(mode or "").strip().lower()
+        cls.PREF = raw if raw in ("light", "dark", "system") else "light"
+        norm = cls.resolve_mode(cls.PREF)
+        cls.MODE = norm
+        palette = _LIGHT_PALETTE if norm == "light" else _DARK_PALETTE
+        for key, value in palette.items():
+            setattr(cls, key, value)
+        cls.BG_DARK = cls.BG_OBSIDIAN
+        cls.BG_ELEVATED = cls.BG_ZINC
+        cls.ACCENT_BLUE = cls.ACCENT_PRIMARY
+        cls.ACCENT_BLUE_HOVER = cls.ACCENT_HOVER
+        cls.TEXT_SUBTLE = cls.TEXT_TERTIARY
+        cls.BORDER_ULTRA_LIGHT = cls.BORDER_SUBTLE
+        return norm
+
+    @classmethod
+    def bind(cls, widget, updater: Callable):
+        """Apply a dynamic style/refresh callback now and on every future theme change."""
+        try:
+            sig = inspect.signature(updater)
+            needs_widget = any(
+                p.default is inspect.Parameter.empty
+                and p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+                for p in sig.parameters.values()
+            )
+        except (ValueError, TypeError):
+            needs_widget = False
+
+        def _invoke(w):
+            res = updater(w) if needs_widget else updater()
+            if isinstance(res, str) and w.styleSheet() != res:
+                w.setStyleSheet(res)
+
+        _invoke(widget)
+        cls._bindings = [(ref, fn) for ref, fn in cls._bindings if ref() is not None]
+        cls._bindings.append((weakref.ref(widget), _invoke))
+        return widget
+
+    @classmethod
+    def refresh_all(cls) -> None:
+        alive: list[tuple[weakref.ref, Callable]] = []
+        for ref, fn in cls._bindings:
+            widget = ref()
+            if widget is None:
+                continue
+            try:
+                fn(widget)
+                alive.append((ref, fn))
+            except RuntimeError:
+                pass
+        cls._bindings = alive
 
     @staticmethod
     def borderless_card() -> str:
         return f"""
             background: {Theme.BG_ZINC};
-            border: none;
+            border: 1px solid {Theme.BORDER_LIGHT};
             border-radius: {Theme.RADIUS_CARD}px;
         """
 
     @staticmethod
     def glass_card(radius: int = 12) -> str:
-        # 5.0: Added top-down linear gradient to simulate glass reflection
         return f"""
-            background: qlineargradient(x1:0, y1:0, x2:0, y2:1, 
-                                      stop:0 rgba(60, 60, 64, 0.95), 
-                                      stop:1 rgba(44, 44, 46, 0.90));
+            background: {Theme.BG_ZINC};
             border: 1px solid {Theme.BORDER_LIGHT};
-            border-top: 1px solid rgba(255, 255, 255, 0.18);
             border-radius: {radius}px;
         """
 
     @staticmethod
-    def vibrant_glow(color: str = "#30D158", opacity: float = 0.3) -> str:
-        # Helper for QGraphicsDropShadowEffect settings
-        return f"rgba({QColor(color).red()}, {QColor(color).green()}, {QColor(color).blue()}, {opacity})"
-
-    # ── ZUGZWANG Button System (v2) ─────────────────────────────────────────────
-    # Canonical button spec: #2A2A2A bg, #3A3A3C border, 6px radius,
-    # 12px/700/1.8px-tracking uppercase text. One exception for primary CTA.
+    def vibrant_glow(color: str | None = None, opacity: float = 0.24) -> str:
+        c = QColor(color or Theme.ACCENT_PRIMARY)
+        return f"rgba({c.red()}, {c.green()}, {c.blue()}, {opacity})"
 
     @staticmethod
-    def zugzwang_button() -> str:
-        """Canonical ZUGZWANG secondary button — clean matte charcoal."""
+    def zugzwang_button(radius: int | None = None) -> str:
+        """Secondary button — clean slate surface matching Light/Dark palette."""
+        r = Theme.RADIUS_BUTTON if radius is None else radius
         return f"""
             QPushButton {{
-                background: #242424;
-                border: 1px solid #3A3A3C;
-                border-radius: {Theme.RADIUS_BUTTON}px;
-                color: #E5E5EA;
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
+                border-radius: {r}px;
+                color: {Theme.BTN_SEC_TEXT};
                 font-family: 'PT Root UI';
                 font-weight: 600;
                 font-size: 12px;
-                letter-spacing: 1.6px;
-                text-transform: uppercase;
-                padding: 0 18px;
+                letter-spacing: 0.4px;
+                padding: 0 16px;
             }}
             QPushButton:hover {{
-                background: #30302F;
-                border-color: #50504E;
+                background: {Theme.BTN_SEC_HOVER};
+                border-color: {Theme.BORDER_STRONG};
             }}
-            QPushButton:pressed {{ background: #1E1E1E; }}
-            QPushButton:disabled {{ color: #525256; background: #1F1F21; border-color: #2C2C2E; }}
+            QPushButton:pressed {{ background: {Theme.BTN_SEC_PRESSED}; }}
+            QPushButton:disabled {{
+                color: {Theme.BTN_DISABLED_TEXT};
+                background: {Theme.BTN_DISABLED_BG};
+                border-color: {Theme.BORDER_SUBTLE};
+            }}
         """
 
     @staticmethod
-    def zugzwang_primary_button() -> str:
-        """ZUGZWANG primary CTA button (#30D158 emerald)."""
+    def zugzwang_primary_button(radius: int | None = None) -> str:
+        """Primary CTA button — Cobalt Blue."""
+        r = Theme.RADIUS_BUTTON if radius is None else radius
         return f"""
             QPushButton {{
-                background: #30D158;
-                border: 1px solid #30D158;
-                border-radius: {Theme.RADIUS_BUTTON}px;
-                color: #0D2012;
+                background: {Theme.ACCENT_PRIMARY};
+                border: 1px solid {Theme.ACCENT_PRIMARY};
+                border-radius: {r}px;
+                color: {Theme.ACCENT_INK};
                 font-family: 'PT Root UI';
                 font-weight: 700;
                 font-size: 12px;
-                letter-spacing: 1.6px;
-                text-transform: uppercase;
+                letter-spacing: 0.4px;
                 padding: 0 18px;
             }}
-            QPushButton:hover {{ background: #57DE76; border-color: #57DE76; }}
-            QPushButton:pressed {{ background: #26B349; border-color: #26B349; }}
-            QPushButton:disabled {{ background: #30342F; color: #8A8D88; border-color: #414440; }}
+            QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}
+            QPushButton:pressed {{ background: {Theme.ACCENT_PRESSED}; border-color: {Theme.ACCENT_PRESSED}; }}
+            QPushButton:disabled {{
+                background: {Theme.BTN_DISABLED_BG};
+                color: {Theme.BTN_DISABLED_TEXT};
+                border-color: {Theme.BORDER_SUBTLE};
+            }}
         """
 
     @staticmethod
     def primary_button() -> str:
-        """Alias → zugzwang_primary_button() for backwards compatibility."""
         return Theme.zugzwang_primary_button()
 
     @staticmethod
     def secondary_button() -> str:
-        """Alias → zugzwang_button() for backwards compatibility."""
         return Theme.zugzwang_button()
 
     @staticmethod
     def unified_button() -> str:
-        """Legacy alias kept for pages that still use the older button API."""
         return Theme.zugzwang_button()
 
     @staticmethod
     def zugzwang_danger_button() -> str:
-        """Danger button — dark red-tinted bg, vivid red text, no border (CLEAN style)."""
+        """Subtle destructive/danger button."""
         return f"""
             QPushButton {{
-                background-color: #3C1A1A;
-                border: none;
+                background-color: {Theme.DANGER_SOFT};
+                border: 1px solid {Theme.DANGER_BORDER};
                 border-radius: 10px;
-                color: #FF453A;
+                color: {Theme.DANGER_TEXT};
                 font-family: 'PT Root UI';
                 font-weight: 700;
                 font-size: 12px;
-                letter-spacing: 1.8px;
-                text-transform: uppercase;
-                padding: 0 18px;
+                letter-spacing: 0.4px;
+                padding: 0 16px;
             }}
-            QPushButton:hover {{ background-color: #4A2020; color: #FF6259; }}
-            QPushButton:pressed {{ background-color: #5A1F1F; }}
-            QPushButton:disabled {{ color: #5A3030; background-color: #2A1212; }}
+            QPushButton:hover {{ background-color: {Theme.DANGER}; color: #FFFFFF; border-color: {Theme.DANGER}; }}
+            QPushButton:pressed {{ background-color: {Theme.DANGER_HOVER}; color: #FFFFFF; }}
+            QPushButton:disabled {{
+                color: {Theme.BTN_DISABLED_TEXT};
+                background-color: {Theme.BTN_DISABLED_BG};
+                border-color: {Theme.BORDER_SUBTLE};
+            }}
         """
 
     @staticmethod
     def danger_button() -> str:
-        """Alias → zugzwang_danger_button() for backwards compatibility."""
         return Theme.zugzwang_danger_button()
 
     @staticmethod
     def zugzwang_destructive_button() -> str:
-        """Destructive button — solid vivid red bg, white text, no border (PURGE SENT style)."""
+        """Solid destructive CTA button."""
         return f"""
             QPushButton {{
-                background-color: #FF3B30;
-                border: none;
+                background-color: {Theme.DANGER};
+                border: 1px solid {Theme.DANGER};
                 border-radius: 10px;
                 color: #FFFFFF;
                 font-family: 'PT Root UI';
                 font-weight: 700;
                 font-size: 12px;
-                letter-spacing: 1.8px;
-                text-transform: uppercase;
-                padding: 0 18px;
+                letter-spacing: 0.4px;
+                padding: 0 16px;
             }}
-            QPushButton:hover {{ background-color: #FF6961; }}
-            QPushButton:pressed {{ background-color: #D70015; }}
-            QPushButton:disabled {{ background-color: #3A1515; color: #5A3030; }}
+            QPushButton:hover {{ background-color: {Theme.DANGER_HOVER}; border-color: {Theme.DANGER_HOVER}; }}
+            QPushButton:pressed {{ opacity: 0.9; }}
+            QPushButton:disabled {{
+                background-color: {Theme.BTN_DISABLED_BG};
+                color: {Theme.BTN_DISABLED_TEXT};
+                border-color: {Theme.BORDER_SUBTLE};
+            }}
         """
 
     @staticmethod
@@ -187,110 +469,113 @@ class Theme:
 
     @staticmethod
     def zugzwang_warning_button() -> str:
-        """Warning button — dark orange-tinted bg, vivid orange text, no border (PAUSE style)."""
         return f"""
             QPushButton {{
-                background-color: #3C2A1A;
-                border: none;
+                background-color: {Theme.WARNING_SOFT};
+                border: 1px solid {Theme.WARNING};
                 border-radius: 10px;
-                color: #FF9F0A;
+                color: {Theme.WARNING};
                 font-family: 'PT Root UI';
                 font-weight: 700;
                 font-size: 12px;
-                letter-spacing: 1.8px;
-                text-transform: uppercase;
-                padding: 0 18px;
+                letter-spacing: 0.4px;
+                padding: 0 16px;
             }}
-            QPushButton:hover {{ background-color: #4A3520; color: #FFB340; }}
-            QPushButton:pressed {{ background-color: #5A401F; }}
-            QPushButton:disabled {{ color: #5A4030; background-color: #2A1A12; }}
+            QPushButton:hover {{ background-color: {Theme.WARNING}; color: #FFFFFF; }}
+            QPushButton:disabled {{
+                color: {Theme.BTN_DISABLED_TEXT};
+                background-color: {Theme.BTN_DISABLED_BG};
+                border-color: {Theme.BORDER_SUBTLE};
+            }}
         """
 
     @staticmethod
     def zugzwang_success_button() -> str:
-        """Success button — dark green-tinted bg, vivid green text, no border (matches danger style)."""
-        return """
-            QPushButton {
-                background-color: #1A3C22;
-                border: none;
+        return f"""
+            QPushButton {{
+                background-color: {Theme.SUCCESS_SOFT_HEX};
+                border: 1px solid {Theme.SUCCESS_BORDER};
                 border-radius: 10px;
-                color: #30D158;
+                color: {Theme.SUCCESS};
                 font-family: 'PT Root UI';
                 font-weight: 700;
                 font-size: 12px;
-                letter-spacing: 1.8px;
-                text-transform: uppercase;
-                padding: 0 20px;
-            }
-            QPushButton:hover { background-color: #20492A; color: #5EE27A; }
-            QPushButton:pressed { background-color: #275A33; }
-            QPushButton:disabled { color: #305040; background: #1A2A1E; }
+                letter-spacing: 0.4px;
+                padding: 0 18px;
+            }}
+            QPushButton:hover {{ background-color: {Theme.SUCCESS}; color: #FFFFFF; border-color: {Theme.SUCCESS}; }}
+            QPushButton:disabled {{
+                color: {Theme.BTN_DISABLED_TEXT};
+                background-color: {Theme.BTN_DISABLED_BG};
+                border-color: {Theme.BORDER_SUBTLE};
+            }}
         """
 
     @staticmethod
     def success_button() -> str:
-        """Alias → zugzwang_success_button() for backwards compatibility."""
         return Theme.zugzwang_success_button()
 
     @staticmethod
-    def unified_icon_button() -> str:
-        """Legacy icon-button alias matching the neutral button family."""
-        return """
-            QPushButton {
-                background: #2C2C2E;
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 10px;
-                color: #FFFFFF;
+    def unified_icon_button(size: int | None = None, radius: int = 10) -> str:
+        size_rules = f"min-width: {size}px; min-height: {size}px; max-width: {size}px; max-height: {size}px;" if size else ""
+        return f"""
+            QPushButton, TransparentToolButton, TransparentPushButton {{
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BORDER_LIGHT};
+                border-radius: {radius}px;
+                color: {Theme.TEXT_SECONDARY};
                 padding: 0;
-            }
-            QPushButton:hover {
-                background: #3A3A3C;
-                border: 1px solid rgba(255, 255, 255, 0.14);
-            }
-            QPushButton:pressed {
-                background: #252525;
-            }
-            QPushButton:disabled {
-                color: #444444;
-                background: #252525;
-                border: 1px solid rgba(255, 255, 255, 0.04);
-            }
+                {size_rules}
+            }}
+            QPushButton:hover, TransparentToolButton:hover, TransparentPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+                border: 1px solid {Theme.BORDER_STRONG};
+                color: {Theme.TEXT_PRIMARY};
+            }}
+            QPushButton:pressed, TransparentToolButton:pressed, TransparentPushButton:pressed {{
+                background: {Theme.BTN_SEC_PRESSED};
+            }}
+            QPushButton:disabled, TransparentToolButton:disabled, TransparentPushButton:disabled {{
+                color: {Theme.BTN_DISABLED_TEXT};
+                background: {Theme.BTN_DISABLED_BG};
+                border: 1px solid {Theme.BORDER_SUBTLE};
+            }}
         """
 
     @staticmethod
     def line_edit() -> str:
         return f"""
-            LineEdit {{
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+            LineEdit, QLineEdit {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 padding: 4px 12px;
                 font-family: 'PT Root UI';
                 font-size: 14px;
             }}
-            LineEdit:focus {{
+            LineEdit:focus, QLineEdit:focus {{
                 border: 1px solid {Theme.ACCENT_PRIMARY};
-                background: #1C1C1E;
+                background: {Theme.BG_INPUT};
             }}
         """
 
     @staticmethod
     def combo_box() -> str:
         return f"""
-            ComboBox, EditableComboBox {{
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+            ComboBox, EditableComboBox, QComboBox {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 padding: 4px 12px;
                 font-family: "PT Root UI", "-apple-system", sans-serif;
                 font-size: 14px;
             }}
-            ComboBox:hover, EditableComboBox:hover {{
-                background: #2C2C2E;
+            ComboBox:hover, EditableComboBox:hover, QComboBox:hover {{
+                background: {Theme.BG_SURFACE_2};
             }}
-            ComboBox:focus, EditableComboBox:focus {{
+            ComboBox:focus, EditableComboBox:focus, QComboBox:focus {{
                 border: 1px solid {Theme.ACCENT_PRIMARY};
             }}
         """
@@ -298,120 +583,118 @@ class Theme:
     @staticmethod
     def text_edit() -> str:
         return f"""
-            TextEdit, PlainTextEdit {{
-                background: {Theme.BG_ZINC};
+            TextEdit, PlainTextEdit, QTextEdit, QPlainTextEdit {{
+                background: {Theme.BG_INPUT};
                 border: 1px solid {Theme.BORDER_LIGHT};
                 border-bottom: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 8px;
                 padding: 10px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 font-size: 13px;
             }}
-            TextEdit:focus, PlainTextEdit:focus {{
+            TextEdit:focus, PlainTextEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {{
                 border: 1px solid {Theme.ACCENT_PRIMARY};
                 border-bottom: 1px solid {Theme.ACCENT_PRIMARY};
-                background: #323234;
+                background: {Theme.BG_INPUT};
             }}
         """
 
     @staticmethod
     def global_app_stylesheet() -> str:
-        """
-        Global application stylesheet targeting standard Qt/qfluentwidgets primitives.
-        This provides a unified baseline across the entire app, allowing us to
-        remove redundant setStyleSheet() calls from individual widgets.
-        """
+        """Global baseline stylesheet driven by the active Light or Dark Theme tokens."""
         return f"""
-            /* Base Widgets */
             QLabel {{
                 background: transparent;
                 border: none;
             }}
 
-            /* Standard Push Buttons */
             QPushButton {{
-                background: #2C2C2E;
-                border: none;
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: {Theme.RADIUS_BUTTON}px;
-                color: #FFFFFF;
+                color: {Theme.BTN_SEC_TEXT};
                 font-family: "PT Root UI", "-apple-system", sans-serif;
                 font-weight: 600;
                 font-size: 12px;
-                padding: 0 18px;
+                padding: 0 16px;
             }}
             QPushButton:hover {{
-                background: #3A3A3C;
+                background: {Theme.BTN_SEC_HOVER};
+                border-color: {Theme.BORDER_STRONG};
             }}
-            QPushButton:pressed {{ 
-                background: #252525; 
+            QPushButton:pressed {{
+                background: {Theme.BTN_SEC_PRESSED};
             }}
-            QPushButton:disabled {{ 
-                color: #444444; 
-                background: #252525; 
+            QPushButton:disabled {{
+                color: {Theme.BTN_DISABLED_TEXT};
+                background: {Theme.BTN_DISABLED_BG};
+                border-color: {Theme.BORDER_SUBTLE};
             }}
 
-            /* Primary Action Button Specifier (if applied via property or class) */
             PrimaryPushButton {{
-                background: #30D158;
-                border: 1px solid #30D158;
+                background: {Theme.ACCENT_PRIMARY};
+                border: 1px solid {Theme.ACCENT_PRIMARY};
                 border-radius: {Theme.RADIUS_BUTTON}px;
-                color: #0D2012;
+                color: {Theme.ACCENT_INK};
                 font-weight: 700;
                 font-size: 12px;
             }}
-            PrimaryPushButton:hover {{ background: #57DE76; border-color: #57DE76; }}
-            PrimaryPushButton:pressed {{ background: #26B349; border-color: #26B349; }}
-            PrimaryPushButton:disabled {{ background: #30342F; color: #8A8D88; border-color: #414440; }}
+            PrimaryPushButton:hover {{ background: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}
+            PrimaryPushButton:pressed {{ background: {Theme.ACCENT_PRESSED}; border-color: {Theme.ACCENT_PRESSED}; }}
+            PrimaryPushButton:disabled {{
+                background: {Theme.BTN_DISABLED_BG};
+                color: {Theme.BTN_DISABLED_TEXT};
+                border-color: {Theme.BORDER_SUBTLE};
+            }}
 
-            /* Text Inputs */
             LineEdit, QLineEdit {{
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 padding: 0 12px;
                 font-size: 13px;
                 font-family: 'PT Root UI';
-                selection-background-color: #36583D;
+                selection-background-color: {Theme.ACCENT_SOFT};
+                selection-color: {Theme.TEXT_PRIMARY};
             }}
             LineEdit:focus, QLineEdit:focus {{
                 border: 1px solid {Theme.ACCENT_PRIMARY};
-                background: #1C1C1E;
+                background: {Theme.BG_INPUT};
             }}
             LineEdit:disabled, QLineEdit:disabled {{
-                background: #2C2C2E;
-                color: #636366;
-                border: 1px solid #3A3A3C;
+                background: {Theme.BG_SURFACE_2};
+                color: {Theme.TEXT_TERTIARY};
+                border: 1px solid {Theme.BORDER_LIGHT};
             }}
 
-            /* Multi-line Text Inputs */
             TextEdit, PlainTextEdit, QTextEdit, QPlainTextEdit {{
-                background: {Theme.BG_ZINC};
-                border: 1px solid #3A3A3C;
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 8px;
                 padding: 8px 12px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 font-size: 13px;
                 font-family: 'PT Root UI';
-                selection-background-color: #36583D;
+                selection-background-color: {Theme.ACCENT_SOFT};
+                selection-color: {Theme.TEXT_PRIMARY};
             }}
             TextEdit:focus, PlainTextEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {{
                 border: 1px solid {Theme.ACCENT_PRIMARY};
-                background: #323234;
+                background: {Theme.BG_INPUT};
             }}
 
-            /* Combo Boxes */
             ComboBox, EditableComboBox, QComboBox {{
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 padding: 0 12px;
                 font-size: 13px;
                 font-family: 'PT Root UI';
             }}
             ComboBox:hover, EditableComboBox:hover, QComboBox:hover {{
-                background: #2C2C2E;
+                background: {Theme.BG_SURFACE_2};
             }}
             ComboBox:focus, EditableComboBox:focus, QComboBox:focus {{
                 border: 1px solid {Theme.ACCENT_PRIMARY};
@@ -421,7 +704,6 @@ class Theme:
                 background: transparent;
             }}
 
-            /* Scrollbars */
             QScrollBar:vertical {{
                 border: none;
                 background: transparent;
@@ -429,12 +711,12 @@ class Theme:
                 margin: 0;
             }}
             QScrollBar::handle:vertical {{
-                background: #48484A;
+                background: {Theme.SCROLLBAR_HANDLE};
                 min-height: 20px;
                 border-radius: 3px;
             }}
             QScrollBar::handle:vertical:hover {{
-                background: #636366;
+                background: {Theme.SCROLLBAR_HOVER};
             }}
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 height: 0px;
@@ -448,29 +730,26 @@ class Theme:
                 margin: 0;
             }}
             QScrollBar::handle:horizontal {{
-                background: #48484A;
+                background: {Theme.SCROLLBAR_HANDLE};
                 min-width: 20px;
                 border-radius: 3px;
             }}
             QScrollBar::handle:horizontal:hover {{
-                background: #636366;
+                background: {Theme.SCROLLBAR_HOVER};
             }}
             QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
                 width: 0px;
                 border: none;
                 background: none;
             }}
-            
-            /* Tooltips */
+
             QToolTip {{
-                background: rgba(44, 44, 46, 0.90);
-                border: 1px solid rgba(255, 255, 255, 0.15);
+                background: {Theme.TOOLTIP_BG};
+                border: 1px solid {Theme.TOOLTIP_BORDER};
                 border-radius: 6px;
                 padding: 6px 12px;
-                color: #FFFFFF;
+                color: {Theme.TOOLTIP_TEXT};
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 13px;
             }}
         """
-
-# 1.5.3

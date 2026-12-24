@@ -1,27 +1,33 @@
 """
 ZUGZWANG - Settings Page
-Apple macOS System Preferences — Obsidian Edition.
+Single continuous scrollable settings workspace with sticky section anchor navigation,
+8/4 desktop grid (main preferences + system status rail), and conditional sticky save bar.
 """
 
 from __future__ import annotations
 import os
 import re
+import shutil
+import zipfile
+from datetime import datetime
+from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor, QDoubleValidator, QKeySequence, QShortcut
+from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QDoubleValidator, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton as _QPBtn,
-    QSizePolicy, QStyleFactory, QVBoxLayout, QWidget,
+    QBoxLayout, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QPushButton as _QPBtn, QScrollArea, QSizePolicy, QStyleFactory,
+    QVBoxLayout, QWidget,
 )
 
-from qfluentwidgets import (
-    FluentIcon, IconWidget, LineEdit, SearchLineEdit, TextEdit,
-)
-from .components import MacComboBox, MacSwitch
+from qfluentwidgets import FluentIcon, IconWidget, LineEdit, TextEdit
+from .components import MacComboBox, MacSwitch, ZugzwangDialog
 from .theme import Theme
 from .toast_system import ToastNotification as InfoBar
 
-from ..core.config import APP_BUILD, APP_VERSION, config_manager, get_app_data_dir, get_memory_db_path
+from ..core.config import (
+    APP_BUILD, APP_VERSION, config_manager, get_app_data_dir, get_memory_db_path,
+)
 from ..core.i18n import SUPPORTED_LANGUAGES, get_language, tr
 from ..core.security import LicenseManager
 from ..services.browser_installer import is_chromium_installed
@@ -32,7 +38,10 @@ _PROXY_RE = re.compile(r"^(https?|socks5)://", re.IGNORECASE)
 
 
 class SettingsPage(QWidget):
-    """Balanced three-column settings workspace with zero scrolling."""
+    """Single-page scrollable settings workspace with anchor links and status rail."""
+
+    _DESKTOP_BREAKPOINT = 960
+    _PHONE_BREAKPOINT = 620
 
     def __init__(self):
         super().__init__()
@@ -42,342 +51,861 @@ class SettingsPage(QWidget):
         self._original_state: dict = {}
         self._pending_update = None
 
+        self._anchor_widgets: list[QWidget] = []
+        self._anchor_btns: list[_QPBtn] = []
+        self._responsive_rows: list[QBoxLayout] = []
+        self._rail_in_mobile_slot = False
+
         self._build_ui()
         self._load_values()
         self._connect_change_tracking()
         self._update_deep_scan_state()
         config_manager.cache_cleanup_finished.connect(self._on_cache_cleanup_finished)
 
-    # ── Shared Styling & Widget Factories ────────────────────────────────────
+    # ── Shared Styling & Layout Builders ─────────────────────────────────────
 
     def _style_combo(self, combo: QWidget) -> None:
-        combo.setStyleSheet("""
-            QComboBox {
-                background: #2C2C2E;
-                border: 1px solid #3E3E42;
+        Theme.bind(combo, lambda: f"""
+            QComboBox {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: 'PT Root UI', sans-serif;
-                font-size: 12px;
-                font-weight: 600;
+                font-size: 12.5px;
+                font-weight: 500;
                 padding: 0 10px;
-            }
-            QComboBox:hover { border: 1px solid #5A5A5E; background: #343438; }
-            QComboBox:focus { border: 1px solid #30D158; }
+            }}
+            QComboBox:hover {{ border-color: {Theme.BORDER_STRONG}; background: {Theme.BG_SURFACE_2}; }}
+            QComboBox:focus {{ border: 1px solid {Theme.ACCENT_PRIMARY}; }}
         """)
 
     def _style_input(self, widget: QWidget) -> None:
         if hasattr(widget, "setCustomFocusedBorderColor"):
             widget.setCustomFocusedBorderColor(QColor(0, 0, 0, 0), QColor(0, 0, 0, 0))
-        widget.setStyleSheet("""
-            LineEdit, QLineEdit, SearchLineEdit, TextEdit, QTextEdit {
-                background-color: #232326;
-                border: 1px solid #343438;
+        Theme.bind(widget, lambda: f"""
+            LineEdit, QLineEdit, TextEdit, QTextEdit {{
+                background-color: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: #FFFFFF;
-                padding: 4px 10px;
+                color: {Theme.TEXT_PRIMARY};
+                padding: 6px 10px;
                 font-family: 'PT Root UI', sans-serif;
-                font-size: 12px;
+                font-size: 12.5px;
                 font-weight: 500;
-            }
-            SearchLineEdit { padding-left: 30px; }
-            LineEdit:focus, QLineEdit:focus, SearchLineEdit:focus, TextEdit:focus, QTextEdit:focus {
-                border: 1px solid #30D158;
-                background-color: #2A2A2E;
-            }
-            LineEdit:disabled, QLineEdit:disabled, SearchLineEdit:disabled, TextEdit:disabled, QTextEdit:disabled {
-                background-color: #1A1A1C;
-                border-color: #262629;
-                color: #636366;
-            }
+            }}
+            LineEdit:focus, QLineEdit:focus, TextEdit:focus, QTextEdit:focus {{
+                border: 1px solid {Theme.ACCENT_PRIMARY};
+                background-color: {Theme.BG_INPUT};
+            }}
+            LineEdit:disabled, QLineEdit:disabled, TextEdit:disabled, QTextEdit:disabled {{
+                background-color: {Theme.BG_SURFACE_2};
+                border-color: {Theme.BORDER_LIGHT};
+                color: {Theme.TEXT_TERTIARY};
+            }}
         """)
 
-    def _inset_group(self) -> tuple[QFrame, QVBoxLayout]:
-        group = QFrame()
-        group.setObjectName("SettingsInset")
-        group.setStyleSheet("""
-            QFrame#SettingsInset {
-                background: rgba(255, 255, 255, 0.025);
-                border: 1px solid rgba(255, 255, 255, 0.06);
-                border-radius: 10px;
-            }
+    def _style_secondary_btn(self, btn: _QPBtn, height: int = 34) -> None:
+        btn.setFixedHeight(height)
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.setStyle(QStyleFactory.create("Fusion"))
+        Theme.bind(btn, lambda: f"""
+            QPushButton {{
+                background-color: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
+                border-radius: 8px;
+                color: {Theme.BTN_SEC_TEXT};
+                font-family: 'PT Root UI', sans-serif;
+                font-size: 12px;
+                font-weight: 600;
+                padding: 0 14px;
+            }}
+            QPushButton:hover {{
+                background-color: {Theme.BTN_SEC_HOVER};
+                border-color: {Theme.BORDER_STRONG};
+                color: {Theme.TEXT_PRIMARY};
+            }}
+            QPushButton:disabled {{
+                color: {Theme.TEXT_TERTIARY};
+                border-color: {Theme.BORDER_LIGHT};
+            }}
         """)
-        layout = QVBoxLayout(group)
-        layout.setContentsMargins(12, 4, 12, 4)
-        layout.setSpacing(0)
-        return group, layout
+
+    def _semantic_action_card(
+        self,
+        object_name: str,
+        icon: FluentIcon,
+        kind: str,
+        title: str,
+        desc: str,
+        buttons: list[tuple[_QPBtn, str]],
+    ) -> tuple[QFrame, QLabel, QLabel]:
+        """Build a unified semantic banner card (amber/green/red) with matching button styling."""
+        card = QFrame()
+        card.setObjectName(object_name)
+        hl = QHBoxLayout(card)
+        hl.setContentsMargins(16, 13, 16, 13)
+        hl.setSpacing(12)
+
+        ic = IconWidget(icon)
+        ic.setFixedSize(18, 18)
+        hl.addWidget(ic)
+
+        txt = QVBoxLayout()
+        txt.setContentsMargins(0, 0, 0, 0)
+        txt.setSpacing(2)
+        t_lbl = QLabel(title)
+        d_lbl = QLabel(desc)
+        d_lbl.setWordWrap(True)
+        txt.addWidget(t_lbl)
+        txt.addWidget(d_lbl)
+        hl.addLayout(txt, 1)
+
+        def _tokens():
+            dark = Theme.is_dark()
+            if kind == "info":
+                if dark:
+                    return (
+                        Theme.BG_SURFACE_2,
+                        "#4B5972",
+                        "#F8FAFC",
+                        "#F8FAFC",
+                        "#E2E8F0",
+                        "#101828",
+                    )
+                return (
+                    Theme.ACCENT_SOFT,
+                    Theme.ACCENT_BORDER,
+                    Theme.ACCENT_PRIMARY,
+                    Theme.ACCENT_PRIMARY,
+                    Theme.ACCENT_HOVER,
+                    "#FFFFFF",
+                )
+            if kind == "warning":
+                return (
+                    Theme.WARNING_SOFT,
+                    "#5B4626" if dark else "#EBD19E",
+                    Theme.WARNING,
+                    Theme.WARNING,
+                    Theme.WARNING_HOVER,
+                    "#172033" if dark else "#FFFFFF",
+                )
+            if kind == "danger":
+                return (
+                    Theme.DANGER_SOFT,
+                    Theme.DANGER_BORDER,
+                    Theme.DANGER_TEXT,
+                    Theme.DANGER,
+                    Theme.DANGER_HOVER,
+                    "#101828" if dark else "#FFFFFF",
+                )
+            return (
+                Theme.SUCCESS_SOFT_HEX,
+                Theme.SUCCESS_BORDER,
+                Theme.SUCCESS,
+                Theme.SUCCESS,
+                Theme.SUCCESS_HOVER,
+                "#101828" if dark else "#FFFFFF",
+            )
+
+        for btn, role in buttons:
+            btn.setFixedHeight(34)
+            btn.setMinimumWidth(136)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setStyle(QStyleFactory.create("Fusion"))
+            if role == "secondary":
+                self._style_secondary_btn(btn, height=34)
+                btn.setMinimumWidth(136)
+            else:
+                def _btn_css(_b=btn):
+                    _, _, _, fill, hover, ink = _tokens()
+                    return f"""
+                        QPushButton {{
+                            background-color: {fill};
+                            border: 1px solid {fill};
+                            border-radius: 8px;
+                            color: {ink};
+                            font-family: 'PT Root UI', sans-serif;
+                            font-size: 12px;
+                            font-weight: 600;
+                            padding: 0 16px;
+                        }}
+                        QPushButton:hover {{ background-color: {hover}; border-color: {hover}; }}
+                    """
+                Theme.bind(btn, _btn_css)
+            hl.addWidget(btn, 0, Qt.AlignVCenter)
+
+        def _apply_card():
+            bg, bd, fg, _, _, _ = _tokens()
+            card.setStyleSheet(f"QFrame#{object_name} {{ background: {bg}; border: 1px solid {bd}; border-radius: 10px; }}")
+            ic.setIcon(icon.icon(color=QColor(fg)))
+            t_lbl.setStyleSheet(f"color: {fg}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
+            d_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; background: transparent; border: none;")
+
+        Theme.bind(card, _apply_card)
+        return card, t_lbl, d_lbl
 
     def _hairline(self) -> QFrame:
         line = QFrame()
         line.setFixedHeight(1)
-        line.setStyleSheet("background: rgba(255, 255, 255, 0.055); border: none;")
+        Theme.bind(line, lambda: f"background: {Theme.BORDER_SUBTLE}; border: none;")
         return line
 
-    def _section_caption(self, text: str, desc: str = "") -> QWidget:
-        if not desc:
-            lbl = QLabel(text.upper())
-            lbl.setStyleSheet(
-                "color: #8E8E93; font-family: 'PT Root UI', sans-serif; "
-                "font-size: 10px; font-weight: 700; letter-spacing: 1.2px; "
-                "background: transparent; border: none;"
-            )
-            return lbl
+    def _section_card(
+        self,
+        title: str,
+        desc: str,
+        parent_layout: QVBoxLayout,
+        *,
+        subdued: bool = False,
+        danger: bool = False,
+        register_anchor: bool = False,
+    ) -> tuple[QWidget, QVBoxLayout]:
         wrap = QWidget()
-        wrap.setStyleSheet("background: transparent; border: none;")
-        wl = QVBoxLayout(wrap)
-        wl.setContentsMargins(0, 0, 0, 0)
-        wl.setSpacing(1)
-        lbl = QLabel(text.upper())
-        lbl.setStyleSheet(
-            "color: #AEAEB2; font-family: 'PT Root UI', sans-serif; "
-            "font-size: 10px; font-weight: 700; letter-spacing: 1.1px; "
-            "background: transparent; border: none;"
-        )
-        sub = QLabel(desc)
-        sub.setStyleSheet(
-            "color: #8E8E93; font-family: 'PT Root UI', sans-serif; "
-            "font-size: 10.5px; background: transparent; border: none;"
-        )
-        wl.addWidget(lbl)
-        wl.addWidget(sub)
-        return wrap
+        wrap.setStyleSheet("background: transparent;")
+        outer = QVBoxLayout(wrap)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(10)
+
+        hdr = QVBoxLayout()
+        hdr.setContentsMargins(2, 0, 2, 0)
+        hdr.setSpacing(3)
+
+        t_lbl = QLabel(title)
+        Theme.bind(t_lbl, lambda: (
+            f"color: {Theme.DANGER_TEXT if danger else (Theme.TEXT_SECONDARY if subdued else Theme.TEXT_PRIMARY)}; "
+            f"font-family: 'PT Root UI', sans-serif; font-size: {'15.5px' if not subdued else '14.5px'}; "
+            "font-weight: 600; background: transparent; border: none;"
+        ))
+        hdr.addWidget(t_lbl)
+
+        if desc:
+            d_lbl = QLabel(desc)
+            d_lbl.setWordWrap(True)
+            Theme.bind(d_lbl, lambda: (
+                f"color: {Theme.TEXT_TERTIARY if subdued else Theme.TEXT_SECONDARY}; "
+                "font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 400; "
+                "background: transparent; border: none;"
+            ))
+            hdr.addWidget(d_lbl)
+        outer.addLayout(hdr)
+
+        card = QFrame()
+        obj_name = "DangerCard" if danger else ("SubduedSectionCard" if subdued else "SectionCard")
+        card.setObjectName(obj_name)
+
+        def _card_css():
+            bg = Theme.BG_INPUT_ALT if subdued else Theme.BG_ZINC
+            bd = Theme.DANGER_BORDER if danger else Theme.BORDER_LIGHT
+            return f"QFrame#{obj_name} {{ background: {bg}; border: 1px solid {bd}; border-radius: 12px; }}"
+
+        Theme.bind(card, _card_css)
+        card_vl = QVBoxLayout(card)
+        card_vl.setContentsMargins(18, 16, 18, 16)
+        card_vl.setSpacing(14)
+
+        outer.addWidget(card)
+        parent_layout.addWidget(wrap)
+
+        if register_anchor:
+            self._anchor_widgets.append(wrap)
+        return wrap, card_vl
+
+    def _sub_header(self, title: str, desc: str = "") -> QWidget:
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        vl = QVBoxLayout(box)
+        vl.setContentsMargins(0, 6, 0, 2)
+        vl.setSpacing(2)
+        t_lbl = QLabel(title)
+        Theme.bind(t_lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            "font-size: 12.5px; font-weight: 600; background: transparent; border: none;"
+        ))
+        vl.addWidget(t_lbl)
+        if desc:
+            d_lbl = QLabel(desc)
+            d_lbl.setWordWrap(True)
+            Theme.bind(d_lbl, lambda: (
+                f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; "
+                "font-size: 11.5px; font-weight: 400; background: transparent; border: none;"
+            ))
+            vl.addWidget(d_lbl)
+        return box
 
     def _setting_row(
         self,
         title: str,
         widget: QWidget,
         description: str = "",
-        icon: FluentIcon = None,
-        expand_widget: bool = False,
+        *,
+        subdued: bool = False,
+        responsive_stack: bool = False,
     ) -> QFrame:
         row = QFrame()
         row.setStyleSheet("background: transparent; border: none;")
         widget.setAccessibleName(title)
-        hl = QHBoxLayout(row)
-        hl.setContentsMargins(0, 2, 0, 2)
-        hl.setSpacing(10)
 
-        if icon:
-            ic = IconWidget(icon)
-            ic.setFixedSize(15, 15)
-            ic.setStyleSheet("IconWidget { color: #8E8E93; } IconWidget:disabled { color: #48484A; }")
-            hl.addWidget(ic)
+        layout = QBoxLayout(QBoxLayout.LeftToRight, row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(14)
+        if responsive_stack:
+            self._responsive_rows.append(layout)
 
         txt = QVBoxLayout()
         txt.setContentsMargins(0, 0, 0, 0)
-        txt.setSpacing(1)
-        txt.setAlignment(Qt.AlignVCenter)
+        txt.setSpacing(2)
         t_lbl = QLabel(title)
-        t_lbl.setStyleSheet(
-            "QLabel { color: #F5F5F7; font-family: 'PT Root UI', sans-serif; font-size: 12.5px; font-weight: 600; background: transparent; border: none; } "
-            "QLabel:disabled { color: #525256; }"
-        )
+        Theme.bind(t_lbl, lambda: (
+            f"QLabel {{ color: {Theme.TEXT_SECONDARY if subdued else Theme.TEXT_PRIMARY}; "
+            "font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none; } "
+            f"QLabel:disabled {{ color: {Theme.TEXT_TERTIARY}; }}"
+        ))
         txt.addWidget(t_lbl)
+
         if description:
             d_lbl = QLabel(description)
             d_lbl.setWordWrap(True)
-            d_lbl.setStyleSheet(
-                "QLabel { color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 10.5px; background: transparent; border: none; } "
-                "QLabel:disabled { color: #424246; }"
-            )
+            Theme.bind(d_lbl, lambda: (
+                f"color: {Theme.TEXT_TERTIARY if subdued else Theme.TEXT_SECONDARY}; "
+                "font-family: 'PT Root UI', sans-serif; font-size: 11.5px; font-weight: 400; "
+                "background: transparent; border: none;"
+            ))
             txt.addWidget(d_lbl)
 
-        hl.addLayout(txt, 1)
-        if expand_widget:
-            hl.addWidget(widget, 1)
-        else:
-            hl.addWidget(widget, 0, Qt.AlignVCenter | Qt.AlignRight)
+        layout.addLayout(txt, 1)
+        layout.addWidget(widget, 0, Qt.AlignVCenter | Qt.AlignRight)
         return row
 
-    def _column_card(self, num: str, title: str, content: QWidget) -> QFrame:
-        card = QFrame()
-        card.setObjectName(f"StepCard{num}")
-        card.setStyleSheet(
-            f"QFrame#StepCard{num} {{ "
-            f"background: rgba(255, 255, 255, 0.015); "
-            f"border-radius: 14px; border: 1px solid #2C2C2E; }}"
-        )
-        vl = QVBoxLayout(card)
-        vl.setContentsMargins(13, 10, 13, 12)
-        vl.setSpacing(8)
+    def _field_col(self, label_text: str, widget: QWidget, hint: str = "") -> QVBoxLayout:
+        col = QVBoxLayout()
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(5)
+        lbl = QLabel(label_text)
+        Theme.bind(lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            "font-size: 12px; font-weight: 600; background: transparent; border: none;"
+        ))
+        col.addWidget(lbl)
+        col.addWidget(widget)
+        if hint:
+            h_lbl = QLabel(hint)
+            h_lbl.setWordWrap(True)
+            Theme.bind(h_lbl, lambda: (
+                f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; "
+                "font-size: 11px; background: transparent; border: none;"
+            ))
+            col.addWidget(h_lbl)
+        return col
 
-        hdr = QHBoxLayout()
-        hdr.setSpacing(10)
-        badge = QFrame()
-        badge.setObjectName(f"Badge{num}")
-        badge.setFixedSize(20, 20)
-        badge.setStyleSheet(f"QFrame#Badge{num} {{ background: #323230; border-radius: 10px; border: none; }}")
-        bl = QHBoxLayout(badge)
-        bl.setContentsMargins(0, 0, 0, 0)
-        bn = QLabel(num)
-        bn.setAlignment(Qt.AlignCenter)
-        bn.setStyleSheet("color: #F1F1ED; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700; background: transparent; border: none;")
-        bl.addWidget(bn)
-        hdr.addWidget(badge)
+    def _list_field(self, title: str, help_text: str, editor: TextEdit, height: int) -> QWidget:
+        wrap = QWidget()
+        wrap.setStyleSheet("background: transparent;")
+        vl = QVBoxLayout(wrap)
+        vl.setContentsMargins(0, 2, 0, 2)
+        vl.setSpacing(5)
 
-        tl = QLabel(str(title).upper())
-        tl.setStyleSheet(
-            "color: #AEAEB2; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 800; "
-            "letter-spacing: 1.4px; background: transparent; border: none;"
-        )
-        hdr.addWidget(tl)
-        hdr.addStretch()
-        vl.addLayout(hdr)
+        t_lbl = QLabel(title)
+        Theme.bind(t_lbl, lambda: (
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; "
+            "font-size: 12.5px; font-weight: 600; background: transparent; border: none;"
+        ))
+        vl.addWidget(t_lbl)
 
-        div = QFrame()
-        div.setFixedHeight(1)
-        div.setStyleSheet("background: #2C2C2E; border: none;")
-        vl.addWidget(div)
+        h_lbl = QLabel(help_text)
+        h_lbl.setWordWrap(True)
+        Theme.bind(h_lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            "font-size: 11.5px; background: transparent; border: none;"
+        ))
+        vl.addWidget(h_lbl)
 
-        vl.addWidget(content, 1)
-        return card
+        editor.setFixedHeight(height)
+        vl.addWidget(editor)
+        return wrap
 
-    def _action_banner(
-        self,
-        object_name: str,
-        icon: FluentIcon,
-        accent_hex: str,
-        bg_rgba: str,
-        border_rgba: str,
-        btn_bg: str,
-        btn_hover: str,
-        title: str,
-        desc: str,
-        button_text: str,
-    ) -> tuple[QFrame, QLabel, QLabel, _QPBtn]:
-        card = QFrame()
-        card.setObjectName(object_name)
-        card.setStyleSheet(
-            f"QFrame#{object_name} {{ background: {bg_rgba}; border: 1px solid {border_rgba}; border-radius: 10px; }}"
-        )
-        hl = QHBoxLayout(card)
-        hl.setContentsMargins(12, 9, 12, 9)
-        hl.setSpacing(10)
-
-        ic = IconWidget(icon.icon(color=QColor(accent_hex)))
-        ic.setFixedSize(16, 16)
-        hl.addWidget(ic)
-
-        txt = QVBoxLayout()
-        txt.setContentsMargins(0, 0, 0, 0)
-        txt.setSpacing(1)
-        txt.setAlignment(Qt.AlignVCenter)
-        h_lbl = QLabel(title.upper())
-        h_lbl.setStyleSheet(
-            f"color: {accent_hex}; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
-            "font-weight: 800; letter-spacing: 0.9px; background: transparent; border: none;"
-        )
-        b_lbl = QLabel(desc)
-        b_lbl.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 10.5px; background: transparent; border: none;")
-        b_lbl.setWordWrap(True)
-        txt.addWidget(h_lbl)
-        txt.addWidget(b_lbl)
-        hl.addLayout(txt, 1)
-
-        btn = _QPBtn(button_text.upper())
-        btn.setFixedHeight(34)
-        btn.setMinimumWidth(122)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {btn_bg};
-                border: none;
-                border-radius: 8px;
-                color: {accent_hex};
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 10.5px;
-                font-weight: 700;
-                letter-spacing: 1px;
-                padding: 0 12px;
-            }}
-            QPushButton:hover {{ background-color: {btn_hover}; }}
-        """)
-        btn.setStyle(QStyleFactory.create("Fusion"))
-        hl.addWidget(btn)
-        return card, h_lbl, b_lbl, btn
-
-    # ── Main Layout ──────────────────────────────────────────────────────────
+    # ── Page Construction ────────────────────────────────────────────────────
 
     def _build_ui(self):
         self.setObjectName("SettingsPage")
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setFocusPolicy(Qt.ClickFocus)
-        self.setStyleSheet(f"QWidget#SettingsPage {{ background: {Theme.BG_OBSIDIAN}; }}")
+        Theme.bind(self, lambda: f"QWidget#SettingsPage {{ background: {Theme.BG_OBSIDIAN}; }}")
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 10, 16, 10)
+        root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # Balanced 3-column workspace filling full height without negative space
-        columns = QHBoxLayout()
-        columns.setContentsMargins(0, 0, 0, 0)
-        columns.setSpacing(12)
-        columns.addWidget(self._column_card("1", tr("settings.scraping.title", self._language), self._build_scraping_col()), 34)
-        columns.addWidget(self._column_card("2", tr("settings.email.title", self._language) + " & " + tr("settings.syspref.title", self._language), self._build_discovery_col()), 33)
-        columns.addWidget(self._column_card("3", tr("settings.protection.title", self._language) + " & " + tr("settings.system", self._language), self._build_system_col()), 33)
-        root.addLayout(columns, 1)
+        # Sticky Anchor Navigator (top bar — horizontally scrollable on narrow viewports)
+        nav_bar = QFrame()
+        nav_bar.setObjectName("SettingsAnchorBar")
+        Theme.bind(nav_bar, lambda: (
+            f"QFrame#SettingsAnchorBar {{ background: {Theme.HEADER_BG}; border-bottom: 1px solid {Theme.BORDER_LIGHT}; }}"
+        ))
+        nav_outer = QHBoxLayout(nav_bar)
+        nav_outer.setContentsMargins(20, 8, 20, 8)
+        nav_outer.setSpacing(12)
+
+        nav_scroll = QScrollArea()
+        nav_scroll.setWidgetResizable(True)
+        nav_scroll.setFrameShape(QFrame.NoFrame)
+        nav_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        nav_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        nav_scroll.setFixedHeight(36)
+        nav_scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+
+        nav_inner = QWidget()
+        nav_inner.setStyleSheet("background: transparent;")
+        nav_hl = QHBoxLayout(nav_inner)
+        nav_hl.setContentsMargins(0, 1, 0, 1)
+        nav_hl.setSpacing(6)
+
+        anchors = [
+            tr("settings.cat.general", self._language),
+            tr("settings.cat.search", self._language),
+            tr("settings.cat.email", self._language),
+            tr("settings.cat.data", self._language),
+            tr("settings.cat.advanced", self._language),
+        ]
+        for idx, label in enumerate(anchors):
+            btn = _QPBtn(label.replace("&", "&&"))
+            btn.setCheckable(True)
+            btn.setFixedHeight(32)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setStyle(QStyleFactory.create("Fusion"))
+            self._bind_anchor_btn_style(btn)
+            btn.clicked.connect(lambda _=False, i=idx: self._jump_to_section(i))
+            self._anchor_btns.append(btn)
+            nav_hl.addWidget(btn)
+        nav_hl.addStretch(1)
+
+        nav_scroll.setWidget(nav_inner)
+        nav_outer.addWidget(nav_scroll, 1)
+        root.addWidget(nav_bar)
+
+        # Main 12-Column Desktop Grid: 8 cols scrollable settings + 4 cols sticky status rail
+        self._body_host = QWidget()
+        self._body_host.setStyleSheet("background: transparent;")
+        self._body_grid = QHBoxLayout(self._body_host)
+        self._body_grid.setContentsMargins(20, 0, 20, 0)
+        self._body_grid.setSpacing(20)
+
+        # Left 8 columns: Continuous Scrollable Settings
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        self._scroll.verticalScrollBar().valueChanged.connect(self._sync_active_anchor)
+
+        self._scroll_content = QWidget()
+        self._scroll_content.setStyleSheet("background: transparent;")
+        main_vl = QVBoxLayout(self._scroll_content)
+        main_vl.setContentsMargins(4, 20, 8, 32)
+        main_vl.setSpacing(24)
+
+        # Mobile inline slot for status rail (hidden on desktop)
+        self._mobile_rail_slot = QWidget()
+        self._mobile_rail_slot.setVisible(False)
+        self._mobile_rail_slot.setStyleSheet("background: transparent;")
+        self._mobile_rail_vl = QVBoxLayout(self._mobile_rail_slot)
+        self._mobile_rail_vl.setContentsMargins(0, 0, 0, 0)
+        main_vl.addWidget(self._mobile_rail_slot)
+
+        self._build_section_general(main_vl)
+        self._build_section_search(main_vl)
+        self._build_section_email(main_vl)
+        self._build_section_data(main_vl)
+        self._build_section_advanced(main_vl)
+        self._build_section_danger(main_vl)
+        main_vl.addStretch(1)
+
+        self._scroll.setWidget(self._scroll_content)
+        self._body_grid.addWidget(self._scroll, 8)
+
+        # Right 4 columns: Sticky System Status Rail (desktop)
+        self._rail_host = QWidget()
+        self._rail_host.setMinimumWidth(260)
+        self._rail_host.setMaximumWidth(360)
+        self._rail_host.setStyleSheet("background: transparent;")
+        self._rail_host_vl = QVBoxLayout(self._rail_host)
+        self._rail_host_vl.setContentsMargins(0, 20, 4, 20)
+        self._rail_host_vl.setSpacing(0)
+
+        self._status_rail = self._build_status_rail()
+        self._rail_host_vl.addWidget(self._status_rail)
+        self._rail_host_vl.addStretch(1)
+        self._body_grid.addWidget(self._rail_host, 4)
+
+        root.addWidget(self._body_host, 1)
+
+        # Sticky Bottom Save Bar (visible ONLY when dirty == True)
+        self._save_bar = QFrame()
+        self._save_bar.setObjectName("SettingsStickySaveBar")
+        self._save_bar.setVisible(False)
+        Theme.bind(self._save_bar, lambda: (
+            f"QFrame#SettingsStickySaveBar {{ background: {Theme.HEADER_BG}; border-top: 1px solid {Theme.BORDER_LIGHT}; }}"
+        ))
+        bar_hl = QHBoxLayout(self._save_bar)
+        bar_hl.setContentsMargins(24, 10, 24, 10)
+        bar_hl.setSpacing(12)
+
+        dot = QFrame()
+        dot.setFixedSize(8, 8)
+        Theme.bind(dot, lambda: f"background: {Theme.WARNING}; border-radius: 4px; border: none;")
+        bar_hl.addWidget(dot)
+
+        self._unsaved_lbl = QLabel(tr("settings.save_bar.unsaved", self._language))
+        Theme.bind(self._unsaved_lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            "font-size: 12.5px; font-weight: 500; background: transparent; border: none;"
+        ))
+        bar_hl.addWidget(self._unsaved_lbl)
+        bar_hl.addStretch(1)
+
+        self._reset_btn = _QPBtn(tr("settings.save_bar.reset", self._language))
+        self._style_secondary_btn(self._reset_btn, height=36)
+        self._reset_btn.clicked.connect(self._reset)
+        bar_hl.addWidget(self._reset_btn)
+
+        self._save_btn = _QPBtn(tr("settings.save_bar.save", self._language))
+        self._save_btn.setFixedHeight(36)
+        self._save_btn.setCursor(Qt.PointingHandCursor)
+        self._save_btn.setStyle(QStyleFactory.create("Fusion"))
+        Theme.bind(self._save_btn, lambda: f"""
+            QPushButton {{
+                background: {Theme.ACCENT_PRIMARY};
+                border: 1px solid {Theme.ACCENT_PRIMARY};
+                border-radius: 8px;
+                color: {Theme.ACCENT_INK};
+                font-family: 'PT Root UI', sans-serif;
+                font-size: 12.5px;
+                font-weight: 600;
+                padding: 0 18px;
+            }}
+            QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}
+            QPushButton:pressed {{ background: {Theme.ACCENT_PRESSED}; border-color: {Theme.ACCENT_PRESSED}; }}
+        """)
+        self._save_btn.clicked.connect(self._save)
+        bar_hl.addWidget(self._save_btn)
+
+        root.addWidget(self._save_bar)
+
+        self._set_active_anchor_button(0)
 
         save_sc = QShortcut(QKeySequence.StandardKey.Save, self, context=Qt.WidgetWithChildrenShortcut)
-        save_sc.activated.connect(self._save_btn.click)
+        save_sc.activated.connect(self._save)
 
-    # ── Column 1: Scraping & Network ─────────────────────────────────────────
+    def _bind_anchor_btn_style(self, btn: _QPBtn) -> None:
+        def _css():
+            return f"""
+                QPushButton {{
+                    background: transparent;
+                    border: 1px solid transparent;
+                    border-radius: 7px;
+                    color: {Theme.TEXT_SECONDARY};
+                    font-family: 'PT Root UI', sans-serif;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    padding: 0 12px;
+                }}
+                QPushButton:hover {{
+                    background: {Theme.HEADER_NAV_HOVER_BG};
+                    color: {Theme.TEXT_PRIMARY};
+                }}
+                QPushButton:checked {{
+                    background: {Theme.HEADER_NAV_ACTIVE_BG};
+                    border-color: {Theme.HEADER_NAV_ACTIVE_BORDER};
+                    color: {Theme.ACCENT_PRIMARY};
+                }}
+            """
 
-    def _build_scraping_col(self) -> QWidget:
-        container = QWidget()
-        container.setStyleSheet("background: transparent;")
-        vl = QVBoxLayout(container)
+        Theme.bind(btn, _css)
+        btn.toggled.connect(lambda _c, fn=_css, b=btn: b.setStyleSheet(fn()))
+
+    def _set_active_anchor_button(self, idx: int) -> None:
+        for i, btn in enumerate(self._anchor_btns):
+            btn.blockSignals(True)
+            btn.setChecked(i == idx)
+            btn.blockSignals(False)
+
+    def _jump_to_section(self, idx: int) -> None:
+        if 0 <= idx < len(self._anchor_widgets):
+            target = self._anchor_widgets[idx]
+            sb = self._scroll.verticalScrollBar()
+            y = target.mapTo(self._scroll_content, target.rect().topLeft()).y()
+            sb.setValue(max(0, y - 12))
+            self._set_active_anchor_button(idx)
+
+    def _sync_active_anchor(self, scroll_val: int) -> None:
+        active = 0
+        for i, w in enumerate(self._anchor_widgets):
+            y = w.mapTo(self._scroll_content, w.rect().topLeft()).y()
+            if y - 36 <= scroll_val:
+                active = i
+        self._set_active_anchor_button(active)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        w = event.size().width()
+        is_narrow = w < self._DESKTOP_BREAKPOINT
+        is_phone = w < self._PHONE_BREAKPOINT
+
+        if is_narrow and not self._rail_in_mobile_slot:
+            self._rail_host_vl.removeWidget(self._status_rail)
+            self._mobile_rail_vl.addWidget(self._status_rail)
+            self._mobile_rail_slot.setVisible(True)
+            self._rail_host.setVisible(False)
+            self._rail_in_mobile_slot = True
+        elif not is_narrow and self._rail_in_mobile_slot:
+            self._mobile_rail_vl.removeWidget(self._status_rail)
+            self._rail_host_vl.insertWidget(0, self._status_rail)
+            self._mobile_rail_slot.setVisible(False)
+            self._rail_host.setVisible(True)
+            self._rail_in_mobile_slot = False
+
+        for box in self._responsive_rows:
+            box.setDirection(QBoxLayout.TopToBottom if is_phone else QBoxLayout.LeftToRight)
+
+        m_side = 12 if is_phone else 20
+        self._body_grid.setContentsMargins(m_side, 0, m_side, 0)
+
+    # ── System Status Rail (Right 4 Columns Desktop / Inline Mobile) ──────────
+
+    def _build_status_rail(self) -> QWidget:
+        rail = QWidget()
+        rail.setStyleSheet("background: transparent;")
+        vl = QVBoxLayout(rail)
         vl.setContentsMargins(0, 0, 0, 0)
-        vl.setSpacing(8)
+        vl.setSpacing(12)
 
-        # Browser & Policy Group
-        browser_grp, b_vl = self._inset_group()
-        browser_grp.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        def _rail_card(title: str) -> tuple[QFrame, QVBoxLayout]:
+            card = QFrame()
+            card.setObjectName("RailCard")
+            Theme.bind(card, lambda: f"QFrame#RailCard {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 12px; }}")
+            cvl = QVBoxLayout(card)
+            cvl.setContentsMargins(14, 12, 14, 12)
+            cvl.setSpacing(8)
+            h = QLabel(title)
+            Theme.bind(h, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; font-weight: 600; background: transparent; border: none;")
+            cvl.addWidget(h)
+            return card, cvl
+
+        # 1. Workspace Status (read-only live status — never duplicates the bottom Save bar)
+        ws_card, ws_vl = _rail_card("Workspace status")
+        self._rail_save_status = QLabel("Synced")
+        Theme.bind(self._rail_save_status, lambda: f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
+        ws_vl.addWidget(self._rail_save_status)
+
+        self._rail_save_hint = QLabel("All settings match your saved configuration.")
+        self._rail_save_hint.setWordWrap(True)
+        Theme.bind(self._rail_save_hint, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; background: transparent; border: none;")
+        ws_vl.addWidget(self._rail_save_hint)
+        vl.addWidget(ws_card)
+
+        # 2. Active Configuration Overview (live summary of key choices)
+        cfg_card, cfg_vl = _rail_card("Active profile")
+        self._rail_profile_summary = QLabel("—")
+        self._rail_profile_summary.setWordWrap(True)
+        Theme.bind(self._rail_profile_summary, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px; line-height: 1.5; background: transparent; border: none;")
+        cfg_vl.addWidget(self._rail_profile_summary)
+        vl.addWidget(cfg_card)
+
+        # 3. App version & Runtime
+        rt_card, rt_vl = _rail_card("Version & runtime")
+        ver_lbl = QLabel(f"Zugzwang v{APP_VERSION} · Build {APP_BUILD}")
+        Theme.bind(ver_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 12.5px; font-weight: 600; background: transparent; border: none;")
+        rt_vl.addWidget(ver_lbl)
+
+        is_ready = is_chromium_installed()
+        self._rail_runtime_lbl = QLabel(
+            tr("settings.env.browser_ready", self._language) if is_ready else tr("settings.env.browser_missing", self._language)
+        )
+        Theme.bind(self._rail_runtime_lbl, lambda: (
+            f"color: {Theme.SUCCESS if is_chromium_installed() else Theme.WARNING}; "
+            "font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;"
+        ))
+        rt_vl.addWidget(self._rail_runtime_lbl)
+        vl.addWidget(rt_card)
+
+        # 4. License & Database Overview
+        lic_card, l_vl = _rail_card(tr("settings.license.title", self._language))
+        self._rail_lic_status = QLabel("Loading...")
+        self._rail_lic_status.setWordWrap(True)
+        l_vl.addWidget(self._rail_lic_status)
+
+        db_path = get_memory_db_path()
+        leads_count = len(orchestrator.get_app_memory_records())
+        db_bytes = os.path.getsize(db_path) if os.path.exists(db_path) else 0
+        db_size_str = f"{db_bytes / (1024 * 1024):.1f} MB" if db_bytes >= 1024 * 1024 else f"{max(1, db_bytes // 1024) if db_bytes > 0 else 0} KB"
+        self._rail_db_lbl = QLabel(f"{leads_count} saved leads · {db_size_str}")
+        Theme.bind(self._rail_db_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
+        l_vl.addWidget(self._rail_db_lbl)
+        vl.addWidget(lic_card)
+
+        # 5. Storage Locations (read-only compact paths)
+        loc_card, loc_vl = _rail_card("Storage locations")
+        cfg_short = str(get_app_data_dir()).replace(os.path.expanduser("~"), "~")
+        loc_lbl = QLabel(f"Config: {cfg_short}\nDB: {Path(db_path).name}")
+        loc_lbl.setWordWrap(True)
+        loc_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        Theme.bind(loc_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 11px; background: transparent; border: none;")
+        loc_vl.addWidget(loc_lbl)
+        vl.addWidget(loc_card)
+
+        # 6. Quick Actions & Shortcuts
+        act_card, act_vl = _rail_card("Quick utilities")
+        self._rail_update_btn = _QPBtn(tr("settings.update.button", self._language).capitalize())
+        self._style_secondary_btn(self._rail_update_btn, height=32)
+        self._rail_update_btn.clicked.connect(self._trigger_update_check)
+
+        self._rail_backup_btn = _QPBtn(tr("settings.backup.download", self._language))
+        self._style_secondary_btn(self._rail_backup_btn, height=32)
+        self._rail_backup_btn.clicked.connect(self._download_backup)
+
+        self._rail_folder_btn = _QPBtn("Open config folder")
+        self._style_secondary_btn(self._rail_folder_btn, height=32)
+        self._rail_folder_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(get_app_data_dir()))))
+
+        act_vl.addWidget(self._rail_update_btn)
+        act_vl.addWidget(self._rail_backup_btn)
+        act_vl.addWidget(self._rail_folder_btn)
+
+        sc_hint = QLabel("Tip: Press ⌘S / Ctrl+S anytime to save edits.")
+        sc_hint.setWordWrap(True)
+        Theme.bind(sc_hint, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
+        act_vl.addWidget(sc_hint)
+        vl.addWidget(act_card)
+
+        return rail
+
+    # ── Section 1: General ───────────────────────────────────────────────────
+
+    def _build_section_general(self, parent_vl: QVBoxLayout) -> None:
+        _, vl = self._section_card(
+            tr("settings.cat.general", self._language),
+            tr("settings.cat.general.desc", self._language),
+            parent_vl,
+            register_anchor=True,
+        )
+
+        self._language_combo = MacComboBox()
+        self._language_combo.setFixedHeight(32)
+        self._language_combo.setMinimumWidth(164)
+        for code, label in SUPPORTED_LANGUAGES.items():
+            self._language_combo.addItem(label, code)
+        self._style_combo(self._language_combo)
+        vl.addWidget(self._setting_row(
+            tr("settings.language.title", self._language),
+            self._language_combo,
+            tr("settings.language.desc", self._language),
+        ))
+
+        self._theme_combo = MacComboBox()
+        self._theme_combo.setFixedHeight(32)
+        self._theme_combo.setMinimumWidth(164)
+        self._style_combo(self._theme_combo)
+        self._theme_combo.addItem(tr("settings.appearance.light", self._language), userData="light")
+        self._theme_combo.addItem(tr("settings.appearance.dark", self._language), userData="dark")
+        self._theme_combo.addItem(tr("settings.appearance.system", self._language), userData="system")
+        self._theme_combo.currentIndexChanged.connect(self._on_theme_combo_changed)
+        vl.addWidget(self._setting_row(
+            tr("settings.appearance.title", self._language),
+            self._theme_combo,
+            "Switches immediately between Light, Dark, and System (PC).",
+        ))
+
+        self._chk_notify = MacSwitch()
+        vl.addWidget(self._setting_row(
+            tr("settings.syspref.notifications", self._language),
+            self._chk_notify,
+            tr("settings.syspref.notifications.desc", self._language),
+        ))
+
+        self._default_export_dir = LineEdit()
+        self._default_export_dir.setFixedHeight(32)
+        self._default_export_dir.setMinimumWidth(180)
+        self._default_export_dir.setMaximumWidth(260)
+        self._default_export_dir.setPlaceholderText("Default exports folder")
+        self._default_export_dir.setReadOnly(True)
+        self._default_export_dir.setFocusPolicy(Qt.NoFocus)
+        self._default_export_dir.setCursor(Qt.PointingHandCursor)
+        self._style_input(self._default_export_dir)
+
+        def _browse_export_dir(_event):
+            start_path = self._default_export_dir.text() or os.path.expanduser("~")
+            path = QFileDialog.getExistingDirectory(self, "Select Export Directory", start_path)
+            if path:
+                self._default_export_dir.setText(path)
+
+        self._default_export_dir.mousePressEvent = _browse_export_dir
+        vl.addWidget(self._setting_row(
+            tr("settings.syspref.export_dir", self._language),
+            self._default_export_dir,
+            tr("settings.syspref.export_dir.desc", self._language),
+            responsive_stack=True,
+        ))
+
+    # ── Section 2: Search & Crawling ─────────────────────────────────────────
+
+    def _build_section_search(self, parent_vl: QVBoxLayout) -> None:
+        _, vl = self._section_card(
+            tr("settings.cat.search", self._language),
+            tr("settings.cat.search.desc", self._language),
+            parent_vl,
+            register_anchor=True,
+        )
+
         self._engine_combo = MacComboBox()
-        self._engine_combo.setFixedHeight(28)
-        self._engine_combo.setMinimumWidth(132)
-        self._engine_combo.addItem("Chromium (Bundled)", "chromium")
-        self._engine_combo.addItem("Google Chrome", "chrome")
-        self._engine_combo.addItem("Microsoft Edge", "msedge")
-        self._engine_combo.addItem("Apple Safari", "safari")
-        self._engine_combo.addItem("Mozilla Firefox", "firefox")
-        self._engine_combo.addItem("Brave Browser", "brave")
-        self._engine_combo.addItem("Arc Browser", "arc")
+        self._engine_combo.setFixedHeight(32)
+        self._engine_combo.setMinimumWidth(176)
+        for name, key in [
+            ("Chromium (Bundled)", "chromium"),
+            ("Google Chrome", "chrome"),
+            ("Microsoft Edge", "msedge"),
+            ("Apple Safari", "safari"),
+            ("Mozilla Firefox", "firefox"),
+            ("Brave Browser", "brave"),
+            ("Arc Browser", "arc"),
+        ]:
+            self._engine_combo.addItem(name, key)
         self._style_combo(self._engine_combo)
         self._engine_combo.currentIndexChanged.connect(self._on_engine_changed)
+        vl.addWidget(self._setting_row(
+            tr("settings.scraping.browser_engine", self._language),
+            self._engine_combo,
+            tr("settings.scraping.browser_engine.desc", self._language),
+        ))
 
-        self._chk_headless = MacSwitch()
-        self._chk_robots = MacSwitch()
-        self._chk_bypass_cache = MacSwitch()
-        self._chk_extract_social = MacSwitch()
         self._default_radius_combo = MacComboBox()
-        self._default_radius_combo.setFixedHeight(28)
-        self._default_radius_combo.setMinimumWidth(98)
+        self._default_radius_combo.setFixedHeight(32)
+        self._default_radius_combo.setMinimumWidth(120)
         for r_km in (0, 10, 20, 25, 50, 100, 200):
             self._default_radius_combo.addItem(f"{r_km} km", r_km)
         self._style_combo(self._default_radius_combo)
+        vl.addWidget(self._setting_row(
+            tr("settings.radius.title", self._language),
+            self._default_radius_combo,
+            tr("settings.radius.desc", self._language),
+        ))
 
-        b_rows = [
-            self._setting_row(tr("settings.scraping.browser_engine", self._language), self._engine_combo, tr("settings.scraping.browser_engine.desc", self._language), icon=FluentIcon.APPLICATION),
-            self._setting_row(tr("settings.headless.title", self._language), self._chk_headless, tr("settings.headless.desc", self._language), icon=FluentIcon.COMMAND_PROMPT),
-            self._setting_row(tr("settings.robots.title", self._language), self._chk_robots, tr("settings.robots.desc", self._language), icon=FluentIcon.ROBOT),
-            self._setting_row(tr("settings.bypass_cache.title", self._language), self._chk_bypass_cache, tr("settings.bypass_cache.desc", self._language), icon=FluentIcon.SYNC),
-            self._setting_row(tr("settings.social.title", self._language), self._chk_extract_social, tr("settings.social.desc", self._language), icon=FluentIcon.SHARE),
-            self._setting_row(tr("settings.radius.title", self._language), self._default_radius_combo, tr("settings.radius.desc", self._language), icon=FluentIcon.GLOBE),
-        ]
-        for idx, r_w in enumerate(b_rows):
-            if idx > 0:
-                b_vl.addWidget(self._hairline())
-            r_w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-            b_vl.addWidget(r_w, 1)
-        vl.addWidget(browser_grp, 3)
+        self._chk_headless = MacSwitch()
+        vl.addWidget(self._setting_row(tr("settings.headless.title", self._language), self._chk_headless, tr("settings.headless.desc", self._language)))
 
-        # Timing & Limits Strip
-        limits_grp, lim_vl = self._inset_group()
-        lim_vl.setContentsMargins(10, 7, 10, 8)
-        lim_vl.setSpacing(6)
-        lim_vl.addWidget(self._section_caption(tr("settings.limits.title", self._language), tr("settings.limits.desc", self._language)))
-        limits_hl = QHBoxLayout()
-        limits_hl.setSpacing(8)
+        self._chk_robots = MacSwitch()
+        vl.addWidget(self._setting_row(tr("settings.robots.title", self._language), self._chk_robots, tr("settings.robots.desc", self._language)))
+
+        self._chk_bypass_cache = MacSwitch()
+        vl.addWidget(self._setting_row(tr("settings.bypass_cache.title", self._language), self._chk_bypass_cache, tr("settings.bypass_cache.desc", self._language)))
+
+        self._chk_extract_social = MacSwitch()
+        vl.addWidget(self._setting_row(tr("settings.social.title", self._language), self._chk_extract_social, tr("settings.social.desc", self._language)))
+
+        vl.addWidget(self._sub_header(tr("settings.limits.title", self._language).capitalize(), tr("settings.limits.desc", self._language)))
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(12)
 
         self._delay_min = LineEdit()
         self._delay_max = LineEdit()
@@ -389,285 +917,308 @@ class SettingsPage(QWidget):
         iv = QDoubleValidator(5, 10000, 0, self); iv.setNotation(QDoubleValidator.StandardNotation)
         tv = QDoubleValidator(1, 300, 0, self); tv.setNotation(QDoubleValidator.StandardNotation)
         cv = QDoubleValidator(1, 20, 0, self); cv.setNotation(QDoubleValidator.StandardNotation)
-
         self._delay_min.setValidator(dv)
         self._delay_max.setValidator(dv)
         self._max_results.setValidator(iv)
         self._request_timeout.setValidator(tv)
         self._max_concurrent.setValidator(cv)
 
-        for lbl_text, w in [
-            (tr("settings.scraping.min", self._language), self._delay_min),
-            (tr("settings.scraping.max", self._language), self._delay_max),
-            (tr("settings.scraping.limit", self._language), self._max_results),
-            (tr("settings.limits.timeout", self._language), self._request_timeout),
-            (tr("settings.scraping.jobs", self._language), self._max_concurrent),
+        for row_i, col_i, lbl_txt, w in [
+            (0, 0, "Min delay (s)", self._delay_min),
+            (0, 1, "Max delay (s)", self._delay_max),
+            (0, 2, "Result limit", self._max_results),
+            (1, 0, "Timeout (s)", self._request_timeout),
+            (1, 1, "Concurrent jobs", self._max_concurrent),
         ]:
-            w.setFixedHeight(30)
-            w.setMinimumWidth(42)
+            w.setFixedHeight(32)
             self._style_input(w)
-            col = QVBoxLayout()
-            col.setSpacing(3)
-            lbl = QLabel(lbl_text)
-            lbl.setStyleSheet("color: #8E8E93; font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; background: transparent; border: none;")
-            col.addWidget(lbl)
-            col.addWidget(w)
-            limits_hl.addLayout(col)
+            grid.addLayout(self._field_col(lbl_txt, w), row_i, col_i)
+        vl.addLayout(grid)
 
-        lim_vl.addLayout(limits_hl)
-        vl.addWidget(limits_grp)
+        vl.addWidget(self._sub_header("Discovery & domain filters", "Subpages inspected for emails and domain inclusion/exclusion lists."))
+        self._discovery_paths_edit = TextEdit()
+        self._discovery_paths_edit.setPlaceholderText("impressum, kontakt, karriere, stellenangebote...")
+        self._style_input(self._discovery_paths_edit)
+        vl.addWidget(self._list_field(
+            tr("settings.discovery.paths", self._language),
+            tr("settings.discovery.paths.desc", self._language),
+            self._discovery_paths_edit,
+            height=68,
+        ))
 
-        # Proxy Group
-        proxy_grp, p_vl = self._inset_group()
+        dom_pair = QBoxLayout(QBoxLayout.LeftToRight)
+        dom_pair.setSpacing(14)
+        self._responsive_rows.append(dom_pair)
+
+        self._whitelist_edit = TextEdit()
+        self._whitelist_edit.setPlaceholderText(tr("settings.whitelist.placeholder", self._language))
+        self._style_input(self._whitelist_edit)
+        dom_pair.addWidget(self._list_field(
+            tr("settings.whitelist.title", self._language),
+            tr("settings.whitelist.desc", self._language),
+            self._whitelist_edit,
+            height=58,
+        ), 1)
+
+        self._blacklist_edit = TextEdit()
+        self._blacklist_edit.setPlaceholderText("indeed.de, stepstone.de, monster.de...")
+        self._style_input(self._blacklist_edit)
+        dom_pair.addWidget(self._list_field(
+            tr("settings.blacklist.title", self._language),
+            tr("settings.blacklist.desc", self._language),
+            self._blacklist_edit,
+            height=58,
+        ), 1)
+        vl.addLayout(dom_pair)
+
+        # Advanced Subsections (expanded, visually subdued)
+        adv_box = QFrame()
+        adv_box.setObjectName("SubduedSubBox")
+        Theme.bind(adv_box, lambda: f"QFrame#SubduedSubBox {{ background: {Theme.BG_INPUT_ALT}; border: 1px solid {Theme.BORDER_SUBTLE}; border-radius: 10px; }}")
+        adv_vl = QVBoxLayout(adv_box)
+        adv_vl.setContentsMargins(14, 12, 14, 12)
+        adv_vl.setSpacing(12)
+        adv_vl.addWidget(self._sub_header("Advanced network & identity", "Proxy routing and custom browser user-agent strings."))
+
         self._chk_proxy = MacSwitch()
         self._chk_proxy.toggled.connect(self._on_proxy_toggled)
-        p_vl.addWidget(self._setting_row(tr("settings.scraping.proxy", self._language), self._chk_proxy, tr("settings.scraping.proxy.desc", self._language), icon=FluentIcon.GLOBE))
+        adv_vl.addWidget(self._setting_row(tr("settings.scraping.proxy", self._language), self._chk_proxy, tr("settings.scraping.proxy.desc", self._language), subdued=True))
 
-        proxy_inputs = QHBoxLayout()
-        proxy_inputs.setContentsMargins(0, 2, 0, 6)
-        proxy_inputs.setSpacing(8)
+        proxy_pair = QBoxLayout(QBoxLayout.LeftToRight)
+        proxy_pair.setSpacing(12)
+        self._responsive_rows.append(proxy_pair)
         self._proxy_url = LineEdit()
-        self._proxy_url.setFixedHeight(30)
+        self._proxy_url.setFixedHeight(32)
         self._proxy_url.setPlaceholderText("http://user:pass@proxy.com")
         self._proxy_port = LineEdit()
-        self._proxy_port.setFixedHeight(30)
-        self._proxy_port.setFixedWidth(72)
+        self._proxy_port.setFixedHeight(32)
+        self._proxy_port.setMinimumWidth(88)
+        self._proxy_port.setMaximumWidth(120)
         self._proxy_port.setPlaceholderText("8080")
         self._style_input(self._proxy_url)
         self._style_input(self._proxy_port)
-        proxy_inputs.addWidget(self._proxy_url, 1)
-        proxy_inputs.addWidget(self._proxy_port)
-        p_vl.addLayout(proxy_inputs)
-        vl.addWidget(proxy_grp)
+        proxy_pair.addLayout(self._field_col("Proxy URL", self._proxy_url), 1)
+        proxy_pair.addLayout(self._field_col("Port", self._proxy_port), 0)
+        adv_vl.addLayout(proxy_pair)
 
-        # Domain Blacklist
-        bl_grp, bl_vl = self._inset_group()
-        bl_grp.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
-        bl_vl.setContentsMargins(10, 7, 10, 8)
-        bl_vl.setSpacing(5)
-        bl_vl.addWidget(self._section_caption(tr("settings.blacklist.title", self._language), tr("settings.blacklist.desc", self._language)))
-        self._blacklist_edit = TextEdit()
-        self._blacklist_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        self._blacklist_edit.setMinimumHeight(38)
-        self._blacklist_edit.setMaximumHeight(54)
-        self._blacklist_edit.setPlaceholderText("indeed.de, stepstone.de, monster.de...")
-        self._style_input(self._blacklist_edit)
-        bl_vl.addWidget(self._blacklist_edit)
-        vl.addWidget(bl_grp)
-
-        # User Agents Pool
-        ua_grp, ua_vl = self._inset_group()
-        ua_vl.setContentsMargins(10, 7, 10, 8)
-        ua_vl.setSpacing(5)
-        ua_hdr = QHBoxLayout()
-        ua_hdr.setSpacing(8)
-        ua_hdr.addWidget(self._section_caption(tr("settings.user_agents.title", self._language), tr("settings.ua.desc", self._language)))
-        self._ua_count_lbl = QLabel(tr("settings.ua.agents_count", self._language).format(count=0))
-        self._ua_count_lbl.setStyleSheet("color: #636366; font-family: 'SF Mono', monospace; font-size: 10px; font-weight: 600; background: transparent; border: none;")
-        ua_hdr.addWidget(self._ua_count_lbl)
-        ua_hdr.addStretch()
-        ua_vl.addLayout(ua_hdr)
-
+        self._ua_count_lbl = QLabel("0 agents")
+        Theme.bind(self._ua_count_lbl, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'SF Mono', monospace; font-size: 11px; background: transparent; border: none;")
         self._user_agents = TextEdit()
-        self._user_agents.setMinimumHeight(44)
-        self._user_agents.setMaximumHeight(118)
         self._style_input(self._user_agents)
-        ua_vl.addWidget(self._user_agents, 1)
-        vl.addWidget(ua_grp, 1)
+        adv_vl.addWidget(self._list_field(
+            tr("settings.user_agents.title", self._language),
+            tr("settings.ua.desc", self._language),
+            self._user_agents,
+            height=82,
+        ))
+        adv_vl.addWidget(self._ua_count_lbl)
+        vl.addWidget(adv_box)
 
-        return container
+    # ── Section 3: Email Delivery ────────────────────────────────────────────
 
-    # ── Column 2: Email Discovery, SMTP & Preferences ────────────────────────
+    def _build_section_email(self, parent_vl: QVBoxLayout) -> None:
+        _, vl = self._section_card(
+            tr("settings.cat.email", self._language),
+            tr("settings.cat.email.desc", self._language),
+            parent_vl,
+            register_anchor=True,
+        )
 
-    def _build_discovery_col(self) -> QWidget:
-        container = QWidget()
-        container.setStyleSheet("background: transparent;")
-        vl = QVBoxLayout(container)
-        vl.setContentsMargins(0, 0, 0, 0)
-        vl.setSpacing(8)
+        r1 = QBoxLayout(QBoxLayout.LeftToRight)
+        r1.setSpacing(12)
+        self._responsive_rows.append(r1)
+        self._smtp_host_cfg = LineEdit(); self._smtp_host_cfg.setFixedHeight(32); self._smtp_host_cfg.setPlaceholderText("smtp.gmail.com")
+        self._smtp_port_cfg = LineEdit(); self._smtp_port_cfg.setFixedHeight(32); self._smtp_port_cfg.setMinimumWidth(88); self._smtp_port_cfg.setMaximumWidth(120); self._smtp_port_cfg.setPlaceholderText("587")
+        self._style_input(self._smtp_host_cfg); self._style_input(self._smtp_port_cfg)
+        r1.addLayout(self._field_col("SMTP host", self._smtp_host_cfg), 1)
+        r1.addLayout(self._field_col("Port", self._smtp_port_cfg), 0)
+        vl.addLayout(r1)
 
-        # Discovery Toggles
-        disc_grp, d_vl = self._inset_group()
-        self._chk_scrape_emails = MacSwitch()
-        d_vl.addWidget(self._setting_row(tr("settings.discovery.deep_scan", self._language), self._chk_scrape_emails, tr("settings.discovery.deep_scan.desc", self._language), icon=FluentIcon.SEARCH))
-        d_vl.addWidget(self._hairline())
+        r2 = QBoxLayout(QBoxLayout.LeftToRight)
+        r2.setSpacing(12)
+        self._responsive_rows.append(r2)
+        self._email_from_name = LineEdit(); self._email_from_name.setFixedHeight(32); self._email_from_name.setPlaceholderText("Your Full Name")
+        self._email_reply_to = LineEdit(); self._email_reply_to.setFixedHeight(32); self._email_reply_to.setPlaceholderText("you@example.com")
+        self._style_input(self._email_from_name); self._style_input(self._email_reply_to)
+        r2.addLayout(self._field_col("Sender name", self._email_from_name), 1)
+        r2.addLayout(self._field_col("Reply-to address", self._email_reply_to), 1)
+        vl.addLayout(r2)
 
-        self._chk_debug_screenshots = MacSwitch()
-        self._debug_out_frame = self._setting_row(tr("settings.discovery.debug_output", self._language), self._chk_debug_screenshots, tr("settings.discovery.debug_output.desc", self._language), icon=FluentIcon.DEVELOPER_TOOLS)
-        d_vl.addWidget(self._debug_out_frame)
-        vl.addWidget(disc_grp)
-
-        # Discovery Paths + Domain Whitelist
-        paths_grp, p_vl = self._inset_group()
-        p_vl.setContentsMargins(10, 6, 10, 6)
-        p_vl.setSpacing(4)
-        p_vl.addWidget(self._section_caption(tr("settings.discovery.paths", self._language), tr("settings.discovery.paths.desc", self._language)))
-        self._discovery_paths_edit = TextEdit()
-        self._discovery_paths_edit.setMinimumHeight(34)
-        self._discovery_paths_edit.setMaximumHeight(74)
-        self._discovery_paths_edit.setPlaceholderText("impressum, kontakt, karriere, stellenangebote...")
-        self._style_input(self._discovery_paths_edit)
-        p_vl.addWidget(self._discovery_paths_edit, 1)
-        vl.addWidget(paths_grp, 1)
-
-        wl_grp, wl_vl = self._inset_group()
-        wl_vl.setContentsMargins(10, 6, 10, 6)
-        wl_vl.setSpacing(4)
-        wl_vl.addWidget(self._section_caption(tr("settings.whitelist.title", self._language), tr("settings.whitelist.desc", self._language)))
-        self._whitelist_edit = TextEdit()
-        self._whitelist_edit.setMinimumHeight(34)
-        self._whitelist_edit.setMaximumHeight(68)
-        self._whitelist_edit.setPlaceholderText(tr("settings.whitelist.placeholder", self._language))
-        self._style_input(self._whitelist_edit)
-        wl_vl.addWidget(self._whitelist_edit, 1)
-        vl.addWidget(wl_grp, 1)
-
-        # SMTP & Sending Defaults
-        smtp_grp, s_vl = self._inset_group()
-        s_vl.setContentsMargins(10, 6, 10, 6)
-        s_vl.setSpacing(5)
-        s_vl.addWidget(self._section_caption(tr("settings.email.smtp", self._language), tr("settings.smtp.desc", self._language)))
-
-        smtp_row = QHBoxLayout()
-        smtp_row.setSpacing(8)
-        self._smtp_host_cfg = LineEdit()
-        self._smtp_host_cfg.setFixedHeight(28)
-        self._smtp_host_cfg.setPlaceholderText("smtp.gmail.com")
-        self._smtp_port_cfg = LineEdit()
-        self._smtp_port_cfg.setFixedHeight(28)
-        self._smtp_port_cfg.setFixedWidth(68)
-        self._smtp_port_cfg.setPlaceholderText("587")
-        self._style_input(self._smtp_host_cfg)
-        self._style_input(self._smtp_port_cfg)
-        for lbl_txt, w, stretch in [(tr("settings.smtp.host", self._language), self._smtp_host_cfg, 1), (tr("settings.smtp.port", self._language), self._smtp_port_cfg, 0)]:
-            col = QVBoxLayout()
-            col.setSpacing(2)
-            lbl = QLabel(lbl_txt)
-            lbl.setStyleSheet("color: #8E8E93; font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; background: transparent; border: none;")
-            col.addWidget(lbl)
-            col.addWidget(w)
-            smtp_row.addLayout(col, stretch)
-        s_vl.addLayout(smtp_row)
-
-        sender_row = QHBoxLayout()
-        sender_row.setSpacing(8)
-        self._email_from_name = LineEdit()
-        self._email_from_name.setFixedHeight(28)
-        self._email_from_name.setPlaceholderText("Sender name")
-        self._email_reply_to = LineEdit()
-        self._email_reply_to.setFixedHeight(28)
-        self._email_reply_to.setPlaceholderText("reply@domain.com")
-        self._style_input(self._email_from_name)
-        self._style_input(self._email_reply_to)
-        for lbl_txt, w, st in [(tr("settings.smtp.from_name", self._language), self._email_from_name, 2), (tr("settings.smtp.reply_to", self._language), self._email_reply_to, 3)]:
-            col = QVBoxLayout()
-            col.setSpacing(2)
-            lbl = QLabel(lbl_txt)
-            lbl.setStyleSheet("color: #8E8E93; font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; background: transparent; border: none;")
-            col.addWidget(lbl)
-            col.addWidget(w)
-            sender_row.addLayout(col, st)
-        s_vl.addLayout(sender_row)
-
-        rot_row = QHBoxLayout()
-        rot_row.setSpacing(8)
-        self._rotation_mode_combo = MacComboBox()
-        self._rotation_mode_combo.setFixedHeight(28)
-        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_pairs", self._language), "pairs")
-        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_single", self._language), "single")
-        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_batch5", self._language), "batch5")
-        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_none", self._language), "none")
+        r3 = QBoxLayout(QBoxLayout.LeftToRight)
+        r3.setSpacing(12)
+        self._responsive_rows.append(r3)
+        self._rotation_mode_combo = MacComboBox(); self._rotation_mode_combo.setFixedHeight(32)
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot.pairs", self._language), "pairs")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot.sequential", self._language), "sequential")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot.single", self._language), "single")
         self._style_combo(self._rotation_mode_combo)
-
-        self._rotation_interval = LineEdit()
-        self._rotation_interval.setFixedHeight(28)
-        self._rotation_interval.setFixedWidth(68)
-        self._rotation_interval.setValidator(QDoubleValidator(1, 600, 0, self))
+        self._rotation_interval = LineEdit(); self._rotation_interval.setFixedHeight(32); self._rotation_interval.setMinimumWidth(88); self._rotation_interval.setMaximumWidth(120); self._rotation_interval.setPlaceholderText("35")
+        rot_v = QDoubleValidator(5, 3600, 0, self); rot_v.setNotation(QDoubleValidator.StandardNotation)
+        self._rotation_interval.setValidator(rot_v)
         self._style_input(self._rotation_interval)
-
-        for lbl_txt, w, stretch in [(tr("settings.smtp.rotation", self._language), self._rotation_mode_combo, 1), (tr("settings.smtp.delay", self._language), self._rotation_interval, 0)]:
-            col = QVBoxLayout()
-            col.setSpacing(2)
-            lbl = QLabel(lbl_txt)
-            lbl.setStyleSheet("color: #8E8E93; font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; background: transparent; border: none;")
-            col.addWidget(lbl)
-            col.addWidget(w)
-            rot_row.addLayout(col, stretch)
-        s_vl.addLayout(rot_row)
+        r3.addLayout(self._field_col("Sender rotation", self._rotation_mode_combo), 1)
+        r3.addLayout(self._field_col("Delay (s)", self._rotation_interval), 0)
+        vl.addLayout(r3)
 
         self._chk_smtp_auth = MacSwitch()
-        s_vl.addWidget(self._hairline())
-        s_vl.addWidget(self._setting_row(tr("settings.smtp.auth.title", self._language), self._chk_smtp_auth, tr("settings.smtp.auth.desc", self._language), icon=FluentIcon.CERTIFICATE))
+        vl.addWidget(self._setting_row(tr("settings.smtp.auth", self._language), self._chk_smtp_auth, tr("settings.smtp.auth.desc", self._language)))
 
         self._chk_smtp_tls = MacSwitch()
-        s_vl.addWidget(self._hairline())
-        s_vl.addWidget(self._setting_row(tr("settings.smtp.tls.title", self._language), self._chk_smtp_tls, tr("settings.smtp.tls.desc", self._language), icon=FluentIcon.MAIL))
-        vl.addWidget(smtp_grp)
+        vl.addWidget(self._setting_row(tr("settings.smtp.starttls", self._language), self._chk_smtp_tls, tr("settings.smtp.starttls.desc", self._language)))
 
-        # Preferences (compact 3 rows)
-        pref_grp, pr_vl = self._inset_group()
-        self._language_combo = MacComboBox()
-        self._language_combo.setFixedHeight(28)
-        self._language_combo.setMinimumWidth(118)
-        self._style_combo(self._language_combo)
-        for code, label in SUPPORTED_LANGUAGES.items():
-            self._language_combo.addItem(label, userData=code)
-        pr_vl.addWidget(self._setting_row(tr("settings.language.title", self._language), self._language_combo, tr("settings.language.desc", self._language), icon=FluentIcon.LANGUAGE))
-        pr_vl.addWidget(self._hairline())
+        # Deep scan & debug output (visually secondary)
+        sec_box = QFrame()
+        sec_box.setObjectName("EmailSecondaryBox")
+        Theme.bind(sec_box, lambda: f"QFrame#EmailSecondaryBox {{ background: {Theme.BG_INPUT_ALT}; border: 1px solid {Theme.BORDER_SUBTLE}; border-radius: 10px; }}")
+        s_vl = QVBoxLayout(sec_box)
+        s_vl.setContentsMargins(14, 12, 14, 12)
+        s_vl.setSpacing(12)
+        s_vl.addWidget(self._sub_header("Email discovery & diagnostics", "Secondary scraping behavior for contact enrichment and error capture."))
 
-        self._chk_notify = MacSwitch()
-        pr_vl.addWidget(self._setting_row(tr("settings.syspref.notifications", self._language), self._chk_notify, tr("settings.syspref.notifications.desc", self._language), icon=FluentIcon.RINGER))
-        pr_vl.addWidget(self._hairline())
+        self._chk_scrape_emails = MacSwitch()
+        s_vl.addWidget(self._setting_row(tr("settings.discovery.deep_scan", self._language), self._chk_scrape_emails, tr("settings.discovery.deep_scan.desc", self._language), subdued=True))
 
-        self._default_export_dir = LineEdit()
-        self._default_export_dir.setFixedHeight(28)
-        self._default_export_dir.setMinimumWidth(96)
-        self._default_export_dir.setMaximumWidth(150)
-        self._default_export_dir.setPlaceholderText("Browse...")
-        self._default_export_dir.setReadOnly(True)
-        self._default_export_dir.setFocusPolicy(Qt.NoFocus)
-        self._default_export_dir.setCursor(Qt.PointingHandCursor)
-        self._style_input(self._default_export_dir)
+        self._chk_debug_screenshots = MacSwitch()
+        self._debug_out_frame = self._setting_row(tr("settings.discovery.debug_output", self._language), self._chk_debug_screenshots, tr("settings.discovery.debug_output.desc", self._language), subdued=True)
+        s_vl.addWidget(self._debug_out_frame)
+        vl.addWidget(sec_box)
 
-        def _browse_export_dir(event):
-            from PySide6.QtWidgets import QFileDialog
-            start_path = self._default_export_dir.text() or os.path.expanduser("~")
-            path = QFileDialog.getExistingDirectory(self, "Select Export Directory", start_path)
+    # ── Section 4: Data & Backup ─────────────────────────────────────────────
+
+    def _build_section_data(self, parent_vl: QVBoxLayout) -> None:
+        _, vl = self._section_card(
+            tr("settings.cat.data", self._language),
+            tr("settings.cat.data.desc", self._language),
+            parent_vl,
+            register_anchor=True,
+        )
+
+        self._chk_backup = MacSwitch()
+        vl.addWidget(self._setting_row(tr("settings.protection.auto_backup", self._language), self._chk_backup, tr("settings.protection.auto_backup.desc", self._language)))
+
+        self._backup_dir = LineEdit()
+        self._backup_dir.setFixedHeight(32)
+        self._backup_dir.setMinimumWidth(180)
+        self._backup_dir.setMaximumWidth(260)
+        self._backup_dir.setPlaceholderText("Default backup folder")
+        self._backup_dir.setReadOnly(True)
+        self._backup_dir.setFocusPolicy(Qt.NoFocus)
+        self._backup_dir.setCursor(Qt.PointingHandCursor)
+        self._style_input(self._backup_dir)
+
+        def _browse_backup_dir(_event):
+            start_path = self._backup_dir.text() or os.path.expanduser("~")
+            path = QFileDialog.getExistingDirectory(self, "Select Backup Directory", start_path)
             if path:
-                self._default_export_dir.setText(path)
+                self._backup_dir.setText(path)
 
-        self._default_export_dir.mousePressEvent = _browse_export_dir
-        pr_vl.addWidget(self._setting_row(tr("settings.syspref.export_dir", self._language), self._default_export_dir, tr("settings.syspref.export_dir.desc", self._language), icon=FluentIcon.FOLDER))
-        vl.addWidget(pref_grp)
+        self._backup_dir.mousePressEvent = _browse_backup_dir
+        vl.addWidget(self._setting_row(tr("settings.protection.backup_location", self._language), self._backup_dir, tr("settings.protection.backup_location.desc", self._language), responsive_stack=True))
 
-        return container
+        # Download & Restore Backup row
+        ba_wrap = QWidget(); ba_wrap.setStyleSheet("background: transparent;")
+        ba_hl = QHBoxLayout(ba_wrap); ba_hl.setContentsMargins(0, 0, 0, 0); ba_hl.setSpacing(8)
+        self._download_backup_btn = _QPBtn(tr("settings.backup.download", self._language))
+        self._style_secondary_btn(self._download_backup_btn, height=34)
+        self._download_backup_btn.clicked.connect(self._download_backup)
+        self._restore_backup_btn = _QPBtn(tr("settings.backup.restore", self._language))
+        self._style_secondary_btn(self._restore_backup_btn, height=34)
+        self._restore_backup_btn.clicked.connect(self._restore_backup)
+        ba_hl.addWidget(self._download_backup_btn)
+        ba_hl.addWidget(self._restore_backup_btn)
+        vl.addWidget(self._setting_row("Backup archive", ba_wrap, tr("settings.backup.download.desc", self._language), responsive_stack=True))
 
-    # ── Column 3: Environment, Backups, Updates, License & Data ──────────────
+        self._chk_security_enabled = MacSwitch()
+        self._chk_security_enabled.toggled.connect(self._on_security_toggled)
+        vl.addWidget(self._setting_row(tr("settings.pin.title", self._language), self._chk_security_enabled, tr("settings.pin.desc", self._language)))
 
-    def _build_system_col(self) -> QWidget:
-        container = QWidget()
-        container.setStyleSheet("background: transparent;")
-        vl = QVBoxLayout(container)
-        vl.setContentsMargins(0, 0, 0, 0)
-        vl.setSpacing(10)
+        self._chk_auto_update = MacSwitch()
+        vl.addWidget(self._setting_row(tr("settings.autoupdate.title", self._language), self._chk_auto_update, tr("settings.autoupdate.desc", self._language)))
 
-        # Environment Summary Inset (expands to keep cards & Wipe Data anchored above Save)
-        env_grp, e_vl = self._inset_group()
-        e_vl.setContentsMargins(12, 7, 12, 7)
-        e_vl.setSpacing(2)
-        e_vl.addWidget(self._section_caption(tr("settings.env.title", self._language)))
+        self._check_update_btn = _QPBtn(tr("settings.update.button", self._language).capitalize())
+        self._check_update_btn.clicked.connect(self._trigger_update_check)
+        update_box, self._update_card_title, self._update_card_desc = self._semantic_action_card(
+            "UpdateCard",
+            FluentIcon.UPDATE,
+            "info",
+            tr("settings.update.title", self._language).capitalize(),
+            tr("settings.update.desc", self._language),
+            [(self._check_update_btn, "primary")],
+        )
+        vl.addWidget(update_box)
 
-        def _kv_row(key: str, val: str, color: str = "#E5E5EA") -> tuple[QWidget, QLabel]:
+        # Clean cache (Caution amber semantic card)
+        self._clean_cache_btn = _QPBtn("Clean cache")
+        self._clean_cache_btn.clicked.connect(self._clear_cached_appdata)
+        caution_box, _, _ = self._semantic_action_card(
+            "CacheCautionBox",
+            FluentIcon.SYNC,
+            "warning",
+            "Clean cached AppData",
+            tr("settings.appdata.desc", self._language),
+            [(self._clean_cache_btn, "primary")],
+        )
+        vl.addWidget(caution_box)
+
+    # ── Section 5: Advanced & System ─────────────────────────────────────────
+
+    def _build_section_advanced(self, parent_vl: QVBoxLayout) -> None:
+        _, vl = self._section_card(
+            tr("settings.cat.advanced", self._language),
+            tr("settings.cat.advanced.desc", self._language),
+            parent_vl,
+            subdued=True,
+            register_anchor=True,
+        )
+
+        # License card (unified green semantic card)
+        self._btn_deactivate_card4 = _QPBtn(tr("settings.button.reset_trial", self._language).capitalize())
+        self._btn_deactivate_card4.clicked.connect(self._reset_to_trial)
+
+        self._btn_activate_card4 = _QPBtn(tr("settings.button.activate", self._language).capitalize())
+        self._btn_activate_card4.clicked.connect(self._open_activation)
+
+        lic_card, self._lic_title_lbl, self._lic_desc_card4 = self._semantic_action_card(
+            "LicCard",
+            FluentIcon.CERTIFICATE,
+            "success",
+            tr("settings.license.title", self._language),
+            "Loading...",
+            [(self._btn_deactivate_card4, "secondary"), (self._btn_activate_card4, "primary")],
+        )
+        self._lic_card = lic_card
+        Theme.bind(lic_card, lambda: (self._update_license_display() if hasattr(self, "_btn_activate_card4") else None))
+        vl.addWidget(lic_card)
+
+        self._log_level_combo = MacComboBox()
+        self._log_level_combo.setFixedHeight(32)
+        self._log_level_combo.setMinimumWidth(140)
+        for lvl_code, lvl_lbl in [("INFO", "INFO"), ("WARNING", "WARNING"), ("DEBUG", "DEBUG")]:
+            self._log_level_combo.addItem(lvl_lbl, lvl_code)
+        self._style_combo(self._log_level_combo)
+        vl.addWidget(self._setting_row(tr("settings.log_level.title", self._language), self._log_level_combo, tr("settings.log_level.desc", self._language), subdued=True))
+
+        vl.addWidget(self._sub_header(tr("settings.env.title", self._language).capitalize(), "Read-only file paths and runtime identifiers."))
+
+        def _def_row(key: str, val: str, role: str = "default") -> tuple[QWidget, QLabel]:
             w = QWidget()
             w.setStyleSheet("background: transparent;")
             hl = QHBoxLayout(w)
-            hl.setContentsMargins(0, 1, 0, 1)
+            hl.setContentsMargins(0, 3, 0, 3)
+            hl.setSpacing(12)
             k = QLabel(key)
-            k.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600;")
+            k.setMinimumWidth(140)
+            Theme.bind(k, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
             v = QLabel(val)
-            v.setStyleSheet(f"color: {color}; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 500;")
+            v.setTextInteractionFlags(Qt.TextSelectableByMouse)
+
+            def _val_style():
+                c = Theme.SUCCESS if role == "success" else (Theme.WARNING if role == "warn" else Theme.TEXT_SECONDARY)
+                return f"color: {c}; font-family: 'SF Mono', 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 500; background: transparent; border: none;"
+
+            Theme.bind(v, _val_style)
             hl.addWidget(k)
-            hl.addStretch()
+            hl.addStretch(1)
             hl.addWidget(v)
             return w, v
 
@@ -678,232 +1229,70 @@ class SettingsPage(QWidget):
         db_bytes = os.path.getsize(db_path) if os.path.exists(db_path) else 0
         db_size_str = f"{db_bytes / (1024 * 1024):.1f} MB" if db_bytes >= 1024 * 1024 else f"{max(1, db_bytes // 1024) if db_bytes > 0 else 0} KB"
 
-        r_ver, _ = _kv_row(tr("settings.env.version", self._language), f"v{APP_VERSION} (Build {APP_BUILD})")
-        r_brw, self._env_browser_lbl = _kv_row(
-            tr("settings.env.browser", self._language),
-            tr("settings.env.browser_ready", self._language) if is_chromium_installed() else tr("settings.env.browser_missing", self._language),
-            "#30D158" if is_chromium_installed() else "#FF9F0A",
-        )
-        r_leads, self._env_leads_lbl = _kv_row(tr("settings.env.leads", self._language), tr("settings.env.records", self._language).format(count=leads_count))
-        r_dbsize, self._env_dbsize_lbl = _kv_row(tr("settings.env.db_size", self._language), db_size_str)
-        r_cfg, _ = _kv_row(tr("settings.env.config_dir", self._language), cfg_short)
-        r_db, _ = _kv_row(tr("settings.env.db_file", self._language), db_short)
-        r_mid, _ = _kv_row(tr("settings.env.machine_id", self._language), LicenseManager.get_machine_id())
+        rows = [
+            _def_row(tr("settings.env.version", self._language), f"v{APP_VERSION} (Build {APP_BUILD})"),
+            _def_row(
+                tr("settings.env.browser", self._language),
+                tr("settings.env.browser_ready", self._language) if is_chromium_installed() else tr("settings.env.browser_missing", self._language),
+                "success" if is_chromium_installed() else "warn",
+            ),
+            _def_row(tr("settings.env.leads", self._language), tr("settings.env.records", self._language).format(count=leads_count)),
+            _def_row(tr("settings.env.db_size", self._language), db_size_str),
+            _def_row(tr("settings.env.config_dir", self._language), cfg_short),
+            _def_row(tr("settings.env.db_file", self._language), db_short),
+            _def_row(tr("settings.env.machine_id", self._language), LicenseManager.get_machine_id()),
+        ]
+        _, self._env_browser_lbl = rows[1]
+        _, self._env_leads_lbl = rows[2]
+        _, self._env_dbsize_lbl = rows[3]
 
-        for idx, row_w in enumerate([r_ver, r_brw, r_leads, r_dbsize, r_cfg, r_db, r_mid]):
+        env_wrap = QVBoxLayout()
+        env_wrap.setSpacing(4)
+        for idx, (row_w, _) in enumerate(rows):
             if idx > 0:
-                e_vl.addWidget(self._hairline())
-            e_vl.addWidget(row_w, 1)
-        vl.addWidget(env_grp, 1)
+                env_wrap.addWidget(self._hairline())
+            env_wrap.addWidget(row_w)
+        vl.addLayout(env_wrap)
 
-        # Backups, Updates & Security Toggles
-        sync_grp, sec_vl = self._inset_group()
-        sec_vl.setContentsMargins(12, 6, 12, 5)
-        sec_vl.addWidget(self._section_caption(tr("settings.protection.section", self._language)))
-        self._chk_backup = MacSwitch()
-        sec_vl.addWidget(self._setting_row(tr("settings.protection.auto_backup", self._language), self._chk_backup, tr("settings.protection.auto_backup.desc", self._language), icon=FluentIcon.SAVE))
-        sec_vl.addWidget(self._hairline())
+    # ── Section 6: Danger Zone ───────────────────────────────────────────────
 
-        self._backup_dir = LineEdit()
-        self._backup_dir.setFixedHeight(28)
-        self._backup_dir.setMinimumWidth(96)
-        self._backup_dir.setMaximumWidth(150)
-        self._backup_dir.setPlaceholderText("Browse...")
-        self._backup_dir.setReadOnly(True)
-        self._backup_dir.setFocusPolicy(Qt.NoFocus)
-        self._backup_dir.setCursor(Qt.PointingHandCursor)
-        self._style_input(self._backup_dir)
+    def _build_section_danger(self, parent_vl: QVBoxLayout) -> None:
+        wrap = QWidget()
+        wrap.setStyleSheet("background: transparent;")
+        outer = QVBoxLayout(wrap)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(10)
 
-        def _browse_backup_dir(event):
-            from PySide6.QtWidgets import QFileDialog
-            start_path = self._backup_dir.text() or os.path.expanduser("~")
-            path = QFileDialog.getExistingDirectory(self, "Select Backup Directory", start_path)
-            if path:
-                self._backup_dir.setText(path)
+        hdr = QVBoxLayout()
+        hdr.setContentsMargins(2, 0, 2, 0)
+        hdr.setSpacing(3)
+        t_lbl = QLabel(tr("settings.danger.title", self._language))
+        Theme.bind(t_lbl, lambda: (
+            f"color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif; "
+            "font-size: 15.5px; font-weight: 600; background: transparent; border: none;"
+        ))
+        hdr.addWidget(t_lbl)
+        d_lbl = QLabel("Irreversible actions are isolated here from normal preferences.")
+        d_lbl.setWordWrap(True)
+        Theme.bind(d_lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            "font-size: 12px; font-weight: 400; background: transparent; border: none;"
+        ))
+        hdr.addWidget(d_lbl)
+        outer.addLayout(hdr)
 
-        self._backup_dir.mousePressEvent = _browse_backup_dir
-        sec_vl.addWidget(self._setting_row(tr("settings.protection.backup_location", self._language), self._backup_dir, tr("settings.protection.backup_location.desc", self._language), icon=FluentIcon.FOLDER))
-        sec_vl.addWidget(self._hairline())
-
-        self._chk_auto_update = MacSwitch()
-        sec_vl.addWidget(self._setting_row(tr("settings.autoupdate.title", self._language), self._chk_auto_update, tr("settings.autoupdate.desc", self._language), icon=FluentIcon.UPDATE))
-        sec_vl.addWidget(self._hairline())
-
-        self._chk_security_enabled = MacSwitch()
-        self._chk_security_enabled.toggled.connect(self._on_security_toggled)
-        sec_vl.addWidget(self._setting_row(tr("settings.pin.title", self._language), self._chk_security_enabled, tr("settings.pin.desc", self._language), icon=FluentIcon.CERTIFICATE))
-        sec_vl.addWidget(self._hairline())
-
-        self._log_level_combo = MacComboBox()
-        self._log_level_combo.setFixedHeight(28)
-        self._log_level_combo.setMinimumWidth(112)
-        for lvl_code, lvl_lbl in [("INFO", "INFO"), ("WARNING", "WARNING"), ("DEBUG", "DEBUG")]:
-            self._log_level_combo.addItem(lvl_lbl, lvl_code)
-        self._style_combo(self._log_level_combo)
-        sec_vl.addWidget(self._setting_row(tr("settings.log_level.title", self._language), self._log_level_combo, tr("settings.log_level.desc", self._language), icon=FluentIcon.DEVELOPER_TOOLS))
-        vl.addWidget(sync_grp)
-
-        # Update Card
-        update_card, self._update_card_title, self._update_card_desc, self._check_update_btn = self._action_banner(
-            "UpdateCard",
-            FluentIcon.UPDATE,
-            "#0A84FF",
-            "rgba(10, 132, 255, 0.05)",
-            "rgba(10, 132, 255, 0.14)",
-            "#0A2540",
-            "#0D3060",
-            tr("settings.update.title", self._language),
-            tr("settings.update.desc", self._language),
-            tr("settings.update.button", self._language),
-        )
-        self._check_update_btn_default_style = self._check_update_btn.styleSheet()
-        self._check_update_btn.clicked.connect(self._trigger_update_check)
-        vl.addWidget(update_card)
-
-        # Product License Card
-        lic_card = QFrame()
-        lic_card.setObjectName("LicCard")
-        lic_card.setStyleSheet(
-            "QFrame#LicCard { background: rgba(48, 209, 88, 0.05); "
-            "border: 1px solid rgba(48, 209, 88, 0.14); border-radius: 10px; }"
-        )
-        lic_hl = QHBoxLayout(lic_card)
-        lic_hl.setContentsMargins(12, 9, 12, 9)
-        lic_hl.setSpacing(10)
-
-        l_ic = IconWidget(FluentIcon.CERTIFICATE.icon(color=QColor("#30D158")))
-        l_ic.setFixedSize(16, 16)
-        lic_hl.addWidget(l_ic)
-
-        lic_lt = QVBoxLayout()
-        lic_lt.setContentsMargins(0, 0, 0, 0)
-        lic_lt.setSpacing(1)
-        lic_lt.setAlignment(Qt.AlignVCenter)
-        lic_lbl = QLabel(tr("settings.license.title", self._language).upper())
-        lic_lbl.setStyleSheet("color: rgba(48, 209, 88, 0.95); font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.9px; background: transparent; border: none;")
-        self._lic_desc_card4 = QLabel(tr("Loading...", self._language))
-        self._lic_desc_card4.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 10.5px; background: transparent; border: none;")
-        self._lic_desc_card4.setWordWrap(True)
-        lic_lt.addWidget(lic_lbl)
-        lic_lt.addWidget(self._lic_desc_card4)
-        lic_hl.addLayout(lic_lt, 1)
-
-        self._btn_deactivate_card4 = _QPBtn(tr("settings.button.reset_trial", self._language).upper())
-        self._btn_deactivate_card4.setFixedHeight(32)
-        self._btn_deactivate_card4.setMinimumWidth(116)
-        self._btn_deactivate_card4.setCursor(Qt.PointingHandCursor)
-        self._btn_deactivate_card4.setStyleSheet("""
-            QPushButton {
-                background-color: #2C2C2E; border: none; border-radius: 8px;
-                color: #AEAEB2; font-family: 'PT Root UI', sans-serif; font-size: 10.5px;
-                font-weight: 700; letter-spacing: 1px; padding: 0 12px;
-            }
-            QPushButton:hover { background-color: #3A3A3C; color: #FFFFFF; }
-        """)
-        self._btn_deactivate_card4.setStyle(QStyleFactory.create("Fusion"))
-        self._btn_deactivate_card4.clicked.connect(self._reset_to_trial)
-        lic_hl.addWidget(self._btn_deactivate_card4)
-
-        self._btn_activate_card4 = _QPBtn(tr("settings.button.activate", self._language).upper())
-        self._btn_activate_card4.setFixedHeight(32)
-        self._btn_activate_card4.setMinimumWidth(116)
-        self._btn_activate_card4.setCursor(Qt.PointingHandCursor)
-        self._btn_activate_card4.setStyleSheet("""
-            QPushButton {
-                background-color: #0F3A20; border: none; border-radius: 8px;
-                color: #30D158; font-family: 'PT Root UI', sans-serif; font-size: 10.5px;
-                font-weight: 700; letter-spacing: 1px; padding: 0 12px;
-            }
-            QPushButton:hover { background-color: #144C2A; color: #4CD964; }
-        """)
-        self._btn_activate_card4.setStyle(QStyleFactory.create("Fusion"))
-        self._btn_activate_card4.clicked.connect(self._open_activation)
-        lic_hl.addWidget(self._btn_activate_card4)
-        vl.addWidget(lic_card)
-
-        # Cache Cleanup Card
-        cache_card, _, _, self._clean_cache_btn = self._action_banner(
-            "CacheCard",
-            FluentIcon.SYNC,
-            "#FFB340",
-            "rgba(255, 159, 10, 0.05)",
-            "rgba(255, 159, 10, 0.14)",
-            "#3A2A12",
-            "#483419",
-            tr("settings.appdata.title", self._language),
-            tr("settings.appdata.desc", self._language),
-            tr("settings.button.clean_cache", self._language),
-        )
-        self._clean_cache_btn.clicked.connect(self._clear_cached_appdata)
-        vl.addWidget(cache_card)
-
-        # Danger Zone Card
-        danger_card, _, _, self._clear_btn = self._action_banner(
-            "DangerCard",
-            FluentIcon.INFO,
-            "#FF453A",
-            "rgba(255, 69, 58, 0.05)",
-            "rgba(255, 69, 58, 0.14)",
-            "#3C1A1A",
-            "#4A2020",
-            tr("settings.db.title", self._language),
-            tr("settings.db.desc", self._language),
-            tr("settings.button.wipe", self._language),
-        )
+        self._clear_btn = _QPBtn("Wipe data")
         self._clear_btn.clicked.connect(self._clear_saved_leads)
-        vl.addWidget(danger_card)
-
-        # Save & Reset Actions Row (directly below Wipe Data)
-        actions_row = QHBoxLayout()
-        actions_row.setContentsMargins(0, 2, 0, 0)
-        actions_row.setSpacing(10)
-
-        self._reset_btn = _QPBtn(tr("settings.button.reset", self._language).upper())
-        self._reset_btn.setFixedHeight(38)
-        self._reset_btn.setCursor(Qt.PointingHandCursor)
-        self._reset_btn.setStyleSheet("""
-            QPushButton {
-                background-color: transparent;
-                border: 1px solid #3A3A3E;
-                border-radius: 8px;
-                color: #AEAEB2;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 11px;
-                font-weight: 600;
-                letter-spacing: 0.9px;
-                padding: 0 14px;
-            }
-            QPushButton:hover { color: #FFFFFF; border-color: #5A5A60; background: rgba(255, 255, 255, 0.04); }
-        """)
-        self._reset_btn.setStyle(QStyleFactory.create("Fusion"))
-        self._reset_btn.clicked.connect(self._reset)
-        actions_row.addWidget(self._reset_btn, 2)
-
-        self._save_btn = _QPBtn(tr("settings.button.save", self._language).upper())
-        self._save_btn.setFixedHeight(38)
-        self._save_btn.setCursor(Qt.PointingHandCursor)
-        self._save_btn.setStyleSheet("""
-            QPushButton {
-                background: #30D158;
-                border: 1px solid #30D158;
-                border-radius: 8px;
-                color: #0D2012;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 0.9px;
-                padding: 0 18px;
-            }
-            QPushButton:hover { background: #57DE76; border-color: #57DE76; }
-            QPushButton:pressed { background: #26B349; border-color: #26B349; }
-        """)
-        self._save_btn.setStyle(QStyleFactory.create("Fusion"))
-        self._save_btn.clicked.connect(self._save)
-        actions_row.addWidget(self._save_btn, 3)
-
-        vl.addLayout(actions_row)
-
-        return container
+        danger_card, _, _ = self._semantic_action_card(
+            "DangerActionCard",
+            FluentIcon.DELETE,
+            "danger",
+            "Wipe saved leads database",
+            tr("settings.db.desc", self._language),
+            [(self._clear_btn, "primary")],
+        )
+        outer.addWidget(danger_card)
+        parent_vl.addWidget(wrap)
 
     # ── Logic & State ────────────────────────────────────────────────────────
 
@@ -917,13 +1306,13 @@ class SettingsPage(QWidget):
         pin_dialog = QDialog(self.window())
         pin_dialog.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
         pin_dialog.setFixedSize(320, 170)
-        pin_dialog.setStyleSheet("QDialog { background: #1E1E1E; border: 1px solid #323232; border-radius: 14px; }")
+        pin_dialog.setStyleSheet(f"QDialog {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 14px; }}")
         lay = QVBoxLayout(pin_dialog)
         lay.setContentsMargins(20, 18, 20, 16)
         lay.setSpacing(10)
         lbl = QLabel(tr("settings.pin.prompt.title", self._language))
         lbl.setAlignment(Qt.AlignCenter)
-        lbl.setStyleSheet("color: #FFFFFF; font-size: 15px; font-weight: 700;")
+        lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-size: 15px; font-weight: 700;")
         lay.addWidget(lbl)
         pin_in = LineEdit()
         pin_in.setPlaceholderText(tr("settings.pin.prompt.placeholder", self._language))
@@ -955,7 +1344,6 @@ class SettingsPage(QWidget):
             self._update_license_display()
 
     def _reset_to_trial(self):
-        from .components import ZugzwangDialog
         msg = ZugzwangDialog(
             tr("settings.dialog.revert.title", self._language),
             tr("settings.dialog.revert.body", self._language),
@@ -972,21 +1360,42 @@ class SettingsPage(QWidget):
 
         if is_active:
             status = tr("settings.license.status.activated", self._language)
-            color = "#30D158"
+            color = Theme.SUCCESS
             btn_text = tr("settings.button.change_license", self._language)
         else:
             status = tr("settings.license.status.trial", self._language)
-            color = "#8E8E93"
+            color = Theme.TEXT_SECONDARY
             btn_text = tr("settings.button.activate", self._language)
 
         mid_label = tr("settings.license.machine_id", self._language)
         self._lic_desc_card4.setText(
-            f'<span style="color: {color}; font-size: 10.5px;">{status}</span>'
-            f' <span style="color: #636366; font-size: 10.5px;">| {mid_label}: {mid}</span>'
+            f'<span style="color: {color}; font-size: 12px;">{status}</span>'
+            f' <span style="color: {Theme.TEXT_TERTIARY}; font-size: 11.5px;">· {mid_label}: {mid}</span>'
         )
-        self._btn_activate_card4.setText(btn_text.upper())
+        if hasattr(self, "_rail_lic_status"):
+            self._rail_lic_status.setText(status)
+            self._rail_lic_status.setStyleSheet(
+                f"color: {color}; font-family: 'PT Root UI', sans-serif; font-size: 12.5px; font-weight: 600; background: transparent; border: none;"
+            )
+        self._btn_activate_card4.setText(btn_text.capitalize())
         self._btn_activate_card4.setVisible(not is_active)
         self._btn_deactivate_card4.setVisible(is_active)
+
+    def sync_theme_selection(self, mode: str) -> None:
+        if not hasattr(self, "_theme_combo"):
+            return
+        self._theme_combo.blockSignals(True)
+        for idx in range(self._theme_combo.count()):
+            if self._theme_combo.itemData(idx) == mode:
+                self._theme_combo.setCurrentIndex(idx)
+                break
+        self._theme_combo.blockSignals(False)
+
+    def _on_theme_combo_changed(self, idx: int) -> None:
+        mode = self._theme_combo.itemData(idx)
+        win = self.window()
+        if mode and win and hasattr(win, "set_theme_mode") and mode != Theme.PREF:
+            win.set_theme_mode(mode)
 
     def header_action_widgets(self) -> list[QWidget]:
         return []
@@ -1059,20 +1468,51 @@ class SettingsPage(QWidget):
             backup_dir=self._backup_dir.text(),
         )
 
-    def _smart_mark_dirty(self, *args):
+    def _update_profile_summary(self) -> None:
+        if not hasattr(self, "_rail_profile_summary"):
+            return
+        eng = self._engine_combo.currentText() or "Chromium"
+        rad = self._default_radius_combo.currentText() or "10 km"
+        smtp = self._smtp_host_cfg.text().strip() or "smtp.gmail.com"
+        scan = "On" if self._chk_scrape_emails.isChecked() else "Off"
+        bak = "On" if self._chk_backup.isChecked() else "Off"
+        pin = "On" if self._chk_security_enabled.isChecked() else "Off"
+        self._rail_profile_summary.setText(
+            f"Browser: {eng} ({rad})\n"
+            f"SMTP: {smtp}\n"
+            f"Deep scan: {scan} · Backup: {bak} · PIN: {pin}"
+        )
+
+    def _sync_dirty_indicators(self, is_dirty: bool) -> None:
+        self._save_bar.setVisible(is_dirty)
+        if hasattr(self, "_rail_save_status"):
+            if is_dirty:
+                self._rail_save_status.setText("Pending edits")
+                self._rail_save_status.setStyleSheet(
+                    f"color: {Theme.WARNING}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;"
+                )
+                self._rail_save_hint.setText("Use the bottom bar to save or reset.")
+            else:
+                self._rail_save_status.setText("Synced")
+                self._rail_save_status.setStyleSheet(
+                    f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;"
+                )
+                self._rail_save_hint.setText("All settings match your saved configuration.")
+
+    def _smart_mark_dirty(self, *_args):
+        self._update_profile_summary()
         current = self._get_current_state_dict()
         is_dirty = current != self._original_state
         if is_dirty != self._dirty:
             self._dirty = is_dirty
-            base = tr("settings.button.save", self._language).upper()
-            self._save_btn.setText(base + " *" if is_dirty else base)
+            self._sync_dirty_indicators(is_dirty)
 
     def _mark_dirty(self):
         self._smart_mark_dirty()
 
     def _mark_clean(self):
         self._dirty = False
-        self._save_btn.setText(tr("settings.button.save", self._language).upper())
+        self._sync_dirty_indicators(False)
 
     def _update_ua_count(self):
         uas = [ua.strip() for ua in self._user_agents.toPlainText().splitlines() if ua.strip()]
@@ -1149,6 +1589,9 @@ class SettingsPage(QWidget):
                 self._log_level_combo.setCurrentIndex(idx)
                 break
 
+        saved_theme = str(getattr(s, "theme", "light") or "light").lower()
+        self.sync_theme_selection(saved_theme if saved_theme in ("light", "dark", "system") else "light")
+
         self._update_license_display()
         self._smtp_host_cfg.setText(getattr(s, "email_smtp_host", "smtp.gmail.com"))
         self._smtp_port_cfg.setText(getattr(s, "email_smtp_port", "587"))
@@ -1160,6 +1603,7 @@ class SettingsPage(QWidget):
 
         self._mark_clean()
         self._update_ua_count()
+        self._update_profile_summary()
         self._snapshot_state()
 
     @staticmethod
@@ -1254,7 +1698,6 @@ class SettingsPage(QWidget):
             InfoBar.info(tr("settings.title", self._language), tr("settings.language.restart", self._language), duration=3000, parent=self.window())
 
     def _reset(self):
-        from .components import ZugzwangDialog
         msg = ZugzwangDialog(
             tr("settings.dialog.reset.title", self._language),
             tr("settings.dialog.reset.body", self._language),
@@ -1269,12 +1712,94 @@ class SettingsPage(QWidget):
             self._load_values()
             InfoBar.info("Restored", "Factory defaults applied", duration=2000, parent=self.window())
 
+    def _download_backup(self):
+        start_dir = self._backup_dir.text() or os.path.expanduser("~")
+        default_name = f"zugzwang_backup_{datetime.now().strftime('%Y%m%d_%H%M')}.zip"
+        out_path, _ = QFileDialog.getSaveFileName(
+            self,
+            tr("settings.backup.download", self._language),
+            os.path.join(start_dir, default_name),
+            "Backup Archive (*.zip)",
+        )
+        if not out_path:
+            return
+        try:
+            config_manager.flush()
+            app_dir = Path(get_app_data_dir())
+            settings_file = app_dir / "settings.json"
+            db_file = Path(get_memory_db_path())
+            with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                if settings_file.exists():
+                    zf.write(settings_file, arcname="settings.json")
+                if db_file.exists():
+                    zf.write(db_file, arcname=db_file.name)
+            InfoBar.success("Backup Saved", f"Exported backup to {os.path.basename(out_path)}.", duration=2500, parent=self.window())
+        except Exception as e:
+            InfoBar.error("Backup Failed", f"Could not create backup: {e}", duration=3000, parent=self.window())
+
+    def _restore_backup(self):
+        if orchestrator.is_running:
+            InfoBar.warning(tr("monitor.status.running", self._language), "Stop current job first.", parent=self.window())
+            return
+
+        start_dir = self._backup_dir.text() or os.path.expanduser("~")
+        in_path, _ = QFileDialog.getOpenFileName(
+            self,
+            tr("settings.backup.restore", self._language),
+            start_dir,
+            "Backup Files (*.zip *.db)",
+        )
+        if not in_path:
+            return
+
+        msg = ZugzwangDialog(
+            tr("settings.backup.restore", self._language),
+            "Restoring from this backup will replace your current settings and leads database. Continue?",
+            self.window(),
+        )
+        if not msg.exec():
+            return
+
+        try:
+            app_dir = Path(get_app_data_dir())
+            db_file = Path(get_memory_db_path())
+            if in_path.lower().endswith(".zip"):
+                with zipfile.ZipFile(in_path, "r") as zf:
+                    for member in zf.namelist():
+                        base = os.path.basename(member)
+                        if base == "settings.json":
+                            with zf.open(member) as src, open(app_dir / "settings.json", "wb") as dst:
+                                shutil.copyfileobj(src, dst)
+                        elif base == db_file.name or base.endswith(".db"):
+                            db_file.parent.mkdir(parents=True, exist_ok=True)
+                            with zf.open(member) as src, open(db_file, "wb") as dst:
+                                shutil.copyfileobj(src, dst)
+            else:
+                db_file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(in_path, db_file)
+
+            config_manager.reload_trial_state()
+            self._load_values()
+            self._refresh_db_labels()
+            InfoBar.success("Backup Restored", "Settings and database restored successfully.", duration=2500, parent=self.window())
+        except Exception as e:
+            InfoBar.error("Restore Failed", f"Could not restore backup: {e}", duration=3000, parent=self.window())
+
+    def _refresh_db_labels(self):
+        leads_count = len(orchestrator.get_app_memory_records())
+        db_path = get_memory_db_path()
+        db_bytes = os.path.getsize(db_path) if os.path.exists(db_path) else 0
+        db_size_str = f"{db_bytes / (1024 * 1024):.1f} MB" if db_bytes >= 1024 * 1024 else f"{max(1, db_bytes // 1024) if db_bytes > 0 else 0} KB"
+        self._env_leads_lbl.setText(tr("settings.env.records", self._language).format(count=leads_count))
+        self._env_dbsize_lbl.setText(db_size_str)
+        if hasattr(self, "_rail_db_lbl"):
+            self._rail_db_lbl.setText(f"{leads_count} saved leads · {db_size_str}")
+
     def _clear_saved_leads(self):
         if orchestrator.is_running:
             InfoBar.warning(tr("monitor.status.running", self._language), "Stop current job first.", parent=self.window())
             return
 
-        from .components import ZugzwangDialog
         msg = ZugzwangDialog(
             tr("settings.dialog.wipe.title", self._language),
             tr("settings.dialog.wipe.body", self._language),
@@ -1284,10 +1809,7 @@ class SettingsPage(QWidget):
         if msg.exec():
             try:
                 orchestrator.clear_app_memory()
-                self._env_leads_lbl.setText("0 records")
-                db_path = get_memory_db_path()
-                db_bytes = os.path.getsize(db_path) if os.path.exists(db_path) else 0
-                self._env_dbsize_lbl.setText(f"{db_bytes / (1024 * 1024):.1f} MB" if db_bytes >= 1024 * 1024 else f"{max(1, db_bytes // 1024) if db_bytes > 0 else 0} KB")
+                self._refresh_db_labels()
                 InfoBar.success("Cleaned", "Saved leads DB cleared", duration=2000, parent=self.window())
             except Exception as e:
                 InfoBar.error("Clean Failed", f"Could not clear saved leads: {e}", parent=self.window())
@@ -1299,12 +1821,11 @@ class SettingsPage(QWidget):
         if self._cache_cleanup_in_progress:
             return
 
-        from .components import ZugzwangDialog
         msg = ZugzwangDialog(
             tr("settings.dialog.clean_cache.title", self._language),
             tr("settings.dialog.clean_cache.body", self._language),
             self.window(),
-            destructive=True,
+            destructive=False,
         )
         if msg.exec():
             self._cache_cleanup_in_progress = True
@@ -1330,9 +1851,9 @@ class SettingsPage(QWidget):
             return
 
         self._check_update_btn.setEnabled(False)
-        self._check_update_btn.setText("CHECKING...")
+        self._check_update_btn.setText("Checking...")
         self._update_card_desc.setText("Checking GitHub for updates...")
-        self._update_card_desc.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 10.5px; background: transparent; border: none;")
+        self._update_card_desc.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; background: transparent; border: none;")
 
         try:
             from ..services.update_service import UpdateService
@@ -1343,7 +1864,7 @@ class SettingsPage(QWidget):
         except Exception as e:
             InfoBar.warning("Check Failed", str(e), duration=3000, parent=self.window())
             self._check_update_btn.setEnabled(True)
-            self._check_update_btn.setText(tr("settings.update.button", self._language).upper())
+            self._check_update_btn.setText(tr("settings.update.button", self._language).capitalize())
             self._update_card_desc.setText(tr("settings.update.desc", self._language))
 
     def _show_app_update(self, version: str, url: str, release_notes: str = ""):
@@ -1356,18 +1877,9 @@ class SettingsPage(QWidget):
     def _on_update_available(self, version: str, url: str, release_notes: str = ""):
         self._pending_update = (version, url, release_notes)
         self._check_update_btn.setEnabled(True)
-        self._check_update_btn.setText("UPDATE NOW")
-        self._check_update_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #0A84FF; border: none; border-radius: 8px;
-                color: #FFFFFF; font-family: 'PT Root UI', sans-serif;
-                font-size: 10.5px; font-weight: 700; letter-spacing: 1px; padding: 0 12px;
-            }
-            QPushButton:hover { background-color: #409CFF; }
-            QPushButton:pressed { background-color: #0071E3; }
-        """)
+        self._check_update_btn.setText("Update now")
         self._update_card_desc.setText(f"Version {version} is available! Ready to install.")
-        self._update_card_desc.setStyleSheet("color: #30D158; font-family: 'PT Root UI', sans-serif; font-size: 10.5px; font-weight: 600; background: transparent; border: none;")
+        self._update_card_desc.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; font-weight: 600; background: transparent; border: none;")
         self._show_app_update(version, url, release_notes)
 
     def _show_local_update_dialog(self, version: str, url: str, release_notes: str = ""):
@@ -1393,14 +1905,12 @@ class SettingsPage(QWidget):
     def _on_no_update(self):
         self._pending_update = None
         self._check_update_btn.setEnabled(True)
-        self._check_update_btn.setText(tr("settings.update.button", self._language).upper())
-        self._check_update_btn.setStyleSheet(self._check_update_btn_default_style)
+        self._check_update_btn.setText(tr("settings.update.button", self._language).capitalize())
+        Theme.refresh_all()
         self._update_card_desc.setText(f"Zugzwang is up to date (v{APP_VERSION}, build {APP_BUILD}).")
-        self._update_card_desc.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 10.5px; background: transparent; border: none;")
+        self._update_card_desc.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; background: transparent; border: none;")
         InfoBar.info(
             "Up to Date",
             f"You are running the latest version of Zugzwang (v{APP_VERSION}).",
             duration=3000, parent=self.window(),
         )
-
-# 1.5.3

@@ -42,69 +42,87 @@ from ..services.orchestrator import orchestrator
 
 
 class DashboardMetricCard(QFrame):
-    """Metric card using macOS ZUGZWANG styling with shadow elevation."""
+    """Metric card using dual-mode Deep Navy / Clean White + Cobalt Blue design."""
 
-    def __init__(self, icon: FluentIcon, title: str, value: str = "0", meta: str = "", color: str = "#0A84FF", parent=None):
+    def __init__(self, icon: FluentIcon, title: str, value: str = "0", meta: str = "", color: str | None = None, parent=None):
         super().__init__(parent)
-        self._accent = color
+        self._accent_role = color  # None, "neutral", "accent", "success", "warn", "danger"
         self.setFixedHeight(106)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setObjectName("DashboardMetricCard")
-        
-        # ZUGZWANG Styling: Zinc bg, 12px radii, subtle border
-        self.setStyleSheet(
-            f"QFrame#DashboardMetricCard {{ "
-            f"background: #2C2C2E; "
-            f"border: none; "
-            f"border-radius: 12px; "
-            f"}}"
-        )
 
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setContentsMargins(16, 16, 16, 16)
         self.main_layout.setSpacing(6)
 
-        # Removed ZUGZWANG Elevation Effect to fix severe UI lag
-
         top_row = QHBoxLayout()
         top_row.setContentsMargins(0, 0, 0, 0)
-        
+
         self.iconWidget = IconWidget(icon)
         self.iconWidget.setFixedSize(20, 20)
-        self.iconWidget.setStyleSheet(f"color: {Theme.TEXT_SECONDARY};")
         top_row.addWidget(self.iconWidget)
         top_row.addStretch(1)
 
-        # Pill Status Badge 
         self.metaLabelWrapper = QFrame()
-        self.metaLabelWrapper.setStyleSheet(
-            f"background: transparent; border: 1px solid {self._accent}; border-radius: 8px;"
-        )
         l_wrap = QHBoxLayout(self.metaLabelWrapper)
         l_wrap.setContentsMargins(8, 2, 8, 2)
         self.metaLabel = QLabel(meta.upper())
-        self.metaLabel.setStyleSheet(f"color: {self._accent}; font-family: 'Menlo', 'Menlo', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; background: transparent; border: none;")
         l_wrap.addWidget(self.metaLabel)
-        
+
         top_row.addWidget(self.metaLabelWrapper)
-        
+
         self.main_layout.addLayout(top_row)
         self.main_layout.addStretch(1)
 
         self.valueLabel = QLabel(value)
-        self.valueLabel.setStyleSheet(f"color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 32px; font-weight: 700; background: transparent; border: none;")
         self.main_layout.addWidget(self.valueLabel)
 
         self.titleLabel = QLabel(title.upper())
-        self.titleLabel.setStyleSheet(f"color: #8E8E93; font-family: 'Menlo', 'Menlo', monospace; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; background: transparent; border: none;")
         self.main_layout.addWidget(self.titleLabel)
 
+        Theme.bind(self, lambda: self._apply_card_theme())
+
+    def _resolved_accent(self) -> str:
+        r = str(self._accent_role or "neutral")
+        if r == "success" or r == "#30D158":
+            return Theme.SUCCESS
+        if r == "warn" or r == "#FF9F0A":
+            return Theme.WARNING
+        if r == "danger" or r == "#FF453A":
+            return Theme.DANGER_TEXT
+        if r == "accent" or r in ("#0A84FF", "#5E5CE6"):
+            return Theme.ACCENT_ACTIVE_TEXT
+        if r.startswith("#") and r.upper() not in ("#E5E5EA", "#A1A1AA", "#8E8E93"):
+            return r
+        return Theme.TEXT_SECONDARY
+
+    def _apply_card_theme(self):
+        acc = self._resolved_accent()
+        self.setStyleSheet(
+            f"QFrame#DashboardMetricCard {{ "
+            f"background: {Theme.BG_ZINC}; "
+            f"border: 1px solid {Theme.BORDER_LIGHT}; "
+            f"border-radius: 12px; "
+            f"}}"
+        )
+        self.iconWidget.setStyleSheet(f"color: {Theme.TEXT_SECONDARY};")
+        self.metaLabelWrapper.setStyleSheet(
+            f"background: transparent; border: 1px solid {acc}; border-radius: 8px;"
+        )
+        self.metaLabel.setStyleSheet(
+            f"color: {acc}; font-family: 'Menlo', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; background: transparent; border: none;"
+        )
+        self.valueLabel.setStyleSheet(
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 32px; font-weight: 700; background: transparent; border: none;"
+        )
+        self.titleLabel.setStyleSheet(
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Menlo', monospace; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; background: transparent; border: none;"
+        )
+
     def enterEvent(self, event):
-        # Removed shadow lift animation to improve performance
         super().enterEvent(event)
 
     def leaveEvent(self, event):
-        # Removed shadow drop animation to improve performance
         super().leaveEvent(event)
 
     def set_value(self, value: str):
@@ -114,24 +132,21 @@ class DashboardMetricCard(QFrame):
         self.metaLabel.setText(str(meta).upper())
 
     def set_meta_color(self, color: str):
-        if self._accent == color:
+        if self._accent_role == color:
             return
-        self._accent = color
-        self.metaLabelWrapper.setStyleSheet(
-            f"background: transparent; border: 1px solid {self._accent}; border-radius: 8px;"
-        )
-        self.metaLabel.setStyleSheet(f"color: {self._accent}; font-family: 'Menlo', 'Menlo', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; background: transparent; border: none;")
+        self._accent_role = color
+        self._apply_card_theme()
 
     def set_title(self, title: str):
         self.titleLabel.setText(str(title).upper())
 
 class TrialStatusCard(DashboardMetricCard):
-    """Special card for free trial users, Obsidian Core style."""
+    """Special card for free trial users."""
     def __init__(self, language: str, parent=None):
         self._language = language
         super().__init__(
             FluentIcon.HISTORY, tr("dashboard.metric.trial", self._language), "0", "0 / 20",
-            color="#FF453A", parent=parent
+            color="danger", parent=parent
         )
         self.setToolTip(tr("dashboard.metric.trial.tip", self._language))
         self._refresh()
@@ -143,11 +158,11 @@ class TrialStatusCard(DashboardMetricCard):
         
         used = status.get('used', 0)
         if used < 15:
-            self.set_meta_color("#8E8E93")
+            self.set_meta_color("neutral")
         elif used < 20:
-            self.set_meta_color("#FF9F0A")
+            self.set_meta_color("warn")
         else:
-            self.set_meta_color("#FF453A")
+            self.set_meta_color("danger")
         
         if status['is_active']:
             self.hide()
@@ -165,43 +180,45 @@ class JobTableRow(QFrame):
         self._job = job
         self.setFixedHeight(70)
         self.setObjectName("DashboardJobRow")
-        self.setStyleSheet(
+        Theme.bind(self, lambda: (
             f"QFrame#DashboardJobRow {{ "
-            f"background: rgba(44, 44, 46, 0.4); "
-            f"border: 1px solid rgba(255, 255, 255, 0.05); "
+            f"background: {Theme.BG_ZINC}; "
+            f"border: 1px solid {Theme.BORDER_LIGHT}; "
             f"border-radius: 12px; "
             f"margin: 0; "
             f"}} "
             f"QFrame#DashboardJobRow:hover {{ "
-            f"background: rgba(58, 58, 60, 0.6); "
-            f"border: 1px solid rgba(255, 255, 255, 0.12); "
+            f"background: {Theme.BG_HOVER_LIGHT}; "
+            f"border: 1px solid {Theme.BORDER_STRONG}; "
             f"}}"
-        )
+        ))
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 0, 16, 0)
         layout.setSpacing(16)
 
-        # Source-specific icon
         source = getattr(job.config, "source_type", None)
         source_val = getattr(source, "value", "unknown") if source else "unknown"
-        
+
         icon_type = FluentIcon.SEARCH
-        icon_color = Theme.ACCENT_PRIMARY
-        
+        icon_role = "accent"
+
         if "google" in source_val.lower():
             icon_type = FluentIcon.GLOBE
-            icon_color = "#4285F4"
+            icon_role = "accent"
         elif "ausbildung" in source_val.lower():
             icon_type = FluentIcon.EDUCATION
-            icon_color = "#30D158"
+            icon_role = "success"
         elif "aubi" in source_val.lower():
             icon_type = FluentIcon.GAME
-            icon_color = "#FF9F0A"
+            icon_role = "warn"
 
         icon_widget = IconWidget(icon_type)
         icon_widget.setFixedSize(20, 20)
-        icon_widget.setStyleSheet(f"color: {icon_color}; background: transparent; border: none;")
+        def _icon_style():
+            c = Theme.SUCCESS if icon_role == "success" else (Theme.WARNING if icon_role == "warn" else Theme.ACCENT_PRIMARY)
+            return f"color: {c}; background: transparent; border: none;"
+        Theme.bind(icon_widget, _icon_style)
         icon_widget.setToolTip("Platform source for this search")
         layout.addWidget(icon_widget, 0, Qt.AlignVCenter)
 
@@ -211,7 +228,7 @@ class JobTableRow(QFrame):
         text_col.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
         title = QLabel(job.config.job_title or job.query_label or "Untitled Search")
-        title.setStyleSheet(f"font-size: 14px; font-weight: 700; color: #FFFFFF; background: transparent; border: none;")
+        Theme.bind(title, lambda: f"font-size: 14px; font-weight: 700; color: {Theme.TEXT_PRIMARY}; background: transparent; border: none;")
         title.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         title.setToolTip("Your defined search query or job title")
         text_col.addWidget(title)
@@ -235,42 +252,39 @@ class JobTableRow(QFrame):
         meta_txt = tr("dashboard.job.records", self._language).format(count=job.total_found, started=started)
         if source_val != "unknown":
             meta_txt = f"{source_val.replace('_', ' ').title()}  •  {meta_txt}"
-            
+
         meta = QLabel(meta_txt)
-        meta.setStyleSheet(f"color: #8E8E93; font-size: 11px; background: transparent; border: none;")
+        Theme.bind(meta, lambda: f"color: {Theme.TEXT_SECONDARY}; font-size: 11px; background: transparent; border: none;")
         meta.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        meta.setToolTip(f"Found {job.total_found} total records\\nEmails: {job.total_emails}\\nWebsites: {job.total_websites}\\nErrors: {job.total_errors}")
+        meta.setToolTip(f"Found {job.total_found} total records\nEmails: {job.total_emails}\nWebsites: {job.total_websites}\nErrors: {job.total_errors}")
         text_col.addWidget(meta)
         layout.addLayout(text_col, 1)
 
         status = str(job.status.value).upper()
         badge_label = QLabel(status)
-        
-        b_bg = "rgba(142, 142, 147, 0.15)"
-        b_clr = "#8E8E93"
-        
-        if status in {"RUNNING", "PAUSED", "PENDING", "QUEUED"}:
-            b_bg = "rgba(48, 209, 88, 0.15)"
-            b_clr = "#30D158"
-        elif status == "COMPLETED":
-            b_bg = "rgba(48, 209, 88, 0.15)"
-            b_clr = "#30D158"
-        elif status == "FAILED":
-            b_bg = "rgba(255, 69, 58, 0.15)"
-            b_clr = "#FF453A"
 
-        badge_label.setStyleSheet(f"""
-            QLabel {{
-                background: {b_bg};
-                color: {b_clr};
-                border: none;
-                border-radius: 6px;
-                font-family: 'PT Root UI', 'Segoe UI', sans-serif;
-                font-size: 11px;
-                font-weight: 700;
-                padding: 4px 10px;
-            }}
-        """)
+        def _badge_style():
+            if status in {"RUNNING", "PAUSED", "PENDING", "QUEUED"}:
+                b_bg, b_clr = Theme.ACCENT_SOFT, Theme.ACCENT_ACTIVE_TEXT
+            elif status == "COMPLETED":
+                b_bg, b_clr = Theme.SUCCESS_SOFT_HEX, Theme.SUCCESS
+            elif status == "FAILED":
+                b_bg, b_clr = Theme.DANGER_SOFT, Theme.DANGER_TEXT
+            else:
+                b_bg, b_clr = Theme.BG_SURFACE_2, Theme.TEXT_SECONDARY
+            return f"""
+                QLabel {{
+                    background: {b_bg};
+                    color: {b_clr};
+                    border: none;
+                    border-radius: 6px;
+                    font-family: 'PT Root UI', 'Segoe UI', sans-serif;
+                    font-size: 11px;
+                    font-weight: 700;
+                    padding: 4px 10px;
+                }}
+            """
+        Theme.bind(badge_label, _badge_style)
         badge_label.setToolTip(f"Current scraping status: {status}")
         layout.addWidget(badge_label, 0, Qt.AlignVCenter)
 
@@ -401,7 +415,7 @@ class DashboardPage(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         self.setObjectName("dashboardPage")
-        self.setStyleSheet(f"QWidget#dashboardPage {{ background: {Theme.BG_OBSIDIAN}; }}")
+        Theme.bind(self, lambda: f"QWidget#dashboardPage {{ background: {Theme.BG_OBSIDIAN}; }}")
 
         # Content host — fills viewport, no scrolling
         content = QWidget()
@@ -420,82 +434,86 @@ class DashboardPage(QWidget):
         title_wrap.setSpacing(4)
         
         self.heroTitle = QLabel(tr("dashboard.title", self._language))
-        self.heroTitle.setStyleSheet(f"color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 28px; font-weight: 600; background: transparent; border: none;")
+        Theme.bind(self.heroTitle, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 28px; font-weight: 600; background: transparent; border: none;")
         title_wrap.addWidget(self.heroTitle)
 
         self.heroSubtitle = QLabel(tr("dashboard.subtitle.ready", self._language))
-        self.heroSubtitle.setStyleSheet(f"color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+        Theme.bind(self.heroSubtitle, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
         title_wrap.addWidget(self.heroSubtitle)
         
         header.addLayout(title_wrap)
         header.addStretch(1)
 
-
-
         from PySide6.QtWidgets import QPushButton as _QPB
         self.guideBtn = _QPB(tr("dashboard.button.guide", self._language))
         self.guideBtn.setFixedHeight(36)
+        self.guideBtn.setMinimumWidth(108)
+        self.guideBtn.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
         self.guideBtn.setCursor(Qt.PointingHandCursor)
-        self.guideBtn.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(48, 209, 88, 0.14);
-                border: 1px solid rgba(48, 209, 88, 0.45);
+        Theme.bind(self.guideBtn, lambda: f"""
+            QPushButton {{
+                background-color: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 10px;
-                color: #57DE76;
-                height: 36px;
-                padding: 0 16px;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 1.5px;
-                text-transform: uppercase;
-            }
-            QPushButton:hover { background-color: rgba(48, 209, 88, 0.24); }
-        """)
-        self.guideBtn.clicked.connect(self.open_tutorial.emit)
-        header.addWidget(self.guideBtn, 0, Qt.AlignVCenter)
-
-        self.loveBtn = _QPB(tr("dashboard.button.support", self._language))
-        self.loveBtn.setFixedSize(140, 36)
-        self.loveBtn.setCursor(Qt.PointingHandCursor)
-        self.loveBtn.setStyleSheet("""
-            QPushButton {
-                background-color: #282B31;
-                border: 1px solid #40444E;
-                border-radius: 10px;
-                color: #FFFFFF;
+                color: {Theme.BTN_SEC_TEXT};
                 height: 36px;
                 padding: 0 16px;
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 11px;
                 font-weight: 600;
-                letter-spacing: 1.6px;
+                letter-spacing: 0.8px;
                 text-transform: uppercase;
-            }
-            QPushButton:hover { background-color: #343943; }
+            }}
+            QPushButton:hover {{ background-color: {Theme.BTN_SEC_HOVER}; }}
+        """)
+        self.guideBtn.clicked.connect(self.open_tutorial.emit)
+        header.addWidget(self.guideBtn, 0, Qt.AlignVCenter)
+
+        self.loveBtn = _QPB(tr("dashboard.button.support", self._language))
+        self.loveBtn.setFixedHeight(36)
+        self.loveBtn.setMinimumWidth(140)
+        self.loveBtn.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
+        self.loveBtn.setCursor(Qt.PointingHandCursor)
+        Theme.bind(self.loveBtn, lambda: f"""
+            QPushButton {{
+                background-color: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
+                border-radius: 10px;
+                color: {Theme.BTN_SEC_TEXT};
+                height: 36px;
+                padding: 0 16px;
+                font-family: 'PT Root UI', sans-serif;
+                font-size: 11px;
+                font-weight: 600;
+                letter-spacing: 0.8px;
+                text-transform: uppercase;
+            }}
+            QPushButton:hover {{ background-color: {Theme.BTN_SEC_HOVER}; }}
         """)
         self.loveBtn.clicked.connect(self._open_feedback)
         header.addWidget(self.loveBtn, 0, Qt.AlignVCenter)
 
         self.newSearchBtn = _QPB(tr("dashboard.button.new", self._language))
-        self.newSearchBtn.setFixedSize(160, 36)
+        self.newSearchBtn.setFixedHeight(36)
+        self.newSearchBtn.setMinimumWidth(160)
+        self.newSearchBtn.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
         self.newSearchBtn.setCursor(Qt.PointingHandCursor)
-        self.newSearchBtn.setStyleSheet("""
-            QPushButton {
-                background-color: #30D158;
-                border: none;
+        Theme.bind(self.newSearchBtn, lambda: f"""
+            QPushButton {{
+                background-color: {Theme.ACCENT_PRIMARY};
+                border: 1px solid {Theme.ACCENT_PRIMARY};
                 border-radius: 10px;
-                color: #0D2012;
+                color: {Theme.ACCENT_INK};
                 height: 36px;
                 padding: 0 18px;
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 11px;
                 font-weight: 700;
-                letter-spacing: 1.6px;
+                letter-spacing: 0.8px;
                 text-transform: uppercase;
-            }
-            QPushButton:hover { background-color: #57DE76; }
-            QPushButton:pressed { background-color: #26B349; }
+            }}
+            QPushButton:hover {{ background-color: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}
+            QPushButton:pressed {{ background-color: {Theme.ACCENT_PRESSED}; }}
         """)
         header.addWidget(self.newSearchBtn, 0, Qt.AlignVCenter)
 
@@ -504,10 +522,10 @@ class DashboardPage(QWidget):
         # ── Metrics Grid ──────────────────────────────────────────────────────
         metrics = QHBoxLayout()
         metrics.setSpacing(16)
-        self.metric_leads = DashboardMetricCard(FluentIcon.PEOPLE, tr("dashboard.metric.leads", self._language), "0", tr("dashboard.meta.no_data", self._language), color="#E5E5EA")
-        self.metric_websites = DashboardMetricCard(FluentIcon.GLOBE, tr("dashboard.metric.websites", self._language), "0", tr("dashboard.meta.live", self._language), color="#A1A1AA")
-        self.metric_emails = DashboardMetricCard(FluentIcon.MAIL, tr("dashboard.metric.emails", self._language), "0", tr("dashboard.meta.valid", self._language).format(ratio=0), color="#30D158")
-        self.metric_active = DashboardMetricCard(FluentIcon.DEVELOPER_TOOLS, tr("dashboard.metric.active", self._language), "0", tr("dashboard.meta.idle", self._language), color="#FF9F0A")
+        self.metric_leads = DashboardMetricCard(FluentIcon.PEOPLE, tr("dashboard.metric.leads", self._language), "0", tr("dashboard.meta.no_data", self._language), color="neutral")
+        self.metric_websites = DashboardMetricCard(FluentIcon.GLOBE, tr("dashboard.metric.websites", self._language), "0", tr("dashboard.meta.live", self._language), color="neutral")
+        self.metric_emails = DashboardMetricCard(FluentIcon.MAIL, tr("dashboard.metric.emails", self._language), "0", tr("dashboard.meta.valid", self._language).format(ratio=0), color="success")
+        self.metric_active = DashboardMetricCard(FluentIcon.DEVELOPER_TOOLS, tr("dashboard.metric.active", self._language), "0", tr("dashboard.meta.idle", self._language), color="neutral")
         self.metric_trial = TrialStatusCard(self._language)
         metrics.addWidget(self.metric_leads, 1)
         metrics.addWidget(self.metric_websites, 1)
@@ -526,7 +544,7 @@ class DashboardPage(QWidget):
 
         jobs_hdr = QHBoxLayout()
         jobs_lbl = QLabel(tr("dashboard.section.jobs", self._language).upper())
-        jobs_lbl.setStyleSheet("color: #EBEBF5; font-size: 13px; font-weight: 600; letter-spacing: 1.5px; background: transparent; border: none;")
+        Theme.bind(jobs_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; background: transparent; border: none;")
         jobs_hdr.addWidget(jobs_lbl)
         jobs_hdr.addStretch(1)
         left_col.addLayout(jobs_hdr)
@@ -567,20 +585,20 @@ class DashboardPage(QWidget):
 
         act_hdr = QHBoxLayout()
         activity_lbl = QLabel(tr("dashboard.section.activity", self._language).upper())
-        activity_lbl.setStyleSheet("color: #EBEBF5; font-size: 13px; font-weight: 600; letter-spacing: 1.5px; background: transparent; border: none;")
+        Theme.bind(activity_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; background: transparent; border: none;")
         act_hdr.addWidget(activity_lbl)
         act_hdr.addStretch(1)
         right_col.addLayout(act_hdr)
 
         self.activityCard = QFrame()
         self.activityCard.setObjectName("DashboardSideCard")
-        self.activityCard.setStyleSheet(
+        Theme.bind(self.activityCard, lambda: (
             f"QFrame#DashboardSideCard {{ "
-            f"background: #1C1C1E; "
-            f"border: 1px solid #2C2C2E; "
+            f"background: {Theme.BG_ZINC}; "
+            f"border: 1px solid {Theme.BORDER_LIGHT}; "
             f"border-radius: 12px; "
             f"}}"
-        )
+        ))
         activity_layout = QVBoxLayout(self.activityCard)
         activity_layout.setContentsMargins(16, 16, 16, 16)
         activity_layout.setSpacing(8)
@@ -725,23 +743,23 @@ class DashboardPage(QWidget):
         self.metric_leads.set_value(f"{total_leads:,}")
         self.metric_leads.set_title(tr("dashboard.metric.leads", self._language))
         self.metric_leads.set_meta(tr("dashboard.meta.no_data", self._language) if total_leads == 0 else tr("dashboard.meta.ready", self._language))
-        self.metric_leads.set_meta_color("#30D158" if total_leads > 0 else "#8E8E93")
+        self.metric_leads.set_meta_color("success" if total_leads > 0 else "neutral")
 
         self.metric_websites.set_value(f"{total_websites:,}")
         self.metric_websites.set_title(tr("dashboard.metric.websites", self._language))
         self.metric_websites.set_meta(tr("dashboard.meta.live", self._language) if total_websites else tr("dashboard.meta.no_data", self._language))
-        self.metric_websites.set_meta_color("#5E5CE6" if total_websites > 0 else "#8E8E93")
+        self.metric_websites.set_meta_color("accent" if total_websites > 0 else "neutral")
 
         email_ratio = int((total_emails / total_leads) * 100) if total_leads else 0
         self.metric_emails.set_value(f"{total_emails:,}")
         self.metric_emails.set_title(tr("dashboard.metric.emails", self._language))
         self.metric_emails.set_meta(tr("dashboard.meta.valid", self._language).format(ratio=email_ratio) if total_emails else tr("dashboard.meta.no_data", self._language))
-        self.metric_emails.set_meta_color("#30D158" if total_emails > 0 else "#8E8E93")
+        self.metric_emails.set_meta_color("success" if total_emails > 0 else "neutral")
 
         self.metric_active.set_value(f"{active_jobs}")
         self.metric_active.set_title(tr("dashboard.metric.active", self._language))
         self.metric_active.set_meta(tr("dashboard.meta.running", self._language) if active_jobs else tr("dashboard.meta.idle", self._language))
-        self.metric_active.set_meta_color("#30D158" if active_jobs > 0 else "#8E8E93")
+        self.metric_active.set_meta_color("accent" if active_jobs > 0 else "neutral")
 
         if hasattr(self, 'metric_trial'):
             self.metric_trial._refresh()
@@ -807,17 +825,17 @@ class DashboardPage(QWidget):
 
                 icon = IconWidget(FluentIcon.RINGER)
                 icon.setFixedSize(28, 28)
-                icon.setStyleSheet(f"color: #444446; border: none;") # Muted icon
+                Theme.bind(icon, lambda: f"color: {Theme.TEXT_TERTIARY}; border: none;")
                 pv.addWidget(icon, 0, Qt.AlignHCenter)
 
                 empty = QLabel(tr("dashboard.empty.activity", self._language))
-                empty.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Menlo', 'Menlo', monospace; font-size: 11px; font-weight: 600; letter-spacing: 1px; border: none;")
+                Theme.bind(empty, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Menlo', monospace; font-size: 11px; font-weight: 600; letter-spacing: 1px; border: none;")
                 pv.addWidget(empty, 0, Qt.AlignHCenter)
 
                 desc = QLabel(tr("dashboard.empty.activity.body", self._language))
                 desc.setWordWrap(True)
                 desc.setAlignment(Qt.AlignCenter)
-                desc.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-size: 12px; border: none;")
+                Theme.bind(desc, lambda: f"color: {Theme.TEXT_TERTIARY}; font-size: 12px; border: none;")
                 desc.setMinimumWidth(160)
                 pv.addWidget(desc, 0, Qt.AlignHCenter)
                 
@@ -844,14 +862,14 @@ class DashboardPage(QWidget):
                 row_layout.setSpacing(10)
 
                 dot = QLabel(tr("●", self._language))
-                dot.setStyleSheet(f"color: #30D158; font-size: 8px; background: transparent; border: none;")
+                Theme.bind(dot, lambda: f"color: {Theme.TEXT_TERTIARY}; font-size: 8px; background: transparent; border: none;")
                 dot.setFixedWidth(10)
                 dot.setAlignment(Qt.AlignTop | Qt.AlignHCenter)
 
                 label = QLabel("")
                 label.setWordWrap(False)
                 label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-                label.setStyleSheet(f"color: #8E8E93; font-family: 'Menlo', 'Menlo', monospace; font-size: 11px; background: transparent; border: none;")
+                Theme.bind(label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Menlo', monospace; font-size: 11px; background: transparent; border: none;")
                 label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
                 row_layout.addWidget(dot, 0, Qt.AlignTop)

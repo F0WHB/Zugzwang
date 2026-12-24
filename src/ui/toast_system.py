@@ -10,6 +10,7 @@ from PySide6.QtCore import (
     QObject, QEvent, QPoint, QSize
 )
 from qfluentwidgets import FluentIcon
+from .theme import Theme
 
 
 import re
@@ -185,13 +186,13 @@ class ToastNotification(QFrame):
         self.setMinimumHeight(68)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
-        self.setStyleSheet("""
-            ToastNotification {
-                background-color: #2C2C2E;
-                border: 1px solid rgba(255, 255, 255, 0.08);
+        self.setStyleSheet(f"""
+            ToastNotification {{
+                background-color: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 14px;
-            }
-            QLabel { background: transparent; border: none; letter-spacing: 0px; }
+            }}
+            QLabel {{ background: transparent; border: none; letter-spacing: 0px; }}
         """)
 
         # Fade in / fade out effect setup
@@ -204,27 +205,27 @@ class ToastNotification(QFrame):
         root_layout.setSpacing(14)
 
         # Style based on notification type per specifications
-        glyph_color = "#0D2012"
-        badge_bg = "#30D158"  # default for info/progress
+        glyph_color = Theme.ACCENT_INK
+        badge_bg = Theme.ACCENT_PRIMARY  # default for info/progress
         icon = FluentIcon.INFO
 
         if n_type == "success":
             icon = FluentIcon.COMPLETED
-            glyph_color = "#30D158"
-            badge_bg = "#3A3A3C"
+            glyph_color = Theme.SUCCESS
+            badge_bg = Theme.SUCCESS_SOFT_HEX
         elif n_type == "error":
             icon = FluentIcon.CLOSE
-            glyph_color = "#E24B4A"
-            badge_bg = "#3A3A3C"
+            glyph_color = Theme.DANGER_TEXT
+            badge_bg = Theme.DANGER_SOFT
             duration = 0
         elif n_type == "warning":
             icon = FluentIcon.INFO
-            glyph_color = "#FF9F0A"
-            badge_bg = "#3A3A3C"
+            glyph_color = Theme.WARNING
+            badge_bg = Theme.WARNING_SOFT
         elif n_type == "custom":
             icon = FluentIcon.DOCUMENT
-            glyph_color = "#FFFFFF"
-            badge_bg = "#3A3A3C"
+            glyph_color = Theme.TEXT_PRIMARY
+            badge_bg = Theme.BG_SURFACE_2
             duration = 0
 
         # Leading 40x40 icon badge with 9px radius
@@ -243,14 +244,14 @@ class ToastNotification(QFrame):
         formatted_title = _clean_title(title) if title else ""
         self.title_lbl = ToastLabel(formatted_title, max_width=268)
         self.title_lbl.setStyleSheet(
-            "color: #FFFFFF; font-family: -apple-system, 'SF Pro Text', 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_PRIMARY}; font-family: -apple-system, 'SF Pro Text', 'PT Root UI', sans-serif; "
             "font-size: 15px; font-weight: 600;"
         )
 
         has_msg = bool(message and message.strip())
         self.msg_lbl = ToastLabel(message if has_msg else "", max_width=268)
         self.msg_lbl.setStyleSheet(
-            "color: #8E8E93; font-family: -apple-system, 'SF Pro Text', 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: -apple-system, 'SF Pro Text', 'PT Root UI', sans-serif; "
             "font-size: 13px; font-weight: 400;"
         )
         self.msg_lbl.setVisible(has_msg)
@@ -286,7 +287,7 @@ class ToastNotification(QFrame):
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.setFixedHeight(28)
         is_destructive = text.lower() in ["cancel", "stop", "abort"]
-        action_color = "#E24B4A" if is_destructive else "#56C972"
+        action_color = Theme.DANGER_TEXT if is_destructive else Theme.ACCENT_PRIMARY
         self.cancel_btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: transparent;
@@ -300,25 +301,25 @@ class ToastNotification(QFrame):
             }}
             QPushButton:hover {{ color: {action_color}; opacity: 0.8; }}
             QPushButton:pressed {{ color: {action_color}; opacity: 0.6; }}
-            QPushButton:disabled {{ color: #636366; }}
+            QPushButton:disabled {{ color: {Theme.TEXT_TERTIARY}; }}
         """)
         self.cancel_btn.clicked.connect(self._on_cancel)
         self.layout().addWidget(self.cancel_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
     def _add_close_button(self):
         self.close_btn = QPushButton()
-        self.close_btn.setIcon(FluentIcon.CLOSE.icon(color=QColor("#8E8E93")))
+        self.close_btn.setIcon(FluentIcon.CLOSE.icon(color=QColor(Theme.TEXT_SECONDARY)))
         self.close_btn.setIconSize(QSize(12, 12))
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_btn.setFixedSize(24, 24)
-        self.close_btn.setStyleSheet("""
-            QPushButton {
+        self.close_btn.setStyleSheet(f"""
+            QPushButton {{
                 background-color: transparent;
                 border: none;
                 border-radius: 12px;
-            }
-            QPushButton:hover { background-color: rgba(255, 255, 255, 0.08); }
-            QPushButton:pressed { background-color: rgba(255, 255, 255, 0.04); }
+            }}
+            QPushButton:hover {{ background-color: {Theme.BTN_SEC_HOVER}; }}
+            QPushButton:pressed {{ background-color: {Theme.BTN_SEC_PRESSED}; }}
         """)
         self.close_btn.clicked.connect(self.close_anim)
         self.layout().addWidget(self.close_btn, 0, Qt.AlignmentFlag.AlignTop)

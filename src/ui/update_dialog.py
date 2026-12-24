@@ -10,6 +10,7 @@ from src.ui.toast_system import ToastNotification as InfoBar
  
 from ..core.config import APP_BUILD, APP_VERSION
 from .components import ZugzwangDialog
+from .theme import Theme
 
 
 class UpdateDialog(ZugzwangDialog):
@@ -53,13 +54,13 @@ class UpdateDialog(ZugzwangDialog):
         # Subtitle for version info (inserted just after the title at index 1)
         self.subtitle_label = QLabel(f"Version {self.new_version} is available")
         self.subtitle_label.setStyleSheet(
-            "color: #56C972; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; "
-            "font-size: 12px; font-weight: 600; background: rgba(48, 209, 88, 0.12); "
-            "border: 1px solid rgba(48, 209, 88, 0.25); border-radius: 6px; padding: 3px 8px;"
+            f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; "
+            f"font-size: 12px; font-weight: 600; background: {Theme.ACCENT_SOFT}; "
+            f"border: 1px solid {Theme.ACCENT_BORDER}; border-radius: 6px; padding: 3px 8px;"
         )
         self.subtitle_label.setAlignment(Qt.AlignCenter)
         layout.insertWidget(1, self.subtitle_label)
-        
+
         # Optional release notes preview
         insert_idx = 3
         if has_notes:
@@ -67,16 +68,16 @@ class UpdateDialog(ZugzwangDialog):
             self.notes_view.setReadOnly(True)
             self.notes_view.setPlainText(self.release_notes)
             self.notes_view.setFixedHeight(75)
-            self.notes_view.setStyleSheet("""
-                QTextEdit {
-                    background: rgba(255, 255, 255, 0.05);
-                    border: 1px solid rgba(255, 255, 255, 0.1);
+            self.notes_view.setStyleSheet(f"""
+                QTextEdit {{
+                    background: {Theme.BG_SURFACE_2};
+                    border: 1px solid {Theme.BORDER_LIGHT};
                     border-radius: 8px;
-                    color: #D1D1D6;
+                    color: {Theme.TEXT_SECONDARY};
                     font-family: 'SF Pro Text', 'PT Root UI', sans-serif;
                     font-size: 11px;
                     padding: 6px 8px;
-                }
+                }}
             """)
             layout.insertWidget(insert_idx, self.notes_view)
             insert_idx += 1
@@ -86,19 +87,19 @@ class UpdateDialog(ZugzwangDialog):
         self.progress_bar.setFixedHeight(6)
         self.progress_bar.setTextVisible(False)
         self.progress_bar.setVisible(False)
-        self.progress_bar.setStyleSheet("""
-            QProgressBar { background: rgba(255, 255, 255, 0.1); border: none; border-radius: 3px; }
-            QProgressBar::chunk { background: #30D158; border-radius: 3px; }
+        self.progress_bar.setStyleSheet(f"""
+            QProgressBar {{ background: {Theme.BG_SURFACE_2}; border: none; border-radius: 3px; }}
+            QProgressBar::chunk {{ background: {Theme.ACCENT_PRIMARY}; border-radius: 3px; }}
         """)
-        
+
         self.status_label = QLabel("")
         self.status_label.setVisible(False)
         self.status_label.setAlignment(Qt.AlignCenter)
-        self.status_label.setStyleSheet("color: #8E8E93; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
-        
+        self.status_label.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
+
         layout.insertWidget(insert_idx, self.progress_bar)
         layout.insertWidget(insert_idx + 1, self.status_label)
-        
+
         # Re-wire OK button to start update instead of closing immediately
         self.ok_btn.clicked.disconnect()
         self.ok_btn.clicked.connect(self._start_update)
@@ -117,7 +118,7 @@ class UpdateDialog(ZugzwangDialog):
         self.progress_bar.setVisible(True)
         self.status_label.setVisible(True)
         self.status_label.setText("Starting download...")
-        self.status_label.setStyleSheet("color: #8E8E93; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
+        self.status_label.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
         self.update_started.emit(self.download_url)
 
     def set_progress(self, val: int):
@@ -127,11 +128,11 @@ class UpdateDialog(ZugzwangDialog):
     def set_finished(self):
         self.progress_bar.setValue(100)
         self.status_label.setText("Download complete! Launching update...")
-        self.status_label.setStyleSheet("color: #30D158; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+        self.status_label.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
 
     def set_error(self, msg: str):
         self.status_label.setText(f"Error: {msg}")
-        self.status_label.setStyleSheet("color: #FF453A; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
+        self.status_label.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
         self.ok_btn.setEnabled(True)
         self.cancel_btn.setEnabled(True)
         InfoBar.error("Update Failed", msg, duration=5000, parent=self)

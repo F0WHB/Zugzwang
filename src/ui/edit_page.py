@@ -2,17 +2,17 @@ from __future__ import annotations
 from .toast_system import ToastNotification
 _SCROLLBAR_STYLE = """
     QScrollBar:vertical {
-        background: #1a1a1a;
+        background: transparent;
         width: 4px;
         margin: 0;
     }
     QScrollBar::handle:vertical {
-        background: #333333;
+        background: rgba(148, 163, 184, 0.35);
         border-radius: 2px;
         min-height: 20px;
     }
     QScrollBar::handle:vertical:hover {
-        background: #444444;
+        background: rgba(148, 163, 184, 0.55);
     }
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
         height: 0px;
@@ -129,33 +129,36 @@ class SegmentTabButton(QPushButton):
         )
         layout.addWidget(self._display)
 
-        self.active_style = """
-            QPushButton {
-                background: transparent;
-                border: none;
-                border-bottom: 2px solid #4CAF50;
-                border-radius: 0px;
-            }
-        """
-        self.inactive_style = """
-            QPushButton {
-                background: transparent;
-                border: none;
-                border-bottom: 2px solid transparent;
-                border-radius: 0px;
-            }
-            QPushButton:hover {
-                background: rgba(255, 255, 255, 0.03);
-            }
-        """
-        self.setStyleSheet(self.inactive_style)
+        Theme.bind(self, self._apply_tab_theme)
+
+    def _apply_tab_theme(self):
+        if self._is_active:
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    background: transparent;
+                    border: none;
+                    border-bottom: 2px solid {Theme.ACCENT_PRIMARY};
+                    border-radius: 0px;
+                }}
+            """)
+        else:
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    background: transparent;
+                    border: none;
+                    border-bottom: 2px solid transparent;
+                    border-radius: 0px;
+                }}
+                QPushButton:hover {{
+                    background: {Theme.BG_SURFACE_2};
+                }}
+            """)
         self._refresh_label()
 
     def set_active(self, active: bool):
         self._is_active = active
         self.setChecked(active)
-        self.setStyleSheet(self.active_style if active else self.inactive_style)
-        self._refresh_label()
+        self._apply_tab_theme()
 
     def set_count(self, count: int):
         self._count = count
@@ -163,12 +166,12 @@ class SegmentTabButton(QPushButton):
 
     def _refresh_label(self):
         if self._is_active:
-            label_color = "#ffffff"
-            count_color = "#888888"
+            label_color = Theme.TEXT_PRIMARY
+            count_color = Theme.TEXT_SECONDARY
             weight = 500
         else:
-            label_color = "#aaaaaa"
-            count_color = "#555555"
+            label_color = Theme.TEXT_SECONDARY
+            count_color = Theme.TEXT_TERTIARY
             weight = 400
         count_str = f" {self._count}" if self._count > 0 else ""
         self._display.setText(
@@ -292,10 +295,16 @@ class ElidedLabel(QLabel):
     def __init__(self, text="", parent=None):
         super().__init__("", parent)
         self._full_text = text
+        self.setMinimumWidth(0)
         self.setText(text)
+
+    def minimumSizeHint(self):
+        sz = super().minimumSizeHint()
+        return QSize(min(sz.width(), 40), sz.height())
 
     def setText(self, text):
         self._full_text = text
+        self.setToolTip(text or "")
         self.update_elided()
 
     def resizeEvent(self, event):
@@ -332,8 +341,8 @@ class LeadRowWidget(QFrame):
 
         name = unescape(record.company_name or "Unknown company")
         company = ElidedLabel(name)
-        company.setStyleSheet("""
-            color: #FFFFFF;
+        Theme.bind(company, lambda: f"""
+            color: {Theme.TEXT_PRIMARY};
             font-family: 'PT Root UI', sans-serif;
             font-size: 13px;
             font-weight: 600;
@@ -351,8 +360,8 @@ class LeadRowWidget(QFrame):
         city   = record.city or ""
         sub_text = f"{job} · {city}" if city else job
         meta   = ElidedLabel(sub_text)
-        meta.setStyleSheet("""
-            color: #AFB5BF;
+        Theme.bind(meta, lambda: f"""
+            color: {Theme.TEXT_SECONDARY};
             font-family: 'PT Root UI', sans-serif;
             font-size: 11px;
             font-weight: 400;
@@ -363,7 +372,7 @@ class LeadRowWidget(QFrame):
         meta.setToolTip(sub_text)
         root.addWidget(meta)
 
-        self._apply_style()
+        Theme.bind(self, self._apply_style)
 
     def set_selected(self, selected: bool):
         if self.property("selected") == selected:
@@ -373,25 +382,26 @@ class LeadRowWidget(QFrame):
 
     def _apply_style(self):
         if self.property("selected"):
-            self.setStyleSheet("""
-                QFrame#leadRow {
-                    background: #242824;
-                    border: 1px solid #56C972;
+            self.setStyleSheet(f"""
+                QFrame#leadRow {{
+                    background: {Theme.ACCENT_SOFT};
+                    border: 1px solid {Theme.ACCENT_PRIMARY};
                     border-radius: 6px;
                     margin: 0px;
-                }
+                }}
             """)
         else:
-            self.setStyleSheet("""
-                QFrame#leadRow {
-                    background: rgba(255, 255, 255, 0.03);
-                    border: none;
+            self.setStyleSheet(f"""
+                QFrame#leadRow {{
+                    background: {Theme.BG_SURFACE_2};
+                    border: 1px solid transparent;
                     border-radius: 8px;
                     margin: 1px 0px;
-                }
-                QFrame#leadRow:hover {
-                    background: rgba(255, 255, 255, 0.06);
-                }
+                }}
+                QFrame#leadRow:hover {{
+                    background: {Theme.BTN_SEC_HOVER};
+                    border-color: {Theme.BORDER_LIGHT};
+                }}
             """)
 
 
@@ -407,60 +417,64 @@ class FindReplaceBar(QFrame):
         self._editor = editor
         self.setObjectName("findBar")
         self.setFixedHeight(44)
-        self.setStyleSheet("""
-            QFrame#findBar {
-                background: #1a1a1a;
-                border: 1px solid #2a2a2a;
+        Theme.bind(self, lambda: f"""
+            QFrame#findBar {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 4px;
-            }
+            }}
         """)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 0, 10, 0)
         layout.setSpacing(8)
 
-        input_ss = (
-            "QLineEdit { background: #111111; border: 1px solid #2a2a2a; "
-            "border-radius: 4px; color: #cccccc; padding: 0 8px; font-size: 12px; }"
-            "QLineEdit:focus { border-color: #4CAF50; }"
-        )
+        def _input_ss():
+            return (
+                f"QLineEdit {{ background: {Theme.BG_INPUT}; border: 1px solid {Theme.BORDER_LIGHT}; "
+                f"border-radius: 4px; color: {Theme.TEXT_PRIMARY}; padding: 0 8px; font-size: 12px; }}"
+                f"QLineEdit:focus {{ border-color: {Theme.ACCENT_PRIMARY}; }}"
+            )
 
         self._find_input = QLineEdit()
         self._find_input.setPlaceholderText("Find…")
         self._find_input.setFixedHeight(28)
-        self._find_input.setStyleSheet(input_ss)
+        Theme.bind(self._find_input, _input_ss)
         self._find_input.returnPressed.connect(self._find_next)
 
         self._replace_input = QLineEdit()
         self._replace_input.setPlaceholderText("Replace…")
         self._replace_input.setFixedHeight(28)
-        self._replace_input.setStyleSheet(input_ss)
+        Theme.bind(self._replace_input, _input_ss)
 
         self._case_cb = QCheckBox(tr("Aa", get_language(config_manager.settings.app_language)))
-        self._case_cb.setStyleSheet(
-            "QCheckBox { color: #AEAEB2; font-size: 11px; }"
+        Theme.bind(self._case_cb, lambda: (
+            f"QCheckBox {{ color: {Theme.TEXT_SECONDARY}; font-size: 11px; }}"
             "QCheckBox::indicator { width: 14px; height: 14px; }"
-        )
+        ))
 
-        btn_ss = (
-            "QPushButton { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 4px; "
-            "color: #999999; font-size: 11px; padding: 3px 10px; }"
-            "QPushButton:hover { background: #222222; border-color: #444444; color: #eeeeee; }"
-            "QPushButton:pressed { background: #4CAF50; color: #ffffff; }"
-        )
+        def _btn_ss():
+            return (
+                f"QPushButton {{ background: {Theme.BTN_SEC_BG}; border: 1px solid {Theme.BTN_SEC_BORDER}; border-radius: 4px; "
+                f"color: {Theme.BTN_SEC_TEXT}; font-size: 11px; padding: 3px 10px; }}"
+                f"QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border-color: {Theme.BORDER_STRONG}; color: {Theme.TEXT_PRIMARY}; }}"
+                f"QPushButton:pressed {{ background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; }}"
+            )
 
-        btn_next    = self._small_btn("Next",       btn_ss, self._find_next)
-        btn_prev    = self._small_btn("Prev",       btn_ss, self._find_prev)
-        btn_replace = self._small_btn("Replace",    btn_ss, self._replace_one)
-        btn_all     = self._small_btn("Replace All",btn_ss, self._replace_all)
-        btn_close   = self._small_btn("✕",          btn_ss, self.hide)
+        btn_next    = self._small_btn("Next",       _btn_ss, self._find_next)
+        btn_prev    = self._small_btn("Prev",       _btn_ss, self._find_prev)
+        btn_replace = self._small_btn("Replace",    _btn_ss, self._replace_one)
+        btn_all     = self._small_btn("Replace All",_btn_ss, self._replace_all)
+        btn_close   = self._small_btn("✕",          _btn_ss, self.hide)
 
         self._match_label = QLabel("")
-        self._match_label.setStyleSheet(
-            "color: #636366; font-size: 10px; background: transparent;"
-        )
+        Theme.bind(self._match_label, lambda: (
+            f"color: {Theme.TEXT_TERTIARY}; font-size: 10px; background: transparent;"
+        ))
 
-        layout.addWidget(QLabel("🔍", styleSheet="color:#8E8E93; background:transparent;"))
+        find_ico = QLabel("🔍")
+        Theme.bind(find_ico, lambda: f"color:{Theme.TEXT_SECONDARY}; background:transparent;")
+        layout.addWidget(find_ico)
         layout.addWidget(self._find_input, 2)
         layout.addWidget(self._replace_input, 2)
         layout.addWidget(self._case_cb)
@@ -471,10 +485,10 @@ class FindReplaceBar(QFrame):
         layout.addWidget(self._match_label, 1)
         layout.addWidget(btn_close)
 
-    def _small_btn(self, text, ss, slot):
+    def _small_btn(self, text, ss_fn, slot):
         b = PushButton(text)
         b.setFixedHeight(26)
-        b.setStyleSheet(ss)
+        Theme.bind(b, ss_fn)
         b.clicked.connect(slot)
         return b
 
@@ -560,8 +574,8 @@ def _highlight_placeholders(editor: QTextEdit):
     Highlight any remaining {{...}} in red so the user knows they are un-filled.
     """
     fmt = QTextCharFormat()
-    fmt.setBackground(QColor("#5C1A1A"))
-    fmt.setForeground(QColor("#FF6B6B"))
+    fmt.setBackground(QColor(Theme.DANGER_SOFT))
+    fmt.setForeground(QColor(Theme.DANGER_TEXT))
 
     extras: list[QTextEdit.ExtraSelection] = []
     text  = editor.toPlainText()
@@ -592,15 +606,15 @@ class PDFDropZone(QFrame):
         self.setCursor(Qt.PointingHandCursor)
         self.setObjectName("pdfDropZone")
 
-        self.setStyleSheet("""
-            QFrame#pdfDropZone {
-                background: rgba(255,255,255,0.035);
-                border: 0.5px dashed rgba(255,255,255,0.18);
+        Theme.bind(self, lambda: f"""
+            QFrame#pdfDropZone {{
+                background: {Theme.BG_SURFACE_2};
+                border: 1px dashed {Theme.BORDER_STRONG};
                 border-radius: 9px;
-            }
-            QFrame#pdfDropZone:hover {
-                border-color: #30D158;
-            }
+            }}
+            QFrame#pdfDropZone:hover {{
+                border-color: {Theme.ACCENT_PRIMARY};
+            }}
         """)
 
         layout = QVBoxLayout(self)
@@ -608,10 +622,10 @@ class PDFDropZone(QFrame):
         layout.setAlignment(Qt.AlignCenter)
         self.label = QLabel(tr("Drop Bewerbung PDF here\nor click to browse", get_language(config_manager.settings.app_language)))
         self.label.setAlignment(Qt.AlignCenter)
-        self.label.setStyleSheet(
-            "color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; "
+        Theme.bind(self.label, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; "
             "font-size: 11px; font-weight: 400; background: transparent; border: none;"
-        )
+        ))
         layout.addWidget(self.label)
 
     def dragEnterEvent(self, event):
@@ -652,30 +666,33 @@ class MappeButton(QPushButton):
         self.setCursor(Qt.PointingHandCursor)
         self.setToolTip(tooltip)
         
-        self.normal_icon = _render_tinted_icon(icon_name, 14, "#888888")
-        self.hover_icon = _render_tinted_icon(icon_name, 14, "#cccccc")
-        self.disabled_icon = _render_tinted_icon(icon_name, 14, "#333333")
-        
+        Theme.bind(self, self._refresh_mappe_theme)
+
+    def _refresh_mappe_theme(self):
+        self.normal_icon = _render_tinted_icon(self.icon_name, 14, Theme.TEXT_SECONDARY)
+        self.hover_icon = _render_tinted_icon(self.icon_name, 14, Theme.TEXT_PRIMARY)
+        self.disabled_icon = _render_tinted_icon(self.icon_name, 14, Theme.TEXT_TERTIARY)
+
         self.setIcon(self.normal_icon)
         self.setIconSize(QSize(14, 14))
-        
-        self.setStyleSheet("""
-            QPushButton {
-                background: #1a1a1a;
-                border: 1px solid #2a2a2a;
+
+        self.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 4px;
-            }
-            QPushButton:hover {
-                border-color: #444444;
-                background: #1f1f1f;
-            }
-            QPushButton:pressed {
-                background: #252525;
-            }
-            QPushButton:disabled {
-                background: #111111;
-                border-color: #1a1a1a;
-            }
+            }}
+            QPushButton:hover {{
+                border-color: {Theme.BORDER_STRONG};
+                background: {Theme.BTN_SEC_HOVER};
+            }}
+            QPushButton:pressed {{
+                background: {Theme.BG_SURFACE_2};
+            }}
+            QPushButton:disabled {{
+                background: {Theme.BTN_DISABLED_BG};
+                border-color: {Theme.BORDER_SUBTLE};
+            }}
         """)
 
     def enterEvent(self, event):
@@ -702,31 +719,31 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QColor
 
 class AppleConfirmDialog(QDialog):
-    def __init__(self, title: str, text: str, confirm_text: str = "Delete", confirm_color: str = "#FF453A", parent=None):
+    def __init__(self, title: str, text: str, confirm_text: str = "Delete", confirm_color: str = "", parent=None):
         super().__init__(parent)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint | Qt.WindowSystemMenuHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setFixedSize(320, 160)
-        
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
         bg = QWidget()
-        bg.setStyleSheet("QWidget { background: rgba(40, 40, 40, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; }")
+        Theme.bind(bg, lambda: f"QWidget {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 14px; }}")
         bg_layout = QVBoxLayout(bg)
         bg_layout.setContentsMargins(20, 20, 20, 20)
         bg_layout.setSpacing(8)
 
         title_lbl = QLabel(title)
-        title_lbl.setStyleSheet("color: #FFFFFF; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 16px; font-weight: 600; background: transparent; border: none;")
+        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 16px; font-weight: 600; background: transparent; border: none;")
         title_lbl.setAlignment(Qt.AlignCenter)
         bg_layout.addWidget(title_lbl)
 
         text_lbl = QLabel(text)
         text_lbl.setWordWrap(True)
         text_lbl.setAlignment(Qt.AlignCenter)
-        text_lbl.setStyleSheet("color: rgba(255, 255, 255, 0.7); font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
+        Theme.bind(text_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
         bg_layout.addWidget(text_lbl, 1)
 
         btn_layout = QHBoxLayout()
@@ -736,13 +753,18 @@ class AppleConfirmDialog(QDialog):
         btn_cancel = QPushButton(tr("Cancel", get_language(config_manager.settings.app_language)))
         btn_cancel.setCursor(Qt.PointingHandCursor)
         btn_cancel.setFixedHeight(32)
-        btn_cancel.setStyleSheet("QPushButton { background: rgba(255, 255, 255, 0.1); color: white; border: none; border-radius: 6px; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; } QPushButton:hover { background: rgba(255, 255, 255, 0.15); }")
+        Theme.bind(btn_cancel, lambda: Theme.zugzwang_button(radius=8))
         btn_cancel.clicked.connect(self.reject)
-        
+
         btn_delete = QPushButton(confirm_text)
         btn_delete.setCursor(Qt.PointingHandCursor)
         btn_delete.setFixedHeight(32)
-        btn_delete.setStyleSheet(f"QPushButton {{ background: {confirm_color}; color: white; border: none; border-radius: 6px; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; }} QPushButton:hover {{ background: {confirm_color}CC; }}")
+        if confirm_color.lower() in ("primary", "#30d158"):
+            Theme.bind(btn_delete, lambda: Theme.zugzwang_primary_button(radius=8))
+        elif not confirm_color or confirm_color.lower() == "#ff453a":
+            Theme.bind(btn_delete, lambda: f"QPushButton {{ background: {Theme.DANGER}; color: #FFFFFF; border: none; border-radius: 8px; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; }} QPushButton:hover {{ background: {Theme.DANGER_HOVER}; }}")
+        else:
+            btn_delete.setStyleSheet(f"QPushButton {{ background: {confirm_color}; color: #FFFFFF; border: none; border-radius: 8px; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; }} QPushButton:hover {{ background: {confirm_color}CC; }}")
         btn_delete.clicked.connect(self.accept)
 
         btn_layout.addWidget(btn_cancel)
@@ -779,16 +801,16 @@ class ZeugnisCard(QFrame):
         self.setObjectName("ZeugnisCard")
         self.setFixedHeight(54)
 
-        self.setStyleSheet("""
-            QFrame#ZeugnisCard {
-                background: rgba(255, 255, 255, 0.04);
-                border: 1px solid rgba(255, 255, 255, 0.07);
+        self.setStyleSheet(f"""
+            QFrame#ZeugnisCard {{
+                background: {Theme.BG_SURFACE_2};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 10px;
-            }
-            QFrame#ZeugnisCard:hover {
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.13);
-            }
+            }}
+            QFrame#ZeugnisCard:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+                border: 1px solid {Theme.BORDER_STRONG};
+            }}
         """)
 
         layout = QHBoxLayout(self)
@@ -799,28 +821,28 @@ class ZeugnisCard(QFrame):
         self.idx_badge = QLabel(f"{index + 1}")
         self.idx_badge.setFixedSize(22, 22)
         self.idx_badge.setAlignment(Qt.AlignCenter)
-        self.idx_badge.setStyleSheet("""
-            QLabel {
-                background: rgba(255, 255, 255, 0.08);
-                color: #8E8E93;
+        self.idx_badge.setStyleSheet(f"""
+            QLabel {{
+                background: {Theme.BG_INPUT};
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
                 font-size: 11px;
                 font-weight: 700;
                 border-radius: 6px;
-                border: none;
-            }
+                border: 1px solid {Theme.BORDER_LIGHT};
+            }}
         """)
         layout.addWidget(self.idx_badge)
 
-        # 2. PDF Icon Chip (Apple Red/Coral accent)
+        # 2. PDF Icon Chip
         icon_chip = QFrame()
         icon_chip.setFixedSize(32, 32)
-        icon_chip.setStyleSheet("""
-            QFrame {
-                background: rgba(255, 69, 58, 0.12);
-                border: 1px solid rgba(255, 69, 58, 0.22);
+        icon_chip.setStyleSheet(f"""
+            QFrame {{
+                background: {Theme.DANGER_SOFT};
+                border: 1px solid {Theme.DANGER_BORDER};
                 border-radius: 7px;
-            }
+            }}
         """)
         chip_layout = QVBoxLayout(icon_chip)
         chip_layout.setContentsMargins(0, 0, 0, 0)
@@ -828,7 +850,7 @@ class ZeugnisCard(QFrame):
 
         pdf_icon = IconWidget(FluentIcon.DOCUMENT)
         pdf_icon.setFixedSize(16, 16)
-        pdf_icon.setStyleSheet("color: #FF453A; background: transparent; border: none;")
+        pdf_icon.setStyleSheet(f"color: {Theme.DANGER_TEXT}; background: transparent; border: none;")
         chip_layout.addWidget(pdf_icon, 0, Qt.AlignCenter)
         layout.addWidget(icon_chip)
 
@@ -842,8 +864,8 @@ class ZeugnisCard(QFrame):
         file_exists = p.exists() if path_str else False
 
         title_lbl = QLabel(filename)
-        title_lbl.setStyleSheet("""
-            color: #FFFFFF;
+        title_lbl.setStyleSheet(f"""
+            color: {Theme.TEXT_PRIMARY};
             font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
             font-size: 13px;
             font-weight: 600;
@@ -863,7 +885,7 @@ class ZeugnisCard(QFrame):
         else:
             size_str = "File not found"
 
-        status_color = "#8E8E93" if file_exists else "#FF453A"
+        status_color = Theme.TEXT_SECONDARY if file_exists else Theme.DANGER_TEXT
         sub_lbl = QLabel(f"PDF • {size_str}")
         sub_lbl.setStyleSheet(f"""
             color: {status_color};
@@ -881,27 +903,27 @@ class ZeugnisCard(QFrame):
         btn_layout.setSpacing(4)
         btn_layout.setContentsMargins(0, 0, 0, 0)
 
-        btn_style = """
-            QPushButton {
-                background: rgba(255, 255, 255, 0.05);
-                border: 1px solid rgba(255, 255, 255, 0.07);
+        btn_style = f"""
+            QPushButton {{
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 6px;
-                color: #AEAEB2;
+                color: {Theme.BTN_SEC_TEXT};
                 font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
                 font-size: 11px;
                 font-weight: 600;
                 padding: 0px;
-            }
-            QPushButton:hover {
-                background: rgba(255, 255, 255, 0.12);
-                border-color: rgba(255, 255, 255, 0.18);
-                color: #FFFFFF;
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+                border-color: {Theme.BORDER_STRONG};
+                color: {Theme.TEXT_PRIMARY};
+            }}
+            QPushButton:disabled {{
                 background: transparent;
                 border-color: transparent;
-                color: rgba(255, 255, 255, 0.15);
-            }
+                color: {Theme.TEXT_TERTIARY};
+            }}
         """
 
         self.up_btn = QPushButton("↑")
@@ -926,22 +948,22 @@ class ZeugnisCard(QFrame):
         self.rm_btn.setFixedSize(26, 26)
         self.rm_btn.setToolTip("Remove Certificate")
         self.rm_btn.setCursor(Qt.PointingHandCursor)
-        self.rm_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(255, 255, 255, 0.05);
-                border: 1px solid rgba(255, 255, 255, 0.07);
+        self.rm_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 6px;
-                color: #8E8E93;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
                 font-size: 11px;
                 font-weight: 600;
                 padding: 0px;
-            }
-            QPushButton:hover {
-                background: rgba(255, 69, 58, 0.15);
-                border-color: rgba(255, 69, 58, 0.3);
-                color: #FF453A;
-            }
+            }}
+            QPushButton:hover {{
+                background: {Theme.DANGER_SOFT};
+                border-color: {Theme.DANGER_BORDER};
+                color: {Theme.DANGER_TEXT};
+            }}
         """)
         self.rm_btn.clicked.connect(lambda: self.remove_requested.emit(self.index))
         btn_layout.addWidget(self.rm_btn)
@@ -979,18 +1001,18 @@ class ZeugisseManagerDialog(QDialog):
         # Main macOS glass/surface container
         self.container = QFrame(self)
         self.container.setObjectName("MainContainer")
-        self.container.setStyleSheet("""
-            QFrame#MainContainer {
-                background: #1E1E22;
-                border: 1px solid rgba(255, 255, 255, 0.12);
+        self.container.setStyleSheet(f"""
+            QFrame#MainContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 16px;
-            }
+            }}
         """)
 
         # Drop shadow
         shadow = QGraphicsDropShadowEffect(self.container)
         shadow.setBlurRadius(28)
-        shadow.setColor(QColor(0, 0, 0, 160))
+        shadow.setColor(QColor(0, 0, 0, 120 if Theme.is_dark() else 45))
         shadow.setOffset(0, 10)
         self.container.setGraphicsEffect(shadow)
 
@@ -1002,21 +1024,21 @@ class ZeugisseManagerDialog(QDialog):
         inner_layout.setSpacing(14)
 
         # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        # 1. PRO APPLE HEADER
+        # 1. PRO HEADER
         # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         header_layout = QHBoxLayout()
         header_layout.setContentsMargins(0, 0, 0, 0)
         header_layout.setSpacing(14)
 
-        # Header Icon Chip (Red/Coral Certificate Badge)
+        # Header Icon Chip
         icon_badge = QFrame()
         icon_badge.setFixedSize(42, 42)
-        icon_badge.setStyleSheet("""
-            QFrame {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(255, 69, 58, 0.18), stop:1 rgba(255, 69, 58, 0.08));
-                border: 1px solid rgba(255, 69, 58, 0.28);
+        icon_badge.setStyleSheet(f"""
+            QFrame {{
+                background: {Theme.DANGER_SOFT};
+                border: 1px solid {Theme.DANGER_BORDER};
                 border-radius: 11px;
-            }
+            }}
         """)
         ib_layout = QVBoxLayout(icon_badge)
         ib_layout.setContentsMargins(0, 0, 0, 0)
@@ -1024,7 +1046,7 @@ class ZeugisseManagerDialog(QDialog):
 
         top_icon = IconWidget(FluentIcon.DOCUMENT)
         top_icon.setFixedSize(20, 20)
-        top_icon.setStyleSheet("color: #FF453A; background: transparent; border: none;")
+        top_icon.setStyleSheet(f"color: {Theme.DANGER_TEXT}; background: transparent; border: none;")
         ib_layout.addWidget(top_icon, 0, Qt.AlignCenter)
         header_layout.addWidget(icon_badge, 0, Qt.AlignVCenter)
 
@@ -1034,8 +1056,8 @@ class ZeugisseManagerDialog(QDialog):
         title_block.setContentsMargins(0, 0, 0, 0)
 
         title_lbl = QLabel("Manage Zeugnisse")
-        title_lbl.setStyleSheet("""
-            color: #FFFFFF;
+        title_lbl.setStyleSheet(f"""
+            color: {Theme.TEXT_PRIMARY};
             font-family: 'SF Pro Display', 'PT Root UI', -apple-system, sans-serif;
             font-size: 17px;
             font-weight: 700;
@@ -1045,8 +1067,8 @@ class ZeugisseManagerDialog(QDialog):
         title_block.addWidget(title_lbl)
 
         sub_lbl = QLabel("Attach and reorder certificate PDFs for your application.")
-        sub_lbl.setStyleSheet("""
-            color: #8E8E93;
+        sub_lbl.setStyleSheet(f"""
+            color: {Theme.TEXT_SECONDARY};
             font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
             font-size: 12px;
             font-weight: 400;
@@ -1061,21 +1083,21 @@ class ZeugisseManagerDialog(QDialog):
         close_btn = QPushButton("✕")
         close_btn.setFixedSize(28, 28)
         close_btn.setCursor(Qt.PointingHandCursor)
-        close_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(255, 255, 255, 0.08);
+        close_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 14px;
-                color: #8E8E93;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'SF Pro Text', sans-serif;
                 font-size: 12px;
                 font-weight: 600;
                 padding: 0px;
-            }
-            QPushButton:hover {
-                background: rgba(255, 255, 255, 0.12);
-                color: #FFFFFF;
-            }
+            }}
+            QPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+                color: {Theme.TEXT_PRIMARY};
+            }}
         """)
         close_btn.clicked.connect(self.reject)
         header_layout.addWidget(close_btn, 0, Qt.AlignTop)
@@ -1085,7 +1107,7 @@ class ZeugisseManagerDialog(QDialog):
         # Divider
         divider = QFrame()
         divider.setFixedHeight(1)
-        divider.setStyleSheet("background: rgba(255, 255, 255, 0.08); border: none;")
+        divider.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border: none;")
         inner_layout.addWidget(divider)
 
         # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1095,28 +1117,28 @@ class ZeugisseManagerDialog(QDialog):
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setFrameShape(QFrame.NoFrame)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.scroll_area.setStyleSheet("""
-            QScrollArea {
+        self.scroll_area.setStyleSheet(f"""
+            QScrollArea {{
                 background: transparent;
                 border: none;
-            }
-            QScrollBar:vertical {
+            }}
+            QScrollBar:vertical {{
                 background: transparent;
                 width: 6px;
                 margin: 0px;
-            }
-            QScrollBar::handle:vertical {
-                background: rgba(255, 255, 255, 0.16);
+            }}
+            QScrollBar::handle:vertical {{
+                background: {Theme.SCROLLBAR_HANDLE};
                 border-radius: 3px;
                 min-height: 24px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background: rgba(255, 255, 255, 0.28);
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+            }}
+            QScrollBar::handle:vertical:hover {{
+                background: {Theme.SCROLLBAR_HOVER};
+            }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 height: 0px;
                 background: transparent;
-            }
+            }}
         """)
 
         self.cards_container = QWidget()
@@ -1130,11 +1152,11 @@ class ZeugisseManagerDialog(QDialog):
         inner_layout.addWidget(self.scroll_area, 1)
 
         # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        # 3. PRO APPLE FOOTER TOOLBAR
+        # 3. FOOTER TOOLBAR
         # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         footer_divider = QFrame()
         footer_divider.setFixedHeight(1)
-        footer_divider.setStyleSheet("background: rgba(255, 255, 255, 0.08); border: none;")
+        footer_divider.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border: none;")
         inner_layout.addWidget(footer_divider)
 
         footer_layout = QHBoxLayout()
@@ -1145,32 +1167,14 @@ class ZeugisseManagerDialog(QDialog):
         self.add_btn = QPushButton("+ Add Certificates")
         self.add_btn.setFixedHeight(34)
         self.add_btn.setCursor(Qt.PointingHandCursor)
-        self.add_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.14);
-                border-radius: 8px;
-                color: #FFFFFF;
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
-                font-size: 12px;
-                font-weight: 600;
-                padding: 0 14px;
-            }
-            QPushButton:hover {
-                background: rgba(255, 255, 255, 0.13);
-                border-color: rgba(255, 255, 255, 0.22);
-            }
-            QPushButton:pressed {
-                background: rgba(255, 255, 255, 0.06);
-            }
-        """)
+        self.add_btn.setStyleSheet(Theme.zugzwang_button(radius=8))
         self.add_btn.clicked.connect(self._add_files)
         footer_layout.addWidget(self.add_btn)
 
         # Counter text
         self.count_lbl = QLabel("")
-        self.count_lbl.setStyleSheet("""
-            color: #8E8E93;
+        self.count_lbl.setStyleSheet(f"""
+            color: {Theme.TEXT_SECONDARY};
             font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
             font-size: 11px;
             font-weight: 500;
@@ -1183,19 +1187,19 @@ class ZeugisseManagerDialog(QDialog):
         # Clear All link button
         self.clear_all_btn = QPushButton("Clear all")
         self.clear_all_btn.setCursor(Qt.PointingHandCursor)
-        self.clear_all_btn.setStyleSheet("""
-            QPushButton {
+        self.clear_all_btn.setStyleSheet(f"""
+            QPushButton {{
                 background: transparent;
                 border: none;
-                color: #8E8E93;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
                 font-size: 11px;
                 text-decoration: underline;
                 padding: 0 4px;
-            }
-            QPushButton:hover {
-                color: #FF453A;
-            }
+            }}
+            QPushButton:hover {{
+                color: {Theme.DANGER_TEXT};
+            }}
         """)
         self.clear_all_btn.clicked.connect(self._clear_all)
         footer_layout.addWidget(self.clear_all_btn)
@@ -1206,49 +1210,16 @@ class ZeugisseManagerDialog(QDialog):
         cancel_btn = QPushButton("Cancel")
         cancel_btn.setFixedHeight(34)
         cancel_btn.setCursor(Qt.PointingHandCursor)
-        cancel_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 8px;
-                color: #AEAEB2;
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
-                font-size: 12px;
-                font-weight: 600;
-                padding: 0 16px;
-            }
-            QPushButton:hover {
-                background: rgba(255, 255, 255, 0.1);
-                color: #FFFFFF;
-                border-color: rgba(255, 255, 255, 0.15);
-            }
-        """)
+        cancel_btn.setStyleSheet(Theme.zugzwang_button(radius=8))
         cancel_btn.clicked.connect(self.reject)
         footer_layout.addWidget(cancel_btn)
 
-        # Done / Save Button (Apple Pro Signature Blue)
+        # Done / Save Button
         done_btn = QPushButton("Done")
         done_btn.setFixedHeight(34)
         done_btn.setDefault(True)
         done_btn.setCursor(Qt.PointingHandCursor)
-        done_btn.setStyleSheet("""
-            QPushButton {
-                background: #30D158;
-                border: none;
-                border-radius: 8px;
-                color: #0D2012;
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
-                font-size: 12px;
-                font-weight: 700;
-                padding: 0 22px;
-            }
-            QPushButton:hover {
-                background: #57DE76;
-            }
-            QPushButton:pressed {
-                background: #26B349;
-            }
-        """)
+        done_btn.setStyleSheet(Theme.zugzwang_primary_button(radius=8))
         done_btn.clicked.connect(self.accept)
         footer_layout.addWidget(done_btn)
 
@@ -1312,16 +1283,16 @@ class ZeugisseManagerDialog(QDialog):
             empty_frame = QFrame()
             empty_frame.setObjectName("EmptyZone")
             empty_frame.setCursor(Qt.PointingHandCursor)
-            empty_frame.setStyleSheet("""
-                QFrame#EmptyZone {
-                    background: rgba(255, 255, 255, 0.02);
-                    border: 1.5px dashed rgba(255, 255, 255, 0.12);
+            empty_frame.setStyleSheet(f"""
+                QFrame#EmptyZone {{
+                    background: {Theme.BG_SURFACE_2};
+                    border: 1.5px dashed {Theme.BORDER_STRONG};
                     border-radius: 12px;
-                }
-                QFrame#EmptyZone:hover {
-                    background: rgba(255, 255, 255, 0.04);
-                    border-color: rgba(48, 209, 88, 0.35);
-                }
+                }}
+                QFrame#EmptyZone:hover {{
+                    background: {Theme.BTN_SEC_HOVER};
+                    border-color: {Theme.ACCENT_PRIMARY};
+                }}
             """)
             empty_layout = QVBoxLayout(empty_frame)
             empty_layout.setContentsMargins(20, 36, 20, 36)
@@ -1330,12 +1301,12 @@ class ZeugisseManagerDialog(QDialog):
 
             e_icon = IconWidget(FluentIcon.FOLDER)
             e_icon.setFixedSize(36, 36)
-            e_icon.setStyleSheet("color: #636366; background: transparent; border: none;")
+            e_icon.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; background: transparent; border: none;")
             empty_layout.addWidget(e_icon, 0, Qt.AlignCenter)
 
             e_title = QLabel("No Certificates Attached")
-            e_title.setStyleSheet("""
-                color: #FFFFFF;
+            e_title.setStyleSheet(f"""
+                color: {Theme.TEXT_PRIMARY};
                 font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
                 font-size: 14px;
                 font-weight: 600;
@@ -1346,8 +1317,8 @@ class ZeugisseManagerDialog(QDialog):
             empty_layout.addWidget(e_title)
 
             e_sub = QLabel("Drag and drop PDF files here, or click to browse.")
-            e_sub.setStyleSheet("""
-                color: #8E8E93;
+            e_sub.setStyleSheet(f"""
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 400;
@@ -1424,32 +1395,36 @@ class ZeugisseManagerDialog(QDialog):
 # Document Order List Widget (Send-page drag-and-drop style)
 # ─────────────────────────────────────────────────────────────────────────────
 
-DOC_CARD_NORMAL_STYLE = """
-    QFrame#docRow {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        border-radius: 7px;
-    }
-    QFrame#docRow:hover {
-        background: #2a2a2c;
-        border-color: rgba(255, 255, 255, 0.12);
-    }
-"""
+def _doc_card_normal_style() -> str:
+    return f"""
+        QFrame#docRow {{
+            background: {Theme.BG_SURFACE_2};
+            border: 1px solid {Theme.BORDER_LIGHT};
+            border-radius: 7px;
+        }}
+        QFrame#docRow:hover {{
+            background: {Theme.BTN_SEC_HOVER};
+            border-color: {Theme.BORDER_STRONG};
+        }}
+    """
 
-DOC_CARD_DROP_STYLE = """
-    QFrame#docRow {
-        background: #2a2a2c;
-        border: 1px solid #30D158;
-        border-radius: 7px;
-    }
-"""
+
+def _doc_card_drop_style() -> str:
+    return f"""
+        QFrame#docRow {{
+            background: {Theme.ACCENT_SOFT};
+            border: 1px solid {Theme.ACCENT_PRIMARY};
+            border-radius: 7px;
+        }}
+    """
+
 
 class DocCardRow(QFrame):
     def __init__(self, key: str, idx: int, meta: dict, container=None, on_action=None, on_clear=None):
         super().__init__()
         self.setObjectName("docRow")
         self.setFixedHeight(34)
-        self.setStyleSheet(DOC_CARD_NORMAL_STYLE)
+        Theme.bind(self, _doc_card_normal_style)
         self.key = key
         self.container = container
         self._dragging = False
@@ -1461,11 +1436,13 @@ class DocCardRow(QFrame):
         # Position indicator number (1., 2., 3., 4.)
         self.pos_lbl = QLabel(f"{idx + 1}.")
         self.pos_lbl.setFixedWidth(14)
-        self.pos_lbl.setStyleSheet("color: #636366; font-family: 'PT Root UI', sans-serif; font-size: 10px; font-weight: 700; background: transparent; border: none;")
+        Theme.bind(self.pos_lbl, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; font-size: 10px; font-weight: 700; background: transparent; border: none;")
         rl.addWidget(self.pos_lbl)
 
         # Main clickable area with icon, title, and clean status
         main_btn = QPushButton()
+        main_btn.setMinimumWidth(0)
+        main_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         main_btn.setCursor(Qt.PointingHandCursor)
         main_btn.setStyleSheet("QPushButton { background: transparent; border: none; text-align: left; padding: 0; }")
         m_layout = QHBoxLayout(main_btn)
@@ -1474,20 +1451,20 @@ class DocCardRow(QFrame):
 
         icon_w = IconWidget(meta.get("icon", FluentIcon.DOCUMENT))
         icon_w.setFixedSize(14, 14)
-        icon_w.setStyleSheet("background: transparent; color: #a0a0a5; border: none;")
+        Theme.bind(icon_w, lambda: f"background: transparent; color: {Theme.TEXT_SECONDARY}; border: none;")
         m_layout.addWidget(icon_w)
 
         title_lbl = QLabel(meta["title"])
-        title_lbl.setStyleSheet("color: #FFFFFF; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
-        m_layout.addWidget(title_lbl)
+        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+        m_layout.addWidget(title_lbl, 0)
 
-        sub_text = meta.get("sub", "")
-        if len(sub_text) > 22:
-            sub_text = sub_text[:20] + "…"
-        sub_lbl = QLabel(f"• {sub_text}")
+        sub_text = str(meta.get("sub", "") or "")
+        sub_lbl = ElidedLabel(f"• \u2068{sub_text}\u2069")
+        sub_lbl.setMinimumWidth(0)
+        sub_lbl.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        sub_lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         sub_lbl.setStyleSheet(f"color: {meta['color']}; font-family: 'PT Root UI', sans-serif; font-size: 10px; font-weight: 500; background: transparent; border: none;")
-        m_layout.addWidget(sub_lbl)
-        m_layout.addStretch()
+        m_layout.addWidget(sub_lbl, 1)
 
         if on_action:
             main_btn.clicked.connect(on_action)
@@ -1499,14 +1476,14 @@ class DocCardRow(QFrame):
             rm_btn.setFixedSize(18, 18)
             rm_btn.setCursor(Qt.PointingHandCursor)
             rm_btn.setToolTip(f"Remove {meta['title']}")
-            rm_btn.setStyleSheet("""
-                QPushButton {
+            Theme.bind(rm_btn, lambda: f"""
+                QPushButton {{
                     background: transparent; border: none; border-radius: 4px;
-                    color: #8E8E93; font-size: 10px; font-weight: bold; padding: 0;
-                }
-                QPushButton:hover {
-                    color: #FF453A; background: rgba(255, 69, 58, 0.15);
-                }
+                    color: {Theme.TEXT_SECONDARY}; font-size: 10px; font-weight: bold; padding: 0;
+                }}
+                QPushButton:hover {{
+                    color: {Theme.DANGER_TEXT}; background: {Theme.DANGER_SOFT};
+                }}
             """)
             rm_btn.clicked.connect(on_clear)
             rl.addWidget(rm_btn)
@@ -1514,18 +1491,20 @@ class DocCardRow(QFrame):
         # Three bands drag handle button (≡) — drag up or down to reorder
         self.handle = QPushButton()
         self.handle.setFixedSize(22, 22)
-        self.handle.setIcon(FluentIcon.MENU.icon(color="#8E8E93"))
         self.handle.setIconSize(QSize(13, 13))
         self.handle.setCursor(Qt.SizeVerCursor)
         self.handle.setToolTip(f"Drag up or down to reorder {meta['title']}")
-        self.handle.setStyleSheet("""
-            QPushButton {
+        Theme.bind(self.handle, lambda: (
+            self.handle.setIcon(FluentIcon.MENU.icon(color=Theme.TEXT_SECONDARY)),
+            f"""
+            QPushButton {{
                 background: transparent; border: none; border-radius: 4px; padding: 0;
-            }
-            QPushButton:hover {
-                background: rgba(255, 255, 255, 0.12);
-            }
-        """)
+            }}
+            QPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+            }}
+            """,
+        )[-1])
 
         self.handle.mousePressEvent = self._handle_press
         self.handle.mouseMoveEvent = self._handle_move
@@ -1538,7 +1517,7 @@ class DocCardRow(QFrame):
     def _handle_press(self, event):
         if event.button() == Qt.LeftButton:
             self._dragging = True
-            self.setStyleSheet(DOC_CARD_DROP_STYLE)
+            self.setStyleSheet(_doc_card_drop_style())
         QPushButton.mousePressEvent(self.handle, event)
 
     def _handle_move(self, event):
@@ -1551,7 +1530,7 @@ class DocCardRow(QFrame):
     def _handle_release(self, event):
         if self._dragging:
             self._dragging = False
-            self.setStyleSheet(DOC_CARD_NORMAL_STYLE)
+            self.setStyleSheet(_doc_card_normal_style())
             if self.container:
                 self.container._on_card_drag_finished()
         QPushButton.mouseReleaseEvent(self.handle, event)
@@ -1665,7 +1644,7 @@ class EditPage(QWidget):
         workspace.setHandleWidth(12)
 
         left_panel = self._build_left_panel()
-        left_panel.setFixedWidth(280)
+        left_panel.setFixedWidth(292)
         self._left_panel_widget = left_panel
         
         # Center column: ProfileBar as wide as middle section + center_panel
@@ -1683,7 +1662,7 @@ class EditPage(QWidget):
         center_col_layout.addWidget(center_panel, 1)
         
         right_panel = self._build_right_panel()
-        right_panel.setFixedWidth(280)
+        right_panel.setFixedWidth(308)
 
         workspace.addWidget(left_panel)
         workspace.addWidget(center_column)
@@ -1701,12 +1680,12 @@ class EditPage(QWidget):
     def _build_left_panel(self) -> QWidget:
         left = QFrame()
         left.setObjectName("EditLeftPanel")
-        left.setStyleSheet("""
-            QFrame#EditLeftPanel {
-                background: #1C1C1E;
-                border: 1px solid #2C2C2E;
+        Theme.bind(left, lambda: f"""
+            QFrame#EditLeftPanel {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 12px;
-            }
+            }}
         """)
         layout = QVBoxLayout(left)
         layout.setContentsMargins(0, 8, 0, 12)
@@ -1719,70 +1698,74 @@ class EditPage(QWidget):
         search_lyt = QHBoxLayout(search_w)
         search_lyt.setContentsMargins(10, 0, 10, 6)
         search_lyt.setSpacing(6)
-        
+
         search_container = QWidget()
         search_container.setFixedHeight(32)
-        search_container.setStyleSheet("background-color: #2C2C2E; border-radius: 7px;")
+        Theme.bind(search_container, lambda: f"background-color: {Theme.BG_INPUT}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 7px;")
         sc_layout = QHBoxLayout(search_container)
         sc_layout.setContentsMargins(9, 0, 9, 0)
         sc_layout.setSpacing(6)
-        
+
         s_icon = QLabel()
-        s_icon.setPixmap(_render_tinted_icon("search.svg", 13, "#6E6E73").pixmap(13, 13))
-        
+        Theme.bind(s_icon, lambda: s_icon.setPixmap(_render_tinted_icon("search.svg", 13, Theme.TEXT_TERTIARY).pixmap(13, 13)))
+
         self._search = QLineEdit()
         self._search.setPlaceholderText(tr("edit.search.placeholder", get_language(config_manager.settings.app_language)))
-        self._search.setStyleSheet("""
-            QLineEdit {
-                background: transparent;
-                border: none;
-                color: #E5E5EA;
-                font-family: system-ui, -apple-system, "SF Pro Text", sans-serif;
-                font-size: 12px;
-                font-weight: 400;
-                padding: 0px;
-                margin: 0px;
-            }
-        """)
-        palette = self._search.palette()
-        palette.setColor(QPalette.PlaceholderText, QColor("#48484A"))
-        self._search.setPalette(palette)
+        def _apply_search_theme():
+            pal = self._search.palette()
+            pal.setColor(QPalette.PlaceholderText, QColor(Theme.TEXT_TERTIARY))
+            self._search.setPalette(pal)
+            return f"""
+                QLineEdit {{
+                    background: transparent;
+                    border: none;
+                    color: {Theme.TEXT_PRIMARY};
+                    font-family: system-ui, -apple-system, "SF Pro Text", sans-serif;
+                    font-size: 12px;
+                    font-weight: 400;
+                    padding: 0px;
+                    margin: 0px;
+                }}
+            """
+        Theme.bind(self._search, _apply_search_theme)
 
         self._search_debounce = QTimer(self)
         self._search_debounce.setSingleShot(True)
         self._search_debounce.setInterval(200)
         self._search_debounce.timeout.connect(self._populate_leads)
         self._search.textChanged.connect(lambda _: self._search_debounce.start())
-        
+
         sc_layout.addWidget(s_icon, 0, Qt.AlignVCenter)
         sc_layout.addWidget(self._search, 1, Qt.AlignVCenter)
         search_lyt.addWidget(search_container, 1)
 
         btn_import = QPushButton()
         btn_import.setFixedSize(32, 32)
-        btn_import.setIcon(FluentIcon.ADD.icon(color="#30D158"))
         btn_import.setIconSize(QSize(16, 16))
         btn_import.setToolTip("Import leads from Excel (.xlsx) or CSV spreadsheet")
         btn_import.setCursor(Qt.PointingHandCursor)
-        btn_import.setStyleSheet("""
-            QPushButton {
-                background: rgba(48, 209, 88, 0.14);
-                border: none;
+        Theme.bind(btn_import, lambda: (
+            btn_import.setIcon(FluentIcon.ADD.icon(color=Theme.ACCENT_PRIMARY)),
+            f"""
+            QPushButton {{
+                background: {Theme.ACCENT_SOFT};
+                border: 1px solid {Theme.ACCENT_BORDER};
                 border-radius: 7px;
                 outline: none;
-            }
-            QPushButton:focus {
-                border: none;
+            }}
+            QPushButton:focus {{
+                border: 1px solid {Theme.ACCENT_PRIMARY};
                 outline: none;
-            }
-            QPushButton:hover {
-                background: rgba(48, 209, 88, 0.24);
-                border: none;
-            }
-            QPushButton:pressed {
-                background: rgba(48, 209, 88, 0.35);
-            }
-        """)
+            }}
+            QPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+                border-color: {Theme.ACCENT_PRIMARY};
+            }}
+            QPushButton:pressed {{
+                background: {Theme.ACCENT_SOFT};
+            }}
+            """,
+        )[-1])
         btn_import.clicked.connect(self._on_import_spreadsheet)
         search_lyt.addWidget(btn_import, 0)
         layout.addWidget(search_w)
@@ -1791,25 +1774,31 @@ class EditPage(QWidget):
         seg_w = QWidget()
         seg_lyt = QVBoxLayout(seg_w)
         seg_lyt.setContentsMargins(10, 0, 10, 8)
-        
+
         seg_track = QWidget()
         seg_track.setFixedHeight(30)
-        seg_track.setStyleSheet("background-color: #2C2C2E; border-radius: 8px;")
+        Theme.bind(seg_track, lambda: f"background-color: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 8px;")
         st_layout = QHBoxLayout(seg_track)
         st_layout.setContentsMargins(4, 4, 4, 4)
         st_layout.setSpacing(4)
-        
+
+        _seg_lang = get_language(config_manager.settings.app_language)
+        self._active_segment_key = "all"
         self._filter_btns = {}
-        for label, key in [("All", "all"), ("Pending", "pending"), ("Sent", "sent")]:
-            b = QPushButton(label.upper())
+        for label_key, key in [("edit.tab.all", "all"), ("edit.tab.pending", "pending"), ("edit.tab.sent", "sent")]:
+            lbl_txt = tr(label_key, _seg_lang)
+            b = QPushButton(lbl_txt if _seg_lang == "ar" else lbl_txt.upper())
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
             b.setFixedHeight(22)
             b.setCursor(Qt.PointingHandCursor)
             st_layout.addWidget(b)
             self._filter_btns[key] = b
             b.clicked.connect(lambda _, k=key: self._on_filter(k))
-            
-        self._update_segment_styles("all")
+
+        Theme.bind(seg_track, lambda: (
+            self._update_segment_styles(self._active_segment_key),
+            f"background-color: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 8px;",
+        )[-1])
         seg_lyt.addWidget(seg_track)
         layout.addWidget(seg_w)
 
@@ -1828,21 +1817,21 @@ class EditPage(QWidget):
 
         self._lead_scrollbar = QScrollBar(Qt.Vertical)
         self._lead_scrollbar.setFixedWidth(8)
-        self._lead_scrollbar.setStyleSheet("""
-            QScrollBar:vertical { background: transparent; margin: 0px; }
-            QScrollBar::handle:vertical { background: #3A3A3C; border-radius: 4px; min-height: 20px; }
+        Theme.bind(self._lead_scrollbar, lambda: f"""
+            QScrollBar:vertical {{ background: transparent; margin: 0px; }}
+            QScrollBar::handle:vertical {{ background: {Theme.SCROLLBAR_HANDLE}; border-radius: 4px; min-height: 20px; }}
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
-            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; border: none; height: 0px; }
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; border: none; height: 0px; }}
         """)
-        
+
         self._lead_scrollbar.valueChanged.connect(self._lead_list.verticalScrollBar().setValue)
         self._lead_list.verticalScrollBar().valueChanged.connect(self._lead_scrollbar.setValue)
         self._lead_list.verticalScrollBar().valueChanged.connect(self._on_lead_list_scrolled)
-        
+
         def sync_range(min_val, max_val):
             self._lead_scrollbar.setRange(min_val, max_val)
             self._lead_scrollbar.setPageStep(self._lead_list.verticalScrollBar().pageStep())
-            
+
         self._lead_list.verticalScrollBar().rangeChanged.connect(sync_range)
 
         list_container = QWidget()
@@ -1854,52 +1843,51 @@ class EditPage(QWidget):
 
         layout.addWidget(list_container, 1)
 
-
-
         return left
 
     def _update_segment_styles(self, active_key: str):
+        self._active_segment_key = active_key
         for key, btn in self._filter_btns.items():
             if key == active_key:
-                btn.setStyleSheet("""
-                    QPushButton {
-                        background-color: #3A3A3C;
+                btn.setStyleSheet(f"""
+                    QPushButton {{
+                        background-color: {Theme.ACCENT_SOFT};
                         border-radius: 6px;
-                        border: none;
+                        border: 1px solid {Theme.ACCENT_BORDER};
                         font-family: 'PT Root UI', system-ui, sans-serif;
                         font-size: 10px;
-                        color: #FFFFFF;
-                        font-weight: 600;
+                        color: {Theme.ACCENT_ACTIVE_TEXT};
+                        font-weight: 700;
                         padding: 2px 4px;
-                    }
+                    }}
                 """)
             else:
-                btn.setStyleSheet("""
-                    QPushButton {
+                btn.setStyleSheet(f"""
+                    QPushButton {{
                         background-color: transparent;
                         border: none;
                         font-family: 'PT Root UI', system-ui, sans-serif;
                         font-size: 10px;
-                        color: #a0a0a5;
+                        color: {Theme.TEXT_SECONDARY};
                         font-weight: 500;
                         padding: 2px 4px;
-                    }
-                    QPushButton:hover {
-                        background: rgba(255,255,255,0.05);
+                    }}
+                    QPushButton:hover {{
+                        background: {Theme.BTN_SEC_HOVER};
                         border-radius: 6px;
-                        color: #FFFFFF;
-                    }
+                        color: {Theme.TEXT_PRIMARY};
+                    }}
                 """)
 
     def _build_center_panel(self) -> QWidget:
         center = QFrame()
         center.setObjectName("EditCenterPanel")
-        center.setStyleSheet("""
-            QFrame#EditCenterPanel {
-                background: #141416;
-                border: 1px solid #2C2C2E;
+        Theme.bind(center, lambda: f"""
+            QFrame#EditCenterPanel {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 12px;
-            }
+            }}
         """)
         layout = QVBoxLayout(center)
         layout.setContentsMargins(0, 8, 0, 12)
@@ -1911,71 +1899,75 @@ class EditPage(QWidget):
         self._center_header_stack.setStyleSheet("background-color: transparent; border: none;")
 
         header_normal = QWidget()
+        header_normal.setStyleSheet("background: transparent; border: none;")
         h_layout = QHBoxLayout(header_normal)
-        h_layout.setContentsMargins(32, 0, 32, 10)
-        h_layout.setSpacing(0)
+        h_layout.setContentsMargins(24, 0, 24, 10)
+        h_layout.setSpacing(12)
 
         # Left
         left_h = QHBoxLayout()
-        left_h.setSpacing(12)
-        self._center_company = QLabel()
-        self._center_company.setStyleSheet("color: #FFFFFF; font-family: 'PT Root UI'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
-        left_h.addWidget(self._center_company)
+        left_h.setSpacing(10)
+        self._center_company = ElidedLabel()
+        self._center_company.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        Theme.bind(self._center_company, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
+        left_h.addWidget(self._center_company, 2)
 
         def _top_info_label(icon_name):
             w = QWidget()
-            w.setStyleSheet("background: transparent;")
+            w.setMinimumWidth(0)
+            w.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+            w.setStyleSheet("background: transparent; border: none;")
             wl = QHBoxLayout(w)
             wl.setContentsMargins(0, 0, 0, 0)
             wl.setSpacing(4)
             ico = QLabel()
             ico.setFixedSize(13, 13)
-            ico.setPixmap(_render_tinted_icon(icon_name, 13, "#8E8E93").pixmap(13, 13))
+            Theme.bind(ico, lambda: ico.setPixmap(_render_tinted_icon(icon_name, 13, Theme.TEXT_SECONDARY).pixmap(13, 13)))
             ico.setStyleSheet("background: transparent;")
-            lbl = QLabel()
-            lbl.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI'; font-size: 13px; font-weight: 400; border: none; background: transparent;")
-            wl.addWidget(ico)
-            wl.addWidget(lbl)
+            lbl = ElidedLabel()
+            lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+            Theme.bind(lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI'; font-size: 12.5px; font-weight: 400; border: none; background: transparent;")
+            wl.addWidget(ico, 0)
+            wl.addWidget(lbl, 1)
             return w, lbl
 
         hr_w, self._center_hr = _top_info_label("user.svg")
         job_w, self._center_job = _top_info_label("briefcase.svg")
         loc_w, self._center_city = _top_info_label("map-pin.svg")
-        
-        left_h.addWidget(hr_w)
-        left_h.addWidget(job_w)
-        left_h.addWidget(loc_w)
-        h_layout.addLayout(left_h)
 
-        h_layout.addStretch()
+        left_h.addWidget(hr_w, 1)
+        left_h.addWidget(job_w, 1)
+        left_h.addWidget(loc_w, 1)
+        h_layout.addLayout(left_h, 1)
 
         # Right
         right_h = QHBoxLayout()
         right_h.setSpacing(8)
-        
+
         def _header_icon_btn(fluent_icon, tooltip, is_danger=False):
             b = QPushButton()
             b.setFixedSize(32, 32)
-            
-            bg = "transparent"
-            hover_bg = "rgba(255, 69, 58, 0.15)" if is_danger else "rgba(255, 255, 255, 0.08)"
-            pressed_bg = "rgba(255, 69, 58, 0.25)" if is_danger else "rgba(255, 255, 255, 0.12)"
-            color = "#FF453A" if is_danger else "#8E8E93"
-            
-            b.setIcon(fluent_icon.icon(color=color))
             b.setIconSize(QSize(16, 16))
             b.setCursor(Qt.PointingHandCursor)
             b.setToolTip(tooltip)
-            b.setStyleSheet(f"""
-                QPushButton {{
-                    background: {bg};
-                    border-radius: 6px;
-                    border: none;
-                }}
-                QPushButton:hover {{ background: {hover_bg}; }}
-                QPushButton:pressed {{ background: {pressed_bg}; }}
-                QPushButton:disabled {{ background: transparent; }}
-            """)
+
+            def _apply_icon_btn_theme():
+                hover_bg = Theme.DANGER_SOFT if is_danger else Theme.BTN_SEC_HOVER
+                pressed_bg = Theme.DANGER_SOFT if is_danger else Theme.BG_SURFACE_2
+                color = Theme.DANGER_TEXT if is_danger else Theme.TEXT_SECONDARY
+                b.setIcon(fluent_icon.icon(color=color))
+                return f"""
+                    QPushButton {{
+                        background: transparent;
+                        border-radius: 6px;
+                        border: none;
+                    }}
+                    QPushButton:hover {{ background: {hover_bg}; }}
+                    QPushButton:pressed {{ background: {pressed_bg}; }}
+                    QPushButton:disabled {{ background: transparent; }}
+                """
+
+            Theme.bind(b, _apply_icon_btn_theme)
             return b
 
         self._btn_copy = _header_icon_btn(FluentIcon.COPY, "Copy letter")
@@ -1995,32 +1987,32 @@ class EditPage(QWidget):
         right_h.addWidget(self._btn_undo_ver)
         h_layout.addLayout(right_h)
         self._center_header_stack.addWidget(header_normal)
-        
+
         header_template = QWidget()
         ht_layout = QHBoxLayout(header_template)
         ht_layout.setContentsMargins(32, 0, 32, 10)
         ht_layout.setSpacing(12)
         template_title = QLabel(tr("edit.template.editing", get_language(config_manager.settings.app_language)))
-        template_title.setStyleSheet("color: #FFFFFF; font-family: 'PT Root UI'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
+        Theme.bind(template_title, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
         ht_layout.addWidget(template_title)
         ht_layout.addStretch(1)
 
         cancel_tpl = QPushButton(tr("edit.template.cancel", get_language(config_manager.settings.app_language)))
         cancel_tpl.setCursor(Qt.PointingHandCursor)
-        cancel_tpl.setStyleSheet("""
-            QPushButton { 
-                text-transform: none; 
+        Theme.bind(cancel_tpl, lambda: f"""
+            QPushButton {{
+                text-transform: none;
                 letter-spacing: 0px;
-                border: none; 
-                background: transparent; 
-                color: #8E8E93; 
+                border: none;
+                background: transparent;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
                 font-size: 13px;
                 font-weight: 500;
-                padding: 5px 8px; 
-            } 
-            QPushButton:hover { color: #FFFFFF; }
-            QPushButton:pressed { color: #AEAEB2; }
+                padding: 5px 8px;
+            }}
+            QPushButton:hover {{ color: {Theme.TEXT_PRIMARY}; }}
+            QPushButton:pressed {{ color: {Theme.TEXT_TERTIARY}; }}
         """)
         cancel_tpl.clicked.connect(self._cancel_template_mode)
         ht_layout.addWidget(cancel_tpl)
@@ -2029,67 +2021,52 @@ class EditPage(QWidget):
         self._btn_save_template = save_tpl
         save_tpl.setCursor(Qt.PointingHandCursor)
         save_tpl.setFixedHeight(28)
-        save_tpl.setStyleSheet("""
-            QPushButton { 
-                text-transform: none; 
-                letter-spacing: 0px;
-                border: none; 
-                border-radius: 6px; 
-                background: #30D158; 
-                color: #0D2012; 
-                font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-                font-size: 13px;
-                font-weight: 700;
-                padding: 0 14px; 
-            } 
-            QPushButton:hover { background: #57DE76; } 
-            QPushButton:pressed { background: #26B349; }
-        """)
+        Theme.bind(save_tpl, lambda: Theme.zugzwang_primary_button(radius=6))
         save_tpl.clicked.connect(self._save_template_mode)
         ht_layout.addWidget(save_tpl)
 
         self._center_header_stack.addWidget(header_template)
-        
+
         layout.addWidget(self._center_header_stack)
 
         # B. Letter Body
         self._editor = QTextEdit()
         self._editor.setFrameShape(QFrame.NoFrame)
         self._editor.setReadOnly(False)
-        self._editor.setStyleSheet("""
-            QTextEdit {
-                background-color: #141416;
+        Theme.bind(self._editor, lambda: f"""
+            QTextEdit {{
+                background-color: {Theme.BG_ZINC};
                 border-radius: 11px;
                 border: none;
-                color: #E1E4EA;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: 'PT Root UI', system-ui, -apple-system, sans-serif;
                 font-size: 13px;
                 font-weight: 400;
                 line-height: 1.7;
-            }
-            QScrollBar:vertical {
-                background: #141416;
+            }}
+            QScrollBar:vertical {{
+                background: {Theme.BG_ZINC};
                 border: none;
                 width: 6px;
                 margin: 0px;
-            }
-            QScrollBar::handle:vertical {
-                background: #3A3A3C;
+            }}
+            QScrollBar::handle:vertical {{
+                background: {Theme.SCROLLBAR_HANDLE};
                 border-radius: 3px;
                 min-height: 20px;
-            }
+            }}
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
-            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
                 background: none;
                 border: none;
                 height: 0px;
-            }
+            }}
         """)
         # Set text margins using the viewport so scrollbars stay at the widget edge
         self._editor.viewport().setContentsMargins(32, 20, 42, 32)
-        
+
         self._editor.textChanged.connect(self._on_text_changed)
-        
+
         # Find bar container
         self._find_bar = FindReplaceBar(self._editor, center)
         self._find_bar.hide()
@@ -2100,32 +2077,36 @@ class EditPage(QWidget):
         return center
 
     def _create_sidebar_button(self, icon: FluentIcon, text: str, callback=None) -> QPushButton:
+        is_ar = get_language(config_manager.settings.app_language) == "ar"
+        btn_text = text if is_ar else text.upper()
         # Add 3 spaces to pad the text away from the icon
-        btn = QPushButton("   " + text.upper())
-        btn.setIcon(icon.icon(color="#a0a0a5"))
+        btn = QPushButton("   " + btn_text)
         btn.setIconSize(QSize(14, 14))
         btn.setCursor(Qt.PointingHandCursor)
-        btn.setStyleSheet("""
-            QPushButton {
+        Theme.bind(btn, lambda: (
+            btn.setIcon(icon.icon(color=Theme.TEXT_SECONDARY)),
+            f"""
+            QPushButton {{
                 background: transparent;
                 border: none;
                 border-radius: 6px;
-                color: #a0a0a5;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'PT Root UI', sans-serif;
-                font-size: 11px;
+                font-size: {'12px' if is_ar else '11px'};
                 font-weight: 600;
-                letter-spacing: 1px;
+                letter-spacing: {'0px' if is_ar else '1px'};
                 text-align: left;
                 padding: 8px 12px;
-            }
-            QPushButton:hover {
-                background: #2a2a2c;
-                color: #FFFFFF;
-            }
-            QPushButton:disabled {
-                color: rgba(160, 160, 165, 0.4);
-            }
-        """)
+            }}
+            QPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+                color: {Theme.TEXT_PRIMARY};
+            }}
+            QPushButton:disabled {{
+                color: {Theme.TEXT_TERTIARY};
+            }}
+            """,
+        )[-1])
         if callback:
             btn.clicked.connect(callback)
         return btn
@@ -2141,15 +2122,15 @@ class EditPage(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setStyleSheet("""
-            QScrollArea#EditRightPanel { 
-                background: #1C1C1E; 
-                border: 1px solid #2C2C2E;
+        Theme.bind(scroll, lambda: f"""
+            QScrollArea#EditRightPanel {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 12px;
-            }
-            QWidget#rightContainer { background: transparent; }
-            QScrollBar:vertical { background: transparent; width: 0px; height: 0px; }
-            QScrollBar::handle:vertical { background: transparent; }
+            }}
+            QWidget#rightContainer {{ background: transparent; }}
+            QScrollBar:vertical {{ background: transparent; width: 0px; height: 0px; }}
+            QScrollBar::handle:vertical {{ background: transparent; }}
         """)
 
         container = QWidget()
@@ -2161,7 +2142,7 @@ class EditPage(QWidget):
         def _create_card():
             card = QFrame()
             card.setObjectName("sidebarCard")
-            card.setStyleSheet("QFrame#sidebarCard { background-color: #1a1a1c; border: 1px solid #2a2a2c; border-radius: 8px; }")
+            Theme.bind(card, lambda: f"QFrame#sidebarCard {{ background-color: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 8px; }}")
             cl = QVBoxLayout(card)
             cl.setContentsMargins(12, 10, 12, 10)
             cl.setSpacing(0)
@@ -2170,13 +2151,18 @@ class EditPage(QWidget):
         def _create_divider():
             d = QFrame()
             d.setFixedHeight(1)
-            d.setStyleSheet("background-color: #3A3A3C; max-height: 1px; border: none;")
+            Theme.bind(d, lambda: f"background-color: {Theme.BORDER_LIGHT}; max-height: 1px; border: none;")
             return d
 
         def _section_label(text):
+            is_ar = get_language(config_manager.settings.app_language) == "ar"
             lbl = QLabel(text)
-            lbl.setFixedHeight(16)
-            lbl.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI'; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; background: transparent;")
+            lbl.setFixedHeight(18)
+            lbl.setAlignment(Qt.AlignLeft | Qt.AlignAbsolute | Qt.AlignVCenter)
+            Theme.bind(lbl, lambda: (
+                f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI'; font-size: {'12px' if is_ar else '11px'}; "
+                f"font-weight: 600; letter-spacing: {'0px' if is_ar else '1.5px'}; background: transparent;"
+            ))
             return lbl
 
         # CARD 4 - PROFILE & SIGNATURE
@@ -2200,7 +2186,8 @@ class EditPage(QWidget):
         cl5.addWidget(lbl5)
         cl5.addSpacing(4)
         self._template_status = QLabel(self._template_status_text())
-        self._template_status.setStyleSheet("color: #6E6E73; font-size: 11px; font-weight: 400; background: transparent;")
+        self._template_status.setAlignment(Qt.AlignLeft | Qt.AlignAbsolute | Qt.AlignVCenter)
+        Theme.bind(self._template_status, lambda: f"color: {Theme.TEXT_TERTIARY}; font-size: 11px; font-weight: 400; background: transparent;")
         cl5.addWidget(self._template_status)
         cl5.addSpacing(4)
         self._btn_edit_template = self._create_sidebar_button(FluentIcon.EDIT, tr("edit.sidebar.edit_template", get_language(config_manager.settings.app_language)), self._edit_template)
@@ -2218,17 +2205,17 @@ class EditPage(QWidget):
         header_row.addStretch()
         self._bewerbung_status_label = QLabel(tr("edit.bewerbung.ready_count", get_language(config_manager.settings.app_language)).format(ready=0, total=2))
         self._bewerbung_status_label.setFixedHeight(22)
-        self._bewerbung_status_label.setStyleSheet("""
-            QLabel {
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(255, 255, 255, 0.08);
+        Theme.bind(self._bewerbung_status_label, lambda: f"""
+            QLabel {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 6px;
-                color: #8E8E93;
+                color: {Theme.TEXT_SECONDARY};
                 padding: 2px 8px;
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 10px;
                 font-weight: 500;
-            }
+            }}
         """)
         header_row.addWidget(self._bewerbung_status_label)
         cl6.addLayout(header_row)
@@ -2237,18 +2224,16 @@ class EditPage(QWidget):
         # --- Export mode segmented bar (no dropdown popups) ---
         cur_mode = getattr(config_manager.settings, "bewerbung_export_mode", "full") or "full"
 
-
-
         mode_bar = QFrame()
         self._bewerbung_mode_bar = mode_bar
         mode_bar.setObjectName("modeBar")
-        mode_bar.setStyleSheet("""
-            QFrame#modeBar {
-                background: rgba(0, 0, 0, 0.25);
-                border: 1px solid rgba(255, 255, 255, 0.08);
+        Theme.bind(mode_bar, lambda: f"""
+            QFrame#modeBar {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 7px;
                 padding: 2px;
-            }
+            }}
         """)
         mbl = QHBoxLayout(mode_bar)
         mbl.setContentsMargins(2, 2, 2, 2)
@@ -2265,20 +2250,20 @@ class EditPage(QWidget):
             mbl.addWidget(b)
 
         def _update_mode_styles(active_mode: str):
-            _active_style = """
-                QPushButton {
-                    background: #30D158; border: none; border-radius: 5px;
-                    color: #0D2012; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700;
+            _active_style = f"""
+                QPushButton {{
+                    background: {Theme.ACCENT_PRIMARY}; border: none; border-radius: 5px;
+                    color: {Theme.ACCENT_INK}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700;
                     padding: 0 4px;
-                }
+                }}
             """
-            _inactive_style = """
-                QPushButton {
+            _inactive_style = f"""
+                QPushButton {{
                     background: transparent; border: none; border-radius: 5px;
-                    color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 500;
+                    color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 500;
                     padding: 0 4px;
-                }
-                QPushButton:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
+                }}
+                QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; color: {Theme.TEXT_PRIMARY}; }}
             """
             self._mode_btn_full.setStyleSheet(_active_style if active_mode == "full" else _inactive_style)
             self._mode_btn_split.setStyleSheet(_active_style if active_mode == "letter_cv_certs" else _inactive_style)
@@ -2294,7 +2279,17 @@ class EditPage(QWidget):
         self._mode_btn_split.clicked.connect(lambda: _select_mode("letter_cv_certs"))
         self._mode_btn_sep.clicked.connect(lambda: _select_mode("separate"))
 
-        _update_mode_styles(cur_mode)
+        Theme.bind(mode_bar, lambda: (
+            _update_mode_styles(getattr(config_manager.settings, "bewerbung_export_mode", "full") or "full"),
+            f"""
+            QFrame#modeBar {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_LIGHT};
+                border-radius: 7px;
+                padding: 2px;
+            }}
+            """,
+        )[-1])
         cl6.addWidget(mode_bar)
         cl6.addSpacing(6)
 
@@ -2311,18 +2306,21 @@ class EditPage(QWidget):
         # --- Action rows ---
         self._btn_preview_pdf = self._create_sidebar_button(FluentIcon.VIEW, tr("edit.sidebar.preview_pdf", get_language(config_manager.settings.app_language)), self._preview_merged_pdf)
 
+        is_ar_side = get_language(config_manager.settings.app_language) == "ar"
         self._btn_clear_bewerbung = self._create_sidebar_button(FluentIcon.CLOSE, tr("edit.sidebar.clear_all_docs", get_language(config_manager.settings.app_language)), self._clear_bewerbung_all)
-        self._btn_clear_bewerbung.setIcon(FluentIcon.CLOSE.icon(color="#FF453A"))
-        self._btn_clear_bewerbung.setStyleSheet("""
-            QPushButton {
+        Theme.bind(self._btn_clear_bewerbung, lambda: (
+            self._btn_clear_bewerbung.setIcon(FluentIcon.CLOSE.icon(color=Theme.DANGER_TEXT)),
+            f"""
+            QPushButton {{
                 background: transparent; border: none; border-radius: 6px;
-                color: #FF453A; font-family: 'PT Root UI', sans-serif;
-                font-size: 11px; font-weight: 600; letter-spacing: 1px;
+                color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif;
+                font-size: {'12px' if is_ar_side else '11px'}; font-weight: 600; letter-spacing: {'0px' if is_ar_side else '1px'};
                 text-align: left; padding: 8px 12px;
-            }
-            QPushButton:hover { background: rgba(255,69,58,0.1); }
-            QPushButton:disabled { color: rgba(255,69,58,0.35); }
-        """)
+            }}
+            QPushButton:hover {{ background: {Theme.DANGER_SOFT}; }}
+            QPushButton:disabled {{ color: {Theme.TEXT_TERTIARY}; }}
+            """,
+        )[-1])
 
         def _show_export_bewerbung_menu():
             from src.ui.components import GlassMenu
@@ -2354,40 +2352,41 @@ class EditPage(QWidget):
         # CARD 7 - BATCH ACTIONS
         card7, cl7 = _create_card()
 
-
         self._btn_sync_leads = self._create_sidebar_button(FluentIcon.DOWNLOAD, tr("edit.sidebar.import_leads", get_language(config_manager.settings.app_language)), self._show_import_menu)
         self._btn_export_and_send_left = self._create_sidebar_button(FluentIcon.SEND, tr("edit.sidebar.send_queue", get_language(config_manager.settings.app_language)), self._action_export_and_send_batch)
         self._btn_regen_all = self._create_sidebar_button(FluentIcon.SYNC, tr("edit.sidebar.regen_all", get_language(config_manager.settings.app_language)), self._action_regenerate_all_letters)
         self._btn_delete_menu = self._create_sidebar_button(FluentIcon.DELETE, tr("edit.sidebar.manage_leads", get_language(config_manager.settings.app_language)), self._show_delete_menu)
-        
-        def _style_btn(btn, icon, r, g, b):
-            hex_color = f"#{r:02X}{g:02X}{b:02X}"
-            btn.setIcon(icon.icon(color=hex_color))
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: transparent;
-                    border: none;
-                    border-radius: 6px;
-                    color: {hex_color};
-                    font-family: 'PT Root UI', sans-serif;
-                    font-size: 11px;
-                    font-weight: 600;
-                    letter-spacing: 1px;
-                    text-align: left;
-                    padding: 8px 12px;
-                }}
-                QPushButton:hover {{
-                    background: rgba({r}, {g}, {b}, 0.1);
-                }}
-                QPushButton:disabled {{
-                    color: rgba({r}, {g}, {b}, 0.4);
-                }}
-            """)
 
-        _style_btn(self._btn_sync_leads, FluentIcon.DOWNLOAD, 212, 212, 210) # Neutral matte
-        _style_btn(self._btn_export_and_send_left, FluentIcon.SEND, 48, 209, 88) # Green (unchanged)
-        _style_btn(self._btn_regen_all, FluentIcon.SYNC, 255, 159, 10) # Orange
-        _style_btn(self._btn_delete_menu, FluentIcon.DELETE, 255, 69, 58) # Red
+        def _bind_action_btn(btn, icon, color_fn, hover_bg_fn):
+            def _apply():
+                c = color_fn()
+                btn.setIcon(icon.icon(color=c))
+                return f"""
+                    QPushButton {{
+                        background: transparent;
+                        border: none;
+                        border-radius: 6px;
+                        color: {c};
+                        font-family: 'PT Root UI', sans-serif;
+                        font-size: {'12px' if is_ar_side else '11px'};
+                        font-weight: 600;
+                        letter-spacing: {'0px' if is_ar_side else '1px'};
+                        text-align: left;
+                        padding: 8px 12px;
+                    }}
+                    QPushButton:hover {{
+                        background: {hover_bg_fn()};
+                    }}
+                    QPushButton:disabled {{
+                        color: {Theme.TEXT_TERTIARY};
+                    }}
+                """
+            Theme.bind(btn, _apply)
+
+        _bind_action_btn(self._btn_sync_leads, FluentIcon.DOWNLOAD, lambda: Theme.TEXT_SECONDARY, lambda: Theme.BTN_SEC_HOVER)
+        _bind_action_btn(self._btn_export_and_send_left, FluentIcon.SEND, lambda: Theme.SUCCESS, lambda: Theme.SUCCESS_SOFT_HEX)
+        _bind_action_btn(self._btn_regen_all, FluentIcon.SYNC, lambda: Theme.WARNING, lambda: Theme.WARNING_SOFT)
+        _bind_action_btn(self._btn_delete_menu, FluentIcon.DELETE, lambda: Theme.DANGER_TEXT, lambda: Theme.DANGER_SOFT)
 
         cl7.addWidget(self._btn_sync_leads)
         cl7.addSpacing(4)
@@ -2396,12 +2395,12 @@ class EditPage(QWidget):
         cl7.addWidget(self._btn_regen_all)
         cl7.addSpacing(4)
         cl7.addWidget(self._btn_delete_menu)
-        
+
         layout.addWidget(card7)
 
         layout.addStretch()
         scroll.setWidget(container)
-        
+
         # Keep old references around so things don't crash when state is managed
         self._lead_summary = self._center_company
         self._status = self._center_company
@@ -2409,7 +2408,7 @@ class EditPage(QWidget):
         self._chip_sent.hide()
         self._center_chip_sent = QLabel()
         self._center_chip_sent.hide()
-        
+
         self._right_panel_stack.addWidget(scroll)
 
         # Build placeholders inspector for template mode
@@ -2417,36 +2416,36 @@ class EditPage(QWidget):
         inspector = QFrame()
         self._template_inspector = inspector
         inspector.setObjectName("TemplateInspector")
-        inspector.setStyleSheet("""
-            QFrame#TemplateInspector { 
-                background: #1C1C1E; 
-                border: 1px solid #2C2C2E;
+        Theme.bind(inspector, lambda: f"""
+            QFrame#TemplateInspector {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 12px;
-            }
+            }}
         """)
         ins_layout = QVBoxLayout(inspector)
         ins_layout.setContentsMargins(0, 0, 0, 0)
         ins_layout.setSpacing(0)
-        
+
         sidebar_title = QLabel(tr("edit.template.placeholders", _tpl_lang))
-        sidebar_title.setStyleSheet("color: #D1D1D6; font: 600 13px '-apple-system, BlinkMacSystemFont, Arial, sans-serif'; padding: 18px 20px 6px 20px; border: none; background: transparent;")
+        Theme.bind(sidebar_title, lambda: f"color: {Theme.TEXT_PRIMARY}; font: 600 13px '-apple-system, BlinkMacSystemFont, Arial, sans-serif'; padding: 18px 20px 6px 20px; border: none; background: transparent;")
         ins_layout.addWidget(sidebar_title)
 
         vars_hint = QLabel(tr("edit.template.variables_hint", _tpl_lang))
         vars_hint.setWordWrap(True)
-        vars_hint.setStyleSheet(
-            "color: #A1E3B5; background: rgba(48, 209, 88, 0.08); "
-            "border: 1px solid rgba(48, 209, 88, 0.22); border-radius: 8px; "
+        Theme.bind(vars_hint, lambda: (
+            f"color: {Theme.ACCENT_ACTIVE_TEXT}; background: {Theme.ACCENT_SOFT}; "
+            f"border: 1px solid {Theme.ACCENT_BORDER}; border-radius: 8px; "
             "padding: 8px 10px; margin: 4px 16px 10px 16px; "
             "font: 11px '-apple-system, BlinkMacSystemFont, Arial, sans-serif';"
-        )
+        ))
         ins_layout.addWidget(vars_hint)
-        
+
         placeholder_scroll = QScrollArea()
         placeholder_scroll.setFrameShape(QFrame.NoFrame)
         placeholder_scroll.setWidgetResizable(True)
-        placeholder_scroll.setStyleSheet("QScrollArea { background: transparent; border: none; } QScrollBar:vertical { background: transparent; width: 5px; } QScrollBar::handle:vertical { background: rgba(255,255,255,.15); border-radius: 2px; min-height: 24px; } QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }")
-        
+        Theme.bind(placeholder_scroll, lambda: f"QScrollArea {{ background: transparent; border: none; }} QScrollBar:vertical {{ background: transparent; width: 5px; }} QScrollBar::handle:vertical {{ background: {Theme.SCROLLBAR_HANDLE}; border-radius: 2px; min-height: 24px; }} QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}")
+
         placeholder_list = QWidget()
         placeholder_list.setStyleSheet("background: transparent;")
         list_layout = QVBoxLayout(placeholder_list)
@@ -2470,23 +2469,23 @@ class EditPage(QWidget):
             "{{SENDER_PHONE}}": "edit.placeholder.sender_phone",
             "{{SENDER_EMAIL}}": "edit.placeholder.sender_email",
         }
-        
+
         for token, fallback_desc in PLACEHOLDER_REFERENCE:
             desc_text = tr(_placeholder_i18n[token], _tpl_lang) if token in _placeholder_i18n else fallback_desc
             row = QPushButton()
             row.setCursor(Qt.PointingHandCursor)
             row.setFlat(True)
             row.setMinimumHeight(54)
-            row.setStyleSheet("QPushButton { text-transform: none; text-align: left; border: none; border-bottom: 1px solid rgba(255,255,255,.055); background: transparent; padding: 7px 0; } QPushButton:hover { background: rgba(48,209,88,.08); }")
+            Theme.bind(row, lambda: f"QPushButton {{ text-transform: none; text-align: left; border: none; border-bottom: 1px solid {Theme.BORDER_SUBTLE}; background: transparent; padding: 7px 0; }} QPushButton:hover {{ background: {Theme.ACCENT_SOFT}; }}")
             row_layout = QVBoxLayout(row)
             row_layout.setContentsMargins(0, 0, 0, 0)
             row_layout.setSpacing(2)
             token_label = QLabel(token)
             token_label.setAttribute(Qt.WA_TransparentForMouseEvents)
-            token_label.setStyleSheet("color: #56C972; font-family: 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 500; border: none; background: transparent;")
+            Theme.bind(token_label, lambda: f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600; border: none; background: transparent;")
             description_label = QLabel(desc_text)
             description_label.setAttribute(Qt.WA_TransparentForMouseEvents)
-            description_label.setStyleSheet("color: #8E8E93; font: 12px '-apple-system, BlinkMacSystemFont, Arial, sans-serif'; border: none; background: transparent;")
+            Theme.bind(description_label, lambda: f"color: {Theme.TEXT_SECONDARY}; font: 12px '-apple-system, BlinkMacSystemFont, Arial, sans-serif'; border: none; background: transparent;")
             description_label.setWordWrap(True)
             row_layout.addWidget(token_label)
             row_layout.addWidget(description_label)
@@ -2555,25 +2554,25 @@ class EditPage(QWidget):
         menu.addAction(a2)
         menu.addAction(a3)
 
-        menu.setStyleSheet("""
-            QMenu {
-                background-color: #2C2C2E;
-                border: 1px solid #3A3A3C;
+        menu.setStyleSheet(f"""
+            QMenu {{
+                background-color: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 8px;
                 padding: 6px;
-            }
-            QMenu::item {
-                color: #FF453A;
+            }}
+            QMenu::item {{
+                color: {Theme.DANGER_TEXT};
                 padding: 8px 32px 8px 16px;
                 border-radius: 4px;
                 margin: 2px 4px;
                 font-family: 'PT Root UI', 'SF Pro Text', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
-            }
-            QMenu::item:selected {
-                background-color: rgba(255, 69, 58, 0.15);
-            }
+            }}
+            QMenu::item:selected {{
+                background-color: {Theme.DANGER_SOFT};
+            }}
         """)
         menu.exec(self._btn_delete_menu.mapToGlobal(QPoint(0, self._btn_delete_menu.height() + 6)))
 
@@ -3025,14 +3024,20 @@ class EditPage(QWidget):
                 email_counts["all"] += 1
                 email_counts["sent" if is_sent else "pending"] += 1
 
+        lang_now = get_language(config_manager.settings.app_language)
         for key, btn in self._filter_btns.items():
-            base_label = { "all": tr("edit.tab.all", get_language(config_manager.settings.app_language)), "pending": tr("edit.tab.pending", get_language(config_manager.settings.app_language)), "sent": tr("edit.tab.sent", get_language(config_manager.settings.app_language)) }[key]
+            base_label = {
+                "all": tr("edit.tab.all", lang_now),
+                "pending": tr("edit.tab.pending", lang_now),
+                "sent": tr("edit.tab.sent", lang_now),
+            }[key]
             c = counts[key]
             ec = email_counts[key]
+            btn.setText(f"{base_label} {c}")
             if c > 0 and ec != c:
-                btn.setText(f"{base_label} {c} ({ec} emails)")
+                btn.setToolTip(f"{base_label}: {c} ({ec} with email)")
             else:
-                btn.setText(f"{base_label} {c}")
+                btn.setToolTip(f"{base_label}: {c}")
 
     def _append_lead_batch(self, token: int):
         if token != self._lead_population_token:
@@ -3370,12 +3375,12 @@ class EditPage(QWidget):
                 self.setFixedSize(440, 620)
                 self._drag_pos = None
                 # Style the dialog itself as the rounded card
-                self.setStyleSheet("""
-                    GlassDialog {
-                        background: #2C2C2E;
+                self.setStyleSheet(f"""
+                    GlassDialog {{
+                        background: {Theme.BG_ZINC};
                         border-radius: 14px;
-                        border: 1px solid rgba(255, 255, 255, 20);
-                    }
+                        border: 1px solid {Theme.BORDER_LIGHT};
+                    }}
                 """)
 
             def showEvent(self, event):
@@ -3394,8 +3399,8 @@ class EditPage(QWidget):
                 painter.setRenderHint(QPainter.Antialiasing)
                 path = QPainterPath()
                 path.addRoundedRect(self.rect().adjusted(0, 0, -1, -1), 14, 14)
-                painter.fillPath(path, QColor("#2C2C2E"))
-                painter.setPen(QColor(255, 255, 255, 20))
+                painter.fillPath(path, QColor(Theme.BG_ZINC))
+                painter.setPen(QColor(Theme.BORDER_LIGHT))
                 painter.drawPath(path)
 
             def mousePressEvent(self, event):
@@ -3425,19 +3430,19 @@ class EditPage(QWidget):
         header_layout.setSpacing(4)
 
         title_lbl = QLabel(tr("Personal information", get_language(config_manager.settings.app_language)))
-        title_lbl.setStyleSheet("color: #FFFFFF; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-size: 17px; font-weight: 600; background: transparent; border: none;")
+        title_lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-size: 17px; font-weight: 600; background: transparent; border: none;")
         header_layout.addWidget(title_lbl)
 
         hint = QLabel(tr("Enter your details to automatically inject them into your templates.", get_language(config_manager.settings.app_language)))
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #8E8E93; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
+        hint.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
         header_layout.addWidget(hint)
         layout.addWidget(header_widget)
 
         # Header divider
         divider = QFrame()
         divider.setFixedHeight(1)
-        divider.setStyleSheet("background: rgba(255, 255, 255, 20); border: none;")
+        divider.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border: none;")
         layout.addWidget(divider)
 
         # ── 2. SCROLL AREA (flex 1, fills between header and footer) ─────────
@@ -3470,19 +3475,19 @@ class EditPage(QWidget):
             lbl_row.setContentsMargins(0, 0, 0, 0)
 
             lbl = QLabel(label_title)
-            lbl.setStyleSheet("color: #EBEBF0; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-weight: 500; font-size: 13px; background: transparent; border: none;")
+            lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-weight: 500; font-size: 13px; background: transparent; border: none;")
 
             token = QLabel(token_text)
-            token.setStyleSheet("""
-                QLabel {
-                    background: #3A3A3C;
-                    color: #8E8E93;
+            token.setStyleSheet(f"""
+                QLabel {{
+                    background: {Theme.BG_SURFACE_2};
+                    color: {Theme.TEXT_SECONDARY};
+                    border: 1px solid {Theme.BORDER_LIGHT};
                     border-radius: 6px;
                     padding: 3px 7px;
                     font-family: 'Menlo', monospace;
                     font-size: 11px;
-                    border: none;
-                }
+                }}
             """)
 
             lbl_row.addWidget(lbl)
@@ -3493,22 +3498,22 @@ class EditPage(QWidget):
             inp = QLineEdit()
             inp.setText(current.get(key, ""))
             inp.setFixedHeight(40)
-            inp.setStyleSheet("""
-                QLineEdit {
-                    background: #1C1C1E;
-                    border: 1px solid rgba(255, 255, 255, 41);
+            inp.setStyleSheet(f"""
+                QLineEdit {{
+                    background: {Theme.BG_INPUT};
+                    border: 1px solid {Theme.BORDER_LIGHT};
                     border-radius: 10px;
-                    color: #FFFFFF;
+                    color: {Theme.TEXT_PRIMARY};
                     padding: 0 12px;
                     font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif;
                     font-size: 14px;
                     min-height: 38px;
                     max-height: 38px;
-                }
-                QLineEdit:focus {
-                    border: 1px solid #30D158;
-                    background: #1C1C1E;
-                }
+                }}
+                QLineEdit:focus {{
+                    border: 1px solid {Theme.ACCENT_PRIMARY};
+                    background: {Theme.BG_INPUT};
+                }}
             """)
             row.addWidget(inp)
             form_layout.addLayout(row)
@@ -3528,23 +3533,7 @@ class EditPage(QWidget):
 
         btn_add_custom = QPushButton(tr("Add custom field", get_language(config_manager.settings.app_language)))
         btn_add_custom.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_add_custom.setStyleSheet("""
-            QPushButton {
-                background: rgba(255, 255, 255, 8);
-                border: 1px solid rgba(255, 255, 255, 20);
-                border-radius: 8px;
-                color: #A1A1A6;
-                font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif;
-                font-size: 13px;
-                font-weight: 500;
-                padding: 10px 16px;
-            }
-            QPushButton:hover {
-                background: rgba(255, 255, 255, 15);
-                color: #FFFFFF;
-                border: 1px solid rgba(255, 255, 255, 38);
-            }
-        """)
+        btn_add_custom.setStyleSheet(Theme.zugzwang_button(radius=8))
 
         def _on_add_custom():
             key, ok = QInputDialog.getText(dialog, "New Custom Field", "Enter variable name:")
@@ -3562,57 +3551,40 @@ class EditPage(QWidget):
         footer_widget = QWidget()
         footer_widget.setFixedHeight(72)
         footer_widget.setObjectName("ProfileDialogFooter")
-        footer_widget.setStyleSheet("""
-            QWidget#ProfileDialogFooter {
+        footer_widget.setStyleSheet(f"""
+            QWidget#ProfileDialogFooter {{
                 background: transparent;
-                border-top: 1px solid rgba(255, 255, 255, 20);
-            }
+                border-top: 1px solid {Theme.BORDER_LIGHT};
+            }}
         """)
         footer_layout = QHBoxLayout(footer_widget)
         footer_layout.setContentsMargins(24, 0, 24, 0)
         footer_layout.setSpacing(16)
 
-        # Cancel — bare text button, no fill, no border
         btn_cancel = QPushButton(tr("Cancel", get_language(config_manager.settings.app_language)))
         btn_cancel.setObjectName("ProfileDialogCancel")
         btn_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_cancel.setFixedHeight(40)
-        btn_cancel.setStyleSheet("""
-            QPushButton#ProfileDialogCancel {
+        btn_cancel.setStyleSheet(f"""
+            QPushButton#ProfileDialogCancel {{
                 background: transparent;
                 border: none;
-                color: #8E8E93;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif;
                 font-size: 14px;
                 font-weight: 500;
                 padding: 0 12px;
-            }
-            QPushButton#ProfileDialogCancel:hover { color: #FFFFFF; }
-            QPushButton#ProfileDialogCancel:pressed { color: #AEAEB2; }
+            }}
+            QPushButton#ProfileDialogCancel:hover {{ color: {Theme.TEXT_PRIMARY}; }}
+            QPushButton#ProfileDialogCancel:pressed {{ color: {Theme.TEXT_TERTIARY}; }}
         """)
         btn_cancel.clicked.connect(dialog.reject)
 
-        # Save — filled #30D158 emerald, 10px radius
         btn_save = QPushButton(tr("Save information", get_language(config_manager.settings.app_language)))
         btn_save.setObjectName("ProfileDialogSave")
         btn_save.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_save.setFixedHeight(40)
-        btn_save.setStyleSheet("""
-            QPushButton#ProfileDialogSave {
-                background: #30D158;
-                border: none;
-                border-radius: 10px;
-                color: #0D2012;
-                font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif;
-                font-size: 14px;
-                font-weight: 600;
-                padding: 0 20px;
-                min-height: 38px;
-                max-height: 38px;
-            }
-            QPushButton#ProfileDialogSave:hover { background: #57DE76; }
-            QPushButton#ProfileDialogSave:pressed { background: #26B349; }
-        """)
+        btn_save.setStyleSheet(Theme.zugzwang_primary_button(radius=10))
         btn_save.clicked.connect(dialog.accept)
 
         footer_layout.addStretch()
@@ -3666,32 +3638,32 @@ class EditPage(QWidget):
         dialog = QDialog(self)
         dialog.setWindowTitle("PDF Styling Options")
         dialog.setMinimumWidth(350)
-        dialog.setStyleSheet("QDialog { background: #1C1C1E; }")
-        
+        dialog.setStyleSheet(f"QDialog {{ background: {Theme.BG_ZINC}; }}")
+
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
-        
+
         hint = QLabel(tr("Customize the visual appearance of your generated application PDF.", get_language(config_manager.settings.app_language)))
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #AEAEB2; font-family: system-ui, -apple-system, sans-serif; font-size: 13px; background: transparent;")
+        hint.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 13px; background: transparent;")
         layout.addWidget(hint)
         layout.addSpacing(10)
-        
+
         settings = self._load_pdf_settings()
-        
+
         # Font Family
         lbl_font = QLabel(tr("Font Family", get_language(config_manager.settings.app_language)))
-        lbl_font.setStyleSheet("color: #E5E5EA; font-weight: 500; font-size: 12px; background: transparent;")
+        lbl_font.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-weight: 500; font-size: 12px; background: transparent;")
         layout.addWidget(lbl_font)
         cb_font = MacComboBox()
         cb_font.addItems(["Helvetica", "Times-Roman", "Courier"])
         cb_font.setCurrentText(settings.get("font", "Helvetica"))
         layout.addWidget(cb_font)
-        
+
         # Font Size
         lbl_size = QLabel(tr("Font Size (pt)", get_language(config_manager.settings.app_language)))
-        lbl_size.setStyleSheet("color: #E5E5EA; font-weight: 500; font-size: 12px; background: transparent;")
+        lbl_size.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-weight: 500; font-size: 12px; background: transparent;")
         layout.addWidget(lbl_size)
         sp_size = SpinBox()
         sp_size.setRange(8, 16)
@@ -3700,10 +3672,10 @@ class EditPage(QWidget):
         except ValueError:
             sp_size.setValue(11)
         layout.addWidget(sp_size)
-        
+
         # Line Spacing
         lbl_lead = QLabel(tr("Line Spacing (pt)", get_language(config_manager.settings.app_language)))
-        lbl_lead.setStyleSheet("color: #E5E5EA; font-weight: 500; font-size: 12px; background: transparent;")
+        lbl_lead.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-weight: 500; font-size: 12px; background: transparent;")
         layout.addWidget(lbl_lead)
         sp_lead = SpinBox()
         sp_lead.setRange(10, 24)
@@ -3712,10 +3684,10 @@ class EditPage(QWidget):
         except ValueError:
             sp_lead.setValue(14)
         layout.addWidget(sp_lead)
-        
+
         # Alignment
         lbl_align = QLabel(tr("Text Alignment", get_language(config_manager.settings.app_language)))
-        lbl_align.setStyleSheet("color: #E5E5EA; font-weight: 500; font-size: 12px; background: transparent;")
+        lbl_align.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-weight: 500; font-size: 12px; background: transparent;")
         layout.addWidget(lbl_align)
         cb_align = MacComboBox()
         cb_align.addItems(["Justified", "Left"])
@@ -4219,7 +4191,7 @@ class EditPage(QWidget):
             "Regenerate All",
             "Are you sure you want to regenerate all visible letters? Any manual edits will be overwritten.",
             confirm_text="Regenerate",
-            confirm_color="#30D158",
+            confirm_color="primary",
             parent=self
         )
         if w.exec() != QDialog.Accepted:
@@ -4548,9 +4520,9 @@ class EditPage(QWidget):
 
     def _info_row_label(self, text: str) -> QLabel:
         lbl = QLabel(text)
-        lbl.setStyleSheet(
-            "color: #8E8E93; font-size: 10px; background: transparent; border: none;"
-        )
+        Theme.bind(lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-size: 10px; background: transparent; border: none;"
+        ))
         return lbl
 
     def _panel(self) -> QFrame:
@@ -4562,20 +4534,21 @@ class EditPage(QWidget):
 
     def _section_label(self, text: str) -> QLabel:
         lbl = QLabel(text)
-        lbl.setStyleSheet(
-            "color: #6E6E73; font-family: system-ui, -apple-system, sans-serif; "
+        Theme.bind(lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; "
             "font-size: 10px; font-weight: 400; letter-spacing: 0.06em; "
             "background: transparent; border: none;"
-        )
+        ))
         return lbl
 
     def _status_chip(self, text: str, color: str) -> QLabel:
         chip = QLabel(text)
         chip.setAlignment(Qt.AlignCenter)
         chip.setFixedHeight(20)
-        bg = "rgba(48,209,88,0.18)" if color.lower() == "#30d158" else "rgba(255,255,255,0.08)"
+        is_ok = color.lower() in ("#30d158", Theme.SUCCESS.lower())
+        bg = Theme.SUCCESS_SOFT_HEX if is_ok else Theme.BG_SURFACE_2
         chip.setStyleSheet(
-            f"color: {color}; background: {bg};"
+            f"color: {Theme.SUCCESS if is_ok else color}; background: {bg};"
             " border: none; border-radius: 5px;"
             " font-family: system-ui, -apple-system, sans-serif; font-size: 10px;"
             " font-weight: 500; padding: 0 7px;"
@@ -4584,7 +4557,7 @@ class EditPage(QWidget):
 
     def _pill_style(self, color: str) -> str:
         return (
-            f"color: {color}; background: rgba(48,209,88,0.10); "
+            f"color: {color}; background: {Theme.ACCENT_SOFT}; "
             f"border: 1px solid {color}; border-radius: 7px; "
             "font-family: system-ui, -apple-system, sans-serif; font-size: 10px; "
             "font-weight: 500; padding: 3px 8px;"
@@ -4594,18 +4567,14 @@ class EditPage(QWidget):
         btn = PushButton(text)
         btn.setFixedHeight(36)
         btn.setCursor(Qt.PointingHandCursor)
-        btn.setStyleSheet(
-            Theme.zugzwang_primary_button() if primary else Theme.zugzwang_button()
-        )
+        Theme.bind(btn, Theme.zugzwang_primary_button if primary else Theme.zugzwang_button)
         return btn
 
     def _small_button(self, text: str, primary: bool = False) -> PushButton:
         btn = PushButton(text)
         btn.setFixedHeight(30)
         btn.setCursor(Qt.PointingHandCursor)
-        btn.setStyleSheet(
-            Theme.zugzwang_primary_button() if primary else Theme.zugzwang_button()
-        )
+        Theme.bind(btn, Theme.zugzwang_primary_button if primary else Theme.zugzwang_button)
         return btn
 
     def _toolbar_button(self, text: str, color: str, tooltip: str, compact: bool = False) -> PushButton:
@@ -4614,10 +4583,10 @@ class EditPage(QWidget):
         btn.setFixedSize(size, 34)
         btn.setCursor(Qt.PointingHandCursor)
         btn.setToolTip(tooltip)
-        btn.setStyleSheet(f"""
+        Theme.bind(btn, lambda: f"""
             QPushButton {{
                 background: {color};
-                border: 1px solid rgba(255,255,255,0.14);
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 9px;
                 color: #FFFFFF;
                 font-family: system-ui, -apple-system, sans-serif;
@@ -4626,17 +4595,17 @@ class EditPage(QWidget):
                 padding: 0;
             }}
             QPushButton:hover {{
-                background: rgba(255,255,255,0.12);
+                background: {Theme.BTN_SEC_HOVER};
                 border-color: {color};
                 color: {color};
             }}
             QPushButton:pressed {{
-                background: rgba(255,255,255,0.06);
+                background: {Theme.BTN_SEC_PRESSED};
             }}
             QPushButton:disabled {{
-                background: rgba(255,255,255,0.06);
-                border-color: rgba(255,255,255,0.06);
-                color: rgba(255,255,255,0.3);
+                background: {Theme.BTN_DISABLED_BG};
+                border-color: {Theme.BORDER_SUBTLE};
+                color: {Theme.BTN_DISABLED_TEXT};
             }}
         """)
         return btn
@@ -4645,7 +4614,7 @@ class EditPage(QWidget):
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setFixedHeight(1)
-        line.setStyleSheet("background: rgba(255,255,255,0.06); border: none;")
+        Theme.bind(line, lambda: f"background: {Theme.BORDER_SUBTLE}; border: none;")
         return line
 
     def _action_group(self, label: str) -> tuple:
@@ -4657,21 +4626,21 @@ class EditPage(QWidget):
         vbox = QVBoxLayout(card)
         vbox.setContentsMargins(0, 0, 0, 0)
         vbox.setSpacing(6)
-        
+
         # Add spacing before section label
         vbox.addSpacing(20)
-        
+
         lbl = QLabel(label)
         lbl.setFixedHeight(24)
-        lbl.setStyleSheet("""
-            color: #444444;
+        Theme.bind(lbl, lambda: f"""
+            color: {Theme.TEXT_TERTIARY};
             font-family: system-ui, -apple-system, sans-serif;
             font-size: 9px;
             font-weight: 500;
             letter-spacing: 0.12em;
             background: transparent;
             border: none;
-            border-bottom: 1px solid #1c1c1c;
+            border-bottom: 1px solid {Theme.BORDER_SUBTLE};
             margin-bottom: 8px;
         """)
         vbox.addWidget(lbl)
@@ -4694,87 +4663,90 @@ class EditPage(QWidget):
         text_color: str | None = None,
         shortcut: str = "",
     ) -> QPushButton:
-        """Full-width flat action row styled like the HTML mockup."""
+        """Full-width flat action row."""
         btn = QPushButton()
         btn.setFixedHeight(27)
         btn.setCursor(Qt.PointingHandCursor)
         btn.setFlat(True)
 
-        if style == "danger" or "CLEAR" in text.upper():
-            display_color = "#e05555"
-            border_color = "#2a1414"
-            hover_bg = "#3a1a1a"
-            hover_border = "#4a1c1c"
-            hover_fg = "#ff6b6b"
-            bg = "#1a0c0c"
-        else:
-            display_color = text_color if text_color else "#AFAFAF"
-            border_color = "#3A3A3C"
-            hover_bg = "#48484A"
-            hover_border = "#5C5C5E"
-            hover_fg = "#FFFFFF"
-            bg = "#2C2C2E"
+        is_danger = (style == "danger" or "CLEAR" in text.upper())
+        def _apply_row():
+            if is_danger:
+                display_color = Theme.DANGER_TEXT
+                border_color = Theme.DANGER_BORDER
+                hover_bg = Theme.DANGER_SOFT
+                hover_border = Theme.DANGER
+                hover_fg = Theme.DANGER_TEXT
+                bg = Theme.DANGER_SOFT
+            else:
+                display_color = text_color if text_color else Theme.BTN_SEC_TEXT
+                border_color = Theme.BTN_SEC_BORDER
+                hover_bg = Theme.BTN_SEC_HOVER
+                hover_border = Theme.BORDER_STRONG
+                hover_fg = Theme.TEXT_PRIMARY
+                bg = Theme.BTN_SEC_BG
 
-        ico_col = icon_color if icon_color else display_color
-        btn.setIcon(_render_tinted_icon(icon_name, 12, ico_col))
-        btn.setIconSize(QSize(12, 12))
-        btn.setText(text)
+            ico_col = icon_color if icon_color else display_color
+            btn.setIcon(_render_tinted_icon(icon_name, 12, ico_col))
+            btn.setIconSize(QSize(12, 12))
+            btn.setText(text)
+            return f"""
+                QPushButton {{
+                    background: {bg};
+                    border: 1px solid {border_color};
+                    border-radius: 6px;
+                    color: {display_color};
+                    font-family: system-ui, -apple-system, sans-serif;
+                    font-size: 11px;
+                    font-weight: 500;
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    text-align: left;
+                }}
+                QPushButton:hover {{
+                    background: {hover_bg};
+                    border-color: {hover_border};
+                    color: {hover_fg};
+                }}
+                QPushButton:pressed {{
+                    background: {Theme.BTN_SEC_PRESSED};
+                }}
+                QPushButton:disabled {{
+                    background: transparent;
+                    color: {Theme.BTN_DISABLED_TEXT};
+                    border-color: {Theme.BORDER_SUBTLE};
+                }}
+            """
 
-        btn.setStyleSheet(f"""
-            QPushButton {{
-                background: {bg};
-                border: 1px solid {border_color};
-                border-radius: 6px;
-                color: {display_color};
-                font-family: system-ui, -apple-system, sans-serif;
-                font-size: 11px;
-                font-weight: 500;
-                padding-left: 8px;
-                padding-right: 8px;
-                text-align: left;
-            }}
-            QPushButton:hover {{
-                background: {hover_bg};
-                border-color: {hover_border};
-                color: {hover_fg};
-            }}
-            QPushButton:pressed {{
-                background: #1C1C1E;
-            }}
-            QPushButton:disabled {{
-                background: transparent;
-                color: #444444;
-                border-color: #222222;
-            }}
-        """)
+        Theme.bind(btn, _apply_row)
         return btn
 
     def _ghost_action_style(self, active: bool = False) -> str:
         if active:
-            return """
-                QPushButton {
-                    background: #30D158;
+            return f"""
+                QPushButton {{
+                    background: {Theme.ACCENT_PRIMARY};
                     border: none;
                     border-radius: 7px;
-                    color: #0D2012;
+                    color: {Theme.ACCENT_INK};
                     font-family: system-ui, -apple-system, sans-serif;
                     font-size: 12px;
                     font-weight: 600;
-                }
-                QPushButton:hover { background: #57DE76; }
+                }}
+                QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; }}
             """
         else:
-            return """
-                QPushButton {
-                    background: #3A3A3C;
-                    border: none;
+            return f"""
+                QPushButton {{
+                    background: {Theme.BTN_SEC_BG};
+                    border: 1px solid {Theme.BTN_SEC_BORDER};
                     border-radius: 7px;
-                    color: #E5E5EA;
+                    color: {Theme.TEXT_PRIMARY};
                     font-family: system-ui, -apple-system, sans-serif;
                     font-size: 12px;
                     font-weight: 400;
-                }
-                QPushButton:hover { background: #48484A; }
+                }}
+                QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; }}
             """
 
     def _mappe_btn(
@@ -4793,7 +4765,7 @@ class EditPage(QWidget):
         btn.setCursor(Qt.PointingHandCursor)
         btn.setToolTip(tooltip)
         border = color
-        btn.setStyleSheet(f"""
+        Theme.bind(btn, lambda: f"""
             QPushButton {{
                 background: {color};
                 border: 1px solid {border};
@@ -4805,83 +4777,83 @@ class EditPage(QWidget):
                 padding: 0;
             }}
             QPushButton:hover {{
-                background: rgba(255,255,255,0.12);
-                border-color: rgba(255,255,255,0.18);
+                background: {Theme.BTN_SEC_HOVER};
+                border-color: {Theme.BORDER_STRONG};
             }}
             QPushButton:pressed {{
-                background: rgba(255,255,255,0.08);
+                background: {Theme.BTN_SEC_PRESSED};
             }}
             QPushButton:disabled {{
-                background: #2C2C2E;
-                border-color: #3A3A3C;
-                color: #636366;
+                background: {Theme.BTN_DISABLED_BG};
+                border-color: {Theme.BORDER_LIGHT};
+                color: {Theme.BTN_DISABLED_TEXT};
             }}
         """)
         return btn
 
     def _input_style(self) -> str:
-        return """
-            LineEdit, QLineEdit {
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+        return f"""
+            LineEdit, QLineEdit {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 8px;
-                color: #F2F2F7;
+                color: {Theme.TEXT_PRIMARY};
                 padding: 0 10px;
-            }
-            LineEdit:focus, QLineEdit:focus { border-color: #30D158; }
+            }}
+            LineEdit:focus, QLineEdit:focus {{ border-color: {Theme.ACCENT_PRIMARY}; }}
         """
 
     def _list_style(self) -> str:
-        return """
-            QListWidget {
+        return f"""
+            QListWidget {{
                 background: transparent;
                 border: none;
-                color: #F2F2F7;
+                color: {Theme.TEXT_PRIMARY};
                 outline: none;
                 padding: 0;
-            }
-            QListWidget::item:selected { background: transparent; }
+            }}
+            QListWidget::item:selected {{ background: transparent; }}
         """
 
     def _editor_style(self, preview: bool = False) -> str:
-        return """
-            QTextEdit {
-                background: #0d0d0d;
+        return f"""
+            QTextEdit {{
+                background: {Theme.BG_ZINC};
                 border: none;
-                color: #c8c8c8;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 13px;
-            }
+            }}
         """
 
     def _filter_btn_style(self, active: bool) -> str:
         if active:
             return (
-                "QPushButton { "
-                "background: #FFFFFF; border: none; border-radius: 7px; "
-                "color: #1C1C1E; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 500; "
+                f"QPushButton {{ "
+                f"background: {Theme.ACCENT_SOFT}; border: 1px solid {Theme.ACCENT_BORDER}; border-radius: 7px; "
+                f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; "
                 "}"
             )
         return (
             "QPushButton { background: transparent; border: none; border-radius: 6px; "
-            "color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 500; }"
-            "QPushButton:hover { color: #F2F2F7; background: rgba(255,255,255,0.05); }"
+            f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 500; }}"
+            f"QPushButton:hover {{ color: {Theme.TEXT_PRIMARY}; background: {Theme.BTN_SEC_HOVER}; }}"
         )
 
     def _toggle_btn_style(self, active: bool) -> str:
         if active:
             return (
-                "QPushButton { background: #30D158; "
-                "border: 1px solid #30D158; border-radius: 8px; "
-                "color: #0D2012; font-family: system-ui, -apple-system, sans-serif; "
+                f"QPushButton {{ background: {Theme.ACCENT_PRIMARY}; "
+                f"border: 1px solid {Theme.ACCENT_PRIMARY}; border-radius: 8px; "
+                f"color: {Theme.ACCENT_INK}; font-family: system-ui, -apple-system, sans-serif; "
                 "font-size: 11px; font-weight: 600; }"
             )
         return (
-            "QPushButton { background: rgba(255,255,255,0.04); "
-            "border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; "
-            "color: #AEAEB2; font-family: system-ui, -apple-system, sans-serif; "
+            f"QPushButton {{ background: {Theme.BTN_SEC_BG}; "
+            f"border: 1px solid {Theme.BTN_SEC_BORDER}; border-radius: 8px; "
+            f"color: {Theme.BTN_SEC_TEXT}; font-family: system-ui, -apple-system, sans-serif; "
             "font-size: 11px; font-weight: 500; }"
-            "QPushButton:hover { background: rgba(255,255,255,0.08); color: #F2F2F7; }"
+            f"QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; color: {Theme.TEXT_PRIMARY}; }}"
         )
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -4901,19 +4873,19 @@ class EditPage(QWidget):
     def _build_bewerbungsmappe_section(self, layout: QVBoxLayout) -> None:
         # Outer card identical to other action-group cards
         card = QFrame()
-        card.setStyleSheet(
-            "QFrame { background: #1C1C1E; border: 1px solid rgba(255,255,255,0.07);"
+        Theme.bind(card, lambda: (
+            f"QFrame {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT};"
             " border-radius: 9px; }"
-        )
+        ))
         vbox = QVBoxLayout(card)
         vbox.setContentsMargins(12, 10, 12, 10)
         vbox.setSpacing(6)
 
         lbl = QLabel(tr("BEWERBUNGSMAPPE", get_language(config_manager.settings.app_language)))
-        lbl.setStyleSheet(
-            "color: #3A3A3C; font-family: system-ui, -apple-system, sans-serif; font-size: 9px; font-weight: 500; letter-spacing: 0.1em;"
+        Theme.bind(lbl, lambda: (
+            f"color: {Theme.TEXT_TERTIARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 9px; font-weight: 500; letter-spacing: 0.1em;"
             " background: transparent; border: none;"
-        )
+        ))
         vbox.addWidget(lbl)
 
         # ── Drop zone (shown when no PDF loaded) ─────────────────────────────
@@ -4925,39 +4897,39 @@ class EditPage(QWidget):
 
         # ── Loaded state (shown after PDF upload) ─────────────────────────────
         self._file_info_widget = QFrame()
-        self._file_info_widget.setStyleSheet(
-            "QFrame { background: rgba(48,209,88,0.06); border: 1px solid rgba(48,209,88,0.2);"
+        Theme.bind(self._file_info_widget, lambda: (
+            f"QFrame {{ background: {Theme.SUCCESS_SOFT_HEX}; border: 1px solid {Theme.SUCCESS_BORDER};"
             " border-radius: 8px; }"
-        )
+        ))
         self._file_info_widget.setVisible(False)
         fi_row = QHBoxLayout(self._file_info_widget)
         fi_row.setContentsMargins(8, 7, 8, 7)
         fi_row.setSpacing(7)
 
         pdf_icon = QLabel(tr("📄", get_language(config_manager.settings.app_language)))
-        pdf_icon.setStyleSheet("color: #30D158; font-size: 14px; background: transparent; border: none;")
+        Theme.bind(pdf_icon, lambda: f"color: {Theme.SUCCESS}; font-size: 14px; background: transparent; border: none;")
         fi_row.addWidget(pdf_icon)
 
         fi_text = QVBoxLayout()
         fi_text.setSpacing(1)
         self._file_info_label = QLabel("")
-        self._file_info_label.setStyleSheet(
-            "color: #E5E5EA; font-family: system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 500; background: transparent; border: none;"
-        )
+        Theme.bind(self._file_info_label, lambda: (
+            f"color: {Theme.TEXT_PRIMARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 500; background: transparent; border: none;"
+        ))
         self._detection_status_label = QLabel("")
-        self._detection_status_label.setStyleSheet(
-            "color: #48484A; font-family: system-ui, -apple-system, sans-serif; font-size: 9px; background: transparent; border: none;"
-        )
+        Theme.bind(self._detection_status_label, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 9px; background: transparent; border: none;"
+        ))
         fi_text.addWidget(self._file_info_label)
         fi_text.addWidget(self._detection_status_label)
         fi_row.addLayout(fi_text, 1)
 
         self._btn_clear = PushButton(tr("✕", get_language(config_manager.settings.app_language)))
         self._btn_clear.setFixedSize(20, 20)
-        self._btn_clear.setStyleSheet(
-            "QPushButton { background: transparent; border: none; color: #636366; font-size: 11px; }"
-            "QPushButton:hover { color: #FF453A; }"
-        )
+        Theme.bind(self._btn_clear, lambda: (
+            f"QPushButton {{ background: transparent; border: none; color: {Theme.TEXT_TERTIARY}; font-size: 11px; }}"
+            f"QPushButton:hover {{ color: {Theme.DANGER_TEXT}; }}"
+        ))
         self._btn_clear.clicked.connect(self._clear_bewerbung_pdf)
         fi_row.addWidget(self._btn_clear, 0, Qt.AlignVCenter)
 
@@ -4967,17 +4939,17 @@ class EditPage(QWidget):
         self._btn_export_pdf = PushButton(tr("Export PDF  →", get_language(config_manager.settings.app_language)))
         self._btn_export_pdf.setFixedHeight(32)
         self._btn_export_pdf.setCursor(Qt.PointingHandCursor)
-        self._btn_export_pdf.setStyleSheet("""
-            QPushButton {
-                background: rgba(48,209,88,0.10);
-                border: 1px solid rgba(48,209,88,0.25);
+        Theme.bind(self._btn_export_pdf, lambda: f"""
+            QPushButton {{
+                background: {Theme.ACCENT_SOFT};
+                border: 1px solid {Theme.ACCENT_BORDER};
                 border-radius: 8px;
-                color: #30D158;
+                color: {Theme.ACCENT_ACTIVE_TEXT};
                 font-family: system-ui, -apple-system, sans-serif;
-                font-size: 10px; font-weight: 500;
+                font-size: 10px; font-weight: 600;
                 letter-spacing: 0.04em;
-            }
-            QPushButton:hover { background: rgba(48,209,88,0.18); }
+            }}
+            QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border-color: {Theme.ACCENT_PRIMARY}; }}
         """)
         self._btn_export_pdf.clicked.connect(self._action_export_bewerbungsmappe)
         vbox.addWidget(self._btn_export_pdf)
@@ -4986,17 +4958,17 @@ class EditPage(QWidget):
         self._btn_export_batch_pdf = PushButton(tr("Batch export all visible  →", get_language(config_manager.settings.app_language)))
         self._btn_export_batch_pdf.setFixedHeight(28)
         self._btn_export_batch_pdf.setCursor(Qt.PointingHandCursor)
-        self._btn_export_batch_pdf.setStyleSheet("""
-            QPushButton {
+        Theme.bind(self._btn_export_batch_pdf, lambda: f"""
+            QPushButton {{
                 background: transparent;
-                border: 1px solid rgba(255,255,255,0.08);
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 7px;
-                color: #636366;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 9px; font-weight: 500;
                 letter-spacing: 0.04em;
-            }
-            QPushButton:hover { border-color: rgba(255,255,255,0.18); color: #AEAEB2; }
+            }}
+            QPushButton:hover {{ border-color: {Theme.BORDER_STRONG}; color: {Theme.TEXT_PRIMARY}; }}
         """)
         self._btn_export_batch_pdf.clicked.connect(self._action_export_bewerbungsmappe_batch)
         vbox.addWidget(self._btn_export_batch_pdf)
@@ -5111,45 +5083,45 @@ class EditPage(QWidget):
             if Path(db_doc.stored_path).exists():
                 has_db = True
                 db_sub = db_doc.file_name
-                db_color = "#30D158"
+                db_color = Theme.SUCCESS
             else:
                 has_db = False
                 db_sub = tr("edit.doc.file_missing", lang)
-                db_color = "#FF453A"
+                db_color = Theme.DANGER_TEXT
         else:
             has_db = False
             db_sub = tr("edit.doc.optional", lang)
-            db_color = "#8E8E93"
+            db_color = Theme.TEXT_SECONDARY
 
         # Lebenslauf status
         if lv_doc:
             if Path(lv_doc.stored_path).exists():
                 has_lv = True
                 lv_sub = lv_doc.file_name
-                lv_color = "#30D158"
+                lv_color = Theme.SUCCESS
             else:
                 has_lv = False
                 lv_sub = tr("edit.doc.file_missing", lang)
-                lv_color = "#FF453A"
+                lv_color = Theme.DANGER_TEXT
         else:
             has_lv = False
             lv_sub = tr("edit.doc.upload_lebenslauf", lang)
-            lv_color = "#FF9F0A"
+            lv_color = Theme.WARNING
 
         # Zeugnisse status
         missing_zeug = [d for d in zeug_docs if not Path(d.stored_path).exists()]
         if missing_zeug:
             has_zeug = True
             zeug_sub = tr("edit.doc.missing_count", lang).format(count=len(missing_zeug))
-            zeug_color = "#FF453A"
+            zeug_color = Theme.DANGER_TEXT
         elif zeug_docs:
             has_zeug = True
             zeug_sub = tr("edit.doc.files_count", lang).format(count=len(zeug_docs))
-            zeug_color = "#30D158"
+            zeug_color = Theme.SUCCESS
         else:
             has_zeug = False
             zeug_sub = tr("edit.doc.optional", lang)
-            zeug_color = "#8E8E93"
+            zeug_color = Theme.TEXT_SECONDARY
 
         doc_meta = {
             "deckblatt": {
@@ -5164,7 +5136,7 @@ class EditPage(QWidget):
             "anschreiben": {
                 "title": tr("edit.doc.anschreiben", lang),
                 "sub": tr("edit.doc.ready", lang),
-                "color": "#30D158",
+                "color": Theme.SUCCESS,
                 "icon": FluentIcon.DOCUMENT,
                 "action": lambda: self._editor.setFocus() if hasattr(self, "_editor") else None,
                 "has_file": False,
@@ -5191,7 +5163,7 @@ class EditPage(QWidget):
         }
 
         for idx, key in enumerate(order):
-            meta = doc_meta.get(key, {"title": key, "sub": "", "color": "#8E8E93", "has_file": False, "icon": FluentIcon.DOCUMENT, "action": None, "clear_fn": None})
+            meta = doc_meta.get(key, {"title": key, "sub": "", "color": Theme.TEXT_SECONDARY, "has_file": False, "icon": FluentIcon.DOCUMENT, "action": None, "clear_fn": None})
             row = DocCardRow(
                 key=key,
                 idx=idx,
@@ -5228,68 +5200,68 @@ class EditPage(QWidget):
             db_t = tr("edit.doc.deckblatt", lang)
             if has_db:
                 self._db_status_lbl.setText(f"{db_t}: {db_doc.file_name}")
-                self._db_status_lbl.setStyleSheet("color: #30A46C; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
+                self._db_status_lbl.setStyleSheet(f"color: {Theme.SUCCESS}; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             elif db_doc and not Path(db_doc.stored_path).exists():
                 self._db_status_lbl.setText(f"{db_t}: {tr('edit.doc.file_missing', lang)}")
-                self._db_status_lbl.setStyleSheet("color: #FF453A; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
+                self._db_status_lbl.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             else:
                 self._db_status_lbl.setText(f"{db_t}: {tr('edit.doc.optional_not_loaded', lang)}")
-                self._db_status_lbl.setStyleSheet("color: #6E6E73; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
+                self._db_status_lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
 
         if hasattr(self, "_lv_status_lbl"):
             lv_t = tr("edit.doc.lebenslauf", lang)
             if has_lv:
                 self._lv_status_lbl.setText(f"{lv_t}: {lv_doc.file_name}")
-                self._lv_status_lbl.setStyleSheet("color: #30A46C; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
+                self._lv_status_lbl.setStyleSheet(f"color: {Theme.SUCCESS}; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             elif lv_doc and not Path(lv_doc.stored_path).exists():
                 self._lv_status_lbl.setText(f"{lv_t}: {tr('edit.doc.file_missing', lang)}")
-                self._lv_status_lbl.setStyleSheet("color: #FF453A; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
+                self._lv_status_lbl.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             else:
                 self._lv_status_lbl.setText(f"{lv_t}: {tr('edit.doc.required_not_loaded', lang)}")
-                self._lv_status_lbl.setStyleSheet("color: #FF9F0A; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
+                self._lv_status_lbl.setStyleSheet(f"color: {Theme.WARNING}; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
 
         if hasattr(self, "_zeug_status_lbl"):
             zg_t = tr("edit.doc.zeugnisse", lang)
             if has_zeug:
                 self._zeug_status_lbl.setText(f"{zg_t}: {tr('edit.doc.files_count', lang).format(count=len(zeug_docs))}")
-                self._zeug_status_lbl.setStyleSheet("color: #30A46C; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
+                self._zeug_status_lbl.setStyleSheet(f"color: {Theme.SUCCESS}; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             elif zeug_docs:
                 self._zeug_status_lbl.setText(f"{zg_t}: {tr('edit.doc.file_missing', lang)}")
-                self._zeug_status_lbl.setStyleSheet("color: #FF453A; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
+                self._zeug_status_lbl.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-size: 11px; font-weight: 500; background: transparent; padding-left: 2px;")
             else:
                 self._zeug_status_lbl.setText(f"{zg_t}: {tr('edit.doc.no_files_optional', lang)}")
-                self._zeug_status_lbl.setStyleSheet("color: #6E6E73; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
+                self._zeug_status_lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-size: 11px; font-weight: 400; background: transparent; padding-left: 2px;")
 
         if hasattr(self, "_bewerbung_status_label"):
             pill = self._bewerbung_status_label
             if has_lv:
                 ready_count = 1 + (1 if has_db else 0) + (1 if has_zeug else 0)
                 pill.setText(tr("edit.bewerbung.ready_files", lang).format(ready=ready_count))
-                pill.setStyleSheet("""
-                    QLabel {
-                        background: rgba(48, 209, 88, 0.15);
-                        border: 1px solid rgba(48, 209, 88, 0.28);
+                pill.setStyleSheet(f"""
+                    QLabel {{
+                        background: {Theme.SUCCESS_SOFT_HEX};
+                        border: 1px solid {Theme.SUCCESS_BORDER};
                         border-radius: 6px;
-                        color: #30D158;
+                        color: {Theme.SUCCESS};
                         padding: 2px 8px;
                         font-family: 'PT Root UI', sans-serif;
                         font-size: 10px;
                         font-weight: 600;
-                    }
+                    }}
                 """)
             else:
                 pill.setText(tr("edit.bewerbung.needs_cv", lang))
-                pill.setStyleSheet("""
-                    QLabel {
-                        background: rgba(255, 159, 10, 0.15);
-                        border: 1px solid rgba(255, 159, 10, 0.28);
+                pill.setStyleSheet(f"""
+                    QLabel {{
+                        background: {Theme.WARNING_SOFT};
+                        border: 1px solid {Theme.WARNING};
                         border-radius: 6px;
-                        color: #FF9F0A;
+                        color: {Theme.WARNING};
                         padding: 2px 8px;
                         font-family: 'PT Root UI', sans-serif;
                         font-size: 10px;
                         font-weight: 600;
-                    }
+                    }}
                 """)
 
         self._refresh_doc_order_ui()
@@ -5406,7 +5378,7 @@ class EditPage(QWidget):
         if not hasattr(self, "_btn_bewerbung_batch"):
             return
         icon_name = "pause.svg" if generating else "play.svg"
-        self._btn_bewerbung_batch.setIcon(_render_tinted_icon(icon_name, 14, "#FFFFFF"))
+        self._btn_bewerbung_batch.setIcon(_render_tinted_icon(icon_name, 14, Theme.TEXT_PRIMARY))
 
     def _load_bewerbung_pdf(self, path: Path) -> None:
         if not path.exists():
@@ -5468,45 +5440,45 @@ class EditPage(QWidget):
         
         if building:
             self._bewerbung_status_label.setText(tr("edit.bewerbung.building", get_language(config_manager.settings.app_language)))
-            self._bewerbung_status_label.setStyleSheet("""
-                QLabel {
-                    background: rgba(255, 159, 10, 0.14);
-                    border: 1px solid rgba(255, 159, 10, 0.28);
+            self._bewerbung_status_label.setStyleSheet(f"""
+                QLabel {{
+                    background: {Theme.WARNING_SOFT};
+                    border: 1px solid {Theme.WARNING};
                     border-radius: 6px;
-                    color: #FF9F0A;
+                    color: {Theme.WARNING};
                     padding: 2px 8px;
                     font-family: 'PT Root UI', sans-serif;
                     font-size: 10px;
                     font-weight: 600;
-                }
+                }}
             """)
         elif loaded:
             self._bewerbung_status_label.setText(tr("edit.bewerbung.pdf_ready", get_language(config_manager.settings.app_language)))
-            self._bewerbung_status_label.setStyleSheet("""
-                QLabel {
-                    background: rgba(48, 209, 88, 0.15);
-                    border: 1px solid rgba(48, 209, 88, 0.28);
+            self._bewerbung_status_label.setStyleSheet(f"""
+                QLabel {{
+                    background: {Theme.SUCCESS_SOFT_HEX};
+                    border: 1px solid {Theme.SUCCESS_BORDER};
                     border-radius: 6px;
-                    color: #30D158;
+                    color: {Theme.SUCCESS};
                     padding: 2px 8px;
                     font-family: 'PT Root UI', sans-serif;
                     font-size: 10px;
                     font-weight: 600;
-                }
+                }}
             """)
         else:
             self._bewerbung_status_label.setText(tr("edit.bewerbung.no_pdf", get_language(config_manager.settings.app_language)))
-            self._bewerbung_status_label.setStyleSheet("""
-                QLabel {
-                    background: rgba(255, 255, 255, 0.06);
-                    border: 1px solid rgba(255, 255, 255, 0.08);
+            self._bewerbung_status_label.setStyleSheet(f"""
+                QLabel {{
+                    background: {Theme.BG_SURFACE_2};
+                    border: 1px solid {Theme.BORDER_LIGHT};
                     border-radius: 6px;
-                    color: #8E8E93;
+                    color: {Theme.TEXT_SECONDARY};
                     padding: 2px 8px;
                     font-family: 'PT Root UI', sans-serif;
                     font-size: 10px;
                     font-weight: 500;
-                }
+                }}
             """)
 
     def _clear_bewerbung_pdf(self) -> None:

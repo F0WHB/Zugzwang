@@ -44,7 +44,7 @@ class CaptchaDialog(QDialog):
         # Header
         header = QVBoxLayout()
         title = SubtitleLabel("Bot Detection Triggered")
-        title.setStyleSheet(f"color: {Theme.ACCENT_BLUE}; font-weight: 700;")
+        title.setStyleSheet(f"color: {Theme.ACCENT_PRIMARY}; font-weight: 700;")
         desc = CaptionLabel("A security check was encountered in the headless session. Solve it below to continue.")
         header.addWidget(title)
         header.addWidget(desc)
@@ -54,7 +54,7 @@ class CaptchaDialog(QDialog):
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.NoFrame)
-        self._scroll.setStyleSheet("background-color: #000; border-radius: 8px;")
+        self._scroll.setStyleSheet(f"background-color: {Theme.BG_OBSIDIAN}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 8px;")
         
         self._view = QLabel()
         self._view.setAlignment(Qt.AlignCenter)

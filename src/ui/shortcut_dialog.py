@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QDialog, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QPushButton, QVBoxLayout, QWidget, QScrollArea
 )
+from .theme import Theme
 
 
 _SHORTCUTS = {
@@ -50,12 +51,12 @@ class ShortcutHelpDialog(QDialog):
 
         container = QFrame(self)
         container.setObjectName("ShortcutContainer")
-        container.setStyleSheet("""
-            QFrame#ShortcutContainer {
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+        container.setStyleSheet(f"""
+            QFrame#ShortcutContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 16px;
-            }
+            }}
         """)
 
         root = QVBoxLayout(self)
@@ -69,7 +70,7 @@ class ShortcutHelpDialog(QDialog):
         # Title
         title = QLabel("Keyboard Shortcuts")
         title.setStyleSheet(
-            "color: #FFFFFF; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; "
             "font-size: 22px; font-weight: 700; background: transparent; border: none;"
         )
         layout.addWidget(title)
@@ -80,13 +81,13 @@ class ShortcutHelpDialog(QDialog):
             if idx > 0:
                 div = QFrame()
                 div.setFixedHeight(1)
-                div.setStyleSheet("background: #3A3A3C; border: none;")
+                div.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border: none;")
                 layout.addWidget(div)
                 layout.addSpacing(14)
 
             sec_lbl = QLabel(section.upper())
             sec_lbl.setStyleSheet(
-                "color: #636366; font-family: 'PT Root UI', sans-serif; "
+                f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; "
                 "font-size: 10px; font-weight: 600; letter-spacing: 1.5px; "
                 "background: transparent; border: none;"
             )
@@ -99,18 +100,20 @@ class ShortcutHelpDialog(QDialog):
             for row_i, (key, desc) in enumerate(items):
                 key_pill = QLabel(key)
                 key_pill.setFixedHeight(24)
-                key_pill.setStyleSheet("""
-                    QLabel {
-                        background: #2C2C2E; border-radius: 6px;
-                        color: #56C972; font-family: 'Menlo', 'Menlo', monospace;
+                key_pill.setStyleSheet(f"""
+                    QLabel {{
+                        background: {Theme.ACCENT_SOFT};
+                        border: 1px solid {Theme.ACCENT_BORDER};
+                        border-radius: 6px;
+                        color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'Menlo', 'Menlo', monospace;
                         font-size: 12px; font-weight: 600;
                         padding: 0 8px;
-                    }
+                    }}
                 """)
                 key_pill.setAlignment(Qt.AlignCenter)
                 desc_lbl = QLabel(desc)
                 desc_lbl.setStyleSheet(
-                    "color: #AEAEB2; font-family: 'PT Root UI', sans-serif; "
+                    f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
                     "font-size: 13px; background: transparent; border: none;"
                 )
                 grid.addWidget(key_pill, row_i, 0, Qt.AlignLeft)
@@ -122,15 +125,7 @@ class ShortcutHelpDialog(QDialog):
         close_btn = QPushButton("CLOSE")
         close_btn.setFixedHeight(36)
         close_btn.setCursor(Qt.PointingHandCursor)
-        close_btn.setStyleSheet("""
-            QPushButton {
-                background: #2C2C2E; border: 1px solid #3A3A3C;
-                border-radius: 8px; color: #AEAEB2;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 13px; font-weight: 600;
-            }
-            QPushButton:hover { background: #3A3A3C; color: #FFFFFF; }
-        """)
+        close_btn.setStyleSheet(Theme.zugzwang_button(radius=8))
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn)
 

@@ -39,12 +39,12 @@ class ActivationDialog(QDialog):
         
         self.container = QFrame(self)
         self.container.setObjectName("MainContainer")
-        self.container.setStyleSheet("""
-            QFrame#MainContainer {
-                background: #2C2C2E;
-                border: 1px solid rgba(255, 255, 255, 0.1);
+        self.container.setStyleSheet(f"""
+            QFrame#MainContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 14px;
-            }
+            }}
         """)
         self.setFixedWidth(410)
         self.container.setFixedWidth(410)
@@ -64,7 +64,7 @@ class ActivationDialog(QDialog):
         
         icon_chip = QFrame()
         icon_chip.setFixedSize(40, 40)
-        icon_chip.setStyleSheet("background: #3A3A3C; border-radius: 9px;")
+        icon_chip.setStyleSheet(f"background: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 9px;")
         chip_layout = QVBoxLayout(icon_chip)
         chip_layout.setContentsMargins(0, 0, 0, 0)
         
@@ -72,7 +72,7 @@ class ActivationDialog(QDialog):
         icon_type = getattr(FluentIcon, "SHIELD", FluentIcon.VPN)
         icon = IconWidget(icon_type)
         icon.setFixedSize(18, 18)
-        icon.setStyleSheet("color: #FFFFFF; background: transparent;")
+        icon.setStyleSheet(f"color: {Theme.ACCENT_PRIMARY}; background: transparent;")
         chip_layout.addWidget(icon, 0, Qt.AlignCenter)
         
         header_layout.addWidget(icon_chip, 0, Qt.AlignTop)
@@ -81,8 +81,8 @@ class ActivationDialog(QDialog):
         header_text_layout.setSpacing(2)
         from ..core.i18n import get_language, tr
         title = QLabel(tr("activation.title", get_language(None)))
-        title.setStyleSheet("""
-            color: #FFFFFF; 
+        title.setStyleSheet(f"""
+            color: {Theme.TEXT_PRIMARY}; 
             background: transparent;
             font-family: "-apple-system", "SF Pro Display", sans-serif; 
             font-size: 17px; 
@@ -91,8 +91,8 @@ class ActivationDialog(QDialog):
         header_text_layout.addWidget(title)
         
         subtitle = QLabel(tr("activation.subtitle", get_language(None)))
-        subtitle.setStyleSheet("""
-            color: #8E8E93; 
+        subtitle.setStyleSheet(f"""
+            color: {Theme.TEXT_SECONDARY}; 
             background: transparent;
             font-family: "-apple-system", "SF Pro Text", sans-serif; 
             font-size: 13px;
@@ -119,10 +119,10 @@ class ActivationDialog(QDialog):
             row.setContentsMargins(0, 0, 0, 0)
             
             chk = QLabel("✓")
-            chk.setStyleSheet("color: #30D158; background: transparent; font-family: '-apple-system', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0px;")
+            chk.setStyleSheet(f"color: {Theme.SUCCESS}; background: transparent; font-family: '-apple-system', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0px;")
             
             lbl = QLabel(text)
-            lbl.setStyleSheet("color: #EBEBF0; background: transparent; font-family: '-apple-system', 'SF Pro Text', sans-serif; font-size: 14px; font-weight: 400; letter-spacing: 0px; line-height: 1.4;")
+            lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; background: transparent; font-family: '-apple-system', 'SF Pro Text', sans-serif; font-size: 14px; font-weight: 400; letter-spacing: 0px; line-height: 1.4;")
             
             row.addWidget(chk, 0, Qt.AlignVCenter)
             row.addWidget(lbl, 1, Qt.AlignVCenter)
@@ -143,7 +143,7 @@ class ActivationDialog(QDialog):
         # 3. FOCAL TASK (PRODUCT KEY)
         # ━━━━━━━━━━━━━━━━━━━━━━━━━
         key_lbl = QLabel(tr("activation.key", get_language(None)))
-        key_lbl.setStyleSheet("color: #8E8E93; background: transparent; font-family: '-apple-system', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.5px;")
+        key_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; background: transparent; font-family: '-apple-system', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.5px;")
         layout.addWidget(key_lbl)
         layout.addSpacing(6)
         
@@ -152,21 +152,21 @@ class ActivationDialog(QDialog):
         self.key_input.setPlaceholderText("ZUG-XXXX-XXXX-XXXX")
         self.key_input.setFixedHeight(40)
         self.key_input.setAttribute(Qt.WA_MacShowFocusRect, 0)
-        self.key_input.setStyleSheet("""
-            QLineEdit {
-                background: #1C1C1E;
-                border: 1px solid rgba(255, 255, 255, 0.16);
+        self.key_input.setStyleSheet(f"""
+            QLineEdit {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 6px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: "SF Mono", "Menlo", monospace;
                 font-size: 13px; padding: 8px 12px; letter-spacing: 1px;
                 outline: none;
-            }
-            QLineEdit:focus { 
-                border: 1px solid #30D158;
-                background: #1C1C1E;
+            }}
+            QLineEdit:focus {{ 
+                border: 1px solid {Theme.ACCENT_PRIMARY};
+                background: {Theme.BG_INPUT};
                 outline: none;
-            }
+            }}
         """)
         self.key_input.textChanged.connect(self._on_key_changed)
         layout.addWidget(self.key_input)
@@ -179,20 +179,20 @@ class ActivationDialog(QDialog):
         mid_layout.setSpacing(8)
         
         mid_lbl = QLabel(tr("activation.machine", get_language(None)))
-        mid_lbl.setStyleSheet("color: #8E8E93; background: transparent; font-family: '-apple-system', sans-serif; font-size: 11px; font-weight: 500;")
+        mid_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; background: transparent; font-family: '-apple-system', sans-serif; font-size: 11px; font-weight: 500;")
         mid_layout.addWidget(mid_lbl)
         
         self.mid_field = QLabel()
         self.mid_field.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.mid_field.setStyleSheet("color: #AEAEB2; font-family: 'Menlo', 'Menlo', monospace; font-size: 11.5px; letter-spacing: 0.5px; background: transparent;")
+        self.mid_field.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Menlo', 'Menlo', monospace; font-size: 11.5px; letter-spacing: 0.5px; background: transparent;")
         mid_layout.addWidget(self.mid_field)
         
         copy_btn = QPushButton()
         copy_btn.setFixedSize(28, 28)
         copy_btn.setCursor(Qt.PointingHandCursor)
-        copy_btn.setIcon(FluentIcon.COPY.icon(color=QColor(142, 142, 147, 180)))
+        copy_btn.setIcon(FluentIcon.COPY.icon(color=QColor(Theme.TEXT_SECONDARY)))
         copy_btn.setIconSize(QSize(16, 16))
-        copy_btn.setStyleSheet("QPushButton { background: transparent; border: none; } QPushButton:hover { background: rgba(255,255,255,0.05); border-radius: 14px; }")
+        copy_btn.setStyleSheet(f"QPushButton {{ background: transparent; border: none; }} QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border-radius: 14px; }}")
         copy_btn.clicked.connect(self._copy_id)
         mid_layout.addWidget(copy_btn)
         
@@ -211,9 +211,9 @@ class ActivationDialog(QDialog):
         
         need_key_btn = QPushButton("Activation")
         need_key_btn.setCursor(Qt.PointingHandCursor)
-        need_key_btn.setStyleSheet("""
-            QPushButton {
-                color: #30D158; 
+        need_key_btn.setStyleSheet(f"""
+            QPushButton {{
+                color: {Theme.ACCENT_PRIMARY}; 
                 background: transparent;
                 border: none;
                 font-family: '-apple-system', sans-serif; 
@@ -223,8 +223,8 @@ class ActivationDialog(QDialog):
                 text-transform: none;
                 text-align: center;
                 padding: 0;
-            }
-            QPushButton:hover { color: #28CD53; text-decoration: underline; }
+            }}
+            QPushButton:hover {{ color: {Theme.ACCENT_HOVER}; text-decoration: underline; }}
         """)
         need_key_btn.clicked.connect(lambda: open_url("https://wa.me/212663007212"))
         layout.addWidget(need_key_btn)
@@ -241,20 +241,7 @@ class ActivationDialog(QDialog):
         self.close_btn = QPushButton("Continue trial")
         self.close_btn.setCursor(Qt.PointingHandCursor)
         self.close_btn.setFixedHeight(44)
-        self.close_btn.setStyleSheet("""
-            QPushButton {
-                background: transparent; 
-                border: 1px solid rgba(255, 255, 255, 0.16);
-                border-radius: 10px;
-                color: #FFFFFF;
-                font-family: "-apple-system", "SF Pro Text", sans-serif; font-size: 15px; font-weight: 500;
-                letter-spacing: 0px;
-                text-transform: none;
-                padding: 0 20px;
-                white-space: nowrap;
-            }
-            QPushButton:hover { background: rgba(255, 255, 255, 0.05); }
-        """)
+        self.close_btn.setStyleSheet(Theme.zugzwang_button(radius=10))
         self.close_btn.clicked.connect(self._on_exit_clicked)
         self.close_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         footer.addWidget(self.close_btn)
@@ -263,29 +250,30 @@ class ActivationDialog(QDialog):
         self.activate_btn.setFixedHeight(44)
         self.activate_btn.setCursor(Qt.PointingHandCursor)
         self.activate_btn.setProperty("isValid", False)
-        self.activate_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(48, 209, 88, 0.14);
-                color: rgba(48, 209, 88, 0.5);
-                border: none;
+        self.activate_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.BTN_DISABLED_BG};
+                color: {Theme.BTN_DISABLED_TEXT};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 10px;
                 font-family: "-apple-system", "SF Pro Text", sans-serif;
                 font-size: 15px; font-weight: 600;
                 letter-spacing: 0px;
                 text-transform: none;
                 padding: 0 20px;
-            }
-            QPushButton:disabled {
-                background: rgba(48, 209, 88, 0.14);
-                color: rgba(48, 209, 88, 0.5);
-            }
-            QPushButton[isValid="true"] {
-                background: #30D158;
-                color: #0D2012;
-            }
-            QPushButton[isValid="true"]:hover { 
-                background: #57DE76; 
-            }
+            }}
+            QPushButton:disabled {{
+                background: {Theme.BTN_DISABLED_BG};
+                color: {Theme.BTN_DISABLED_TEXT};
+            }}
+            QPushButton[isValid="true"] {{
+                background: {Theme.ACCENT_PRIMARY};
+                color: {Theme.ACCENT_INK};
+                border: none;
+            }}
+            QPushButton[isValid="true"]:hover {{ 
+                background: {Theme.ACCENT_HOVER}; 
+            }}
         """)
         self.activate_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.activate_btn.setEnabled(False)

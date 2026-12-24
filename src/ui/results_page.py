@@ -86,31 +86,29 @@ class RowSelectionDelegate(QStyledItemDelegate):
         rect = opts.rect
         
         if is_selected:
-            bg_color = QColor(48, 209, 88, 22) # Emerald tint
+            bg_color = QColor(Theme.ACCENT_SOFT)
             painter.fillRect(rect, bg_color)
             if index.column() == 0:
-                painter.setBrush(QColor("#30D158"))
+                painter.setBrush(QColor(Theme.ACCENT_PRIMARY))
                 painter.setPen(Qt.NoPen)
                 painter.drawRect(rect.left(), rect.top(), 2, rect.height())
         elif is_hovered:
-            painter.fillRect(rect, QColor("#2C2C2E"))
+            painter.fillRect(rect, QColor(Theme.BG_HOVER_LIGHT))
 
-        # Manual Text Rendering
         text = str(index.data() or "")
-        
         field = TABLE_COLUMNS[index.column()][0] if 0 <= index.column() < len(TABLE_COLUMNS) else ""
 
         if field == "email":
             font = QFont("PT Root UI", 11)
             painter.setFont(font)
             if text and text != "—":
-                painter.setPen(QColor("#56C972"))
+                painter.setPen(QColor(Theme.SUCCESS))
             else:
-                painter.setPen(QColor("#48484A"))
+                painter.setPen(QColor(Theme.TEXT_TERTIARY))
             fm = painter.fontMetrics()
             elided_text = fm.elidedText(text, Qt.ElideRight, rect.width() - 28)
             painter.drawText(rect.adjusted(14, 0, -14, 0), Qt.AlignVCenter | Qt.AlignLeft, elided_text)
-            
+
         elif field == "source_type":
             if text and text != "—":
                 font = QFont("PT Root UI", 11)
@@ -118,31 +116,31 @@ class RowSelectionDelegate(QStyledItemDelegate):
                 painter.setFont(font)
                 fm = painter.fontMetrics()
                 text_rect = fm.boundingRect(text)
-                
+
                 pill_rect = text_rect.adjusted(-6, -3, 6, 3)
                 pill_rect.moveCenter(rect.center())
                 pill_rect.moveLeft(rect.left() + 14)
-                
-                painter.setBrush(QColor("#2C2C2E"))
+
+                painter.setBrush(QColor(Theme.BG_SURFACE_2))
                 painter.setPen(Qt.NoPen)
                 painter.drawRoundedRect(pill_rect, 6, 6)
-                
-                painter.setPen(QColor("#FFFFFF"))
+
+                painter.setPen(QColor(Theme.TEXT_PRIMARY))
                 painter.drawText(pill_rect, Qt.AlignCenter, text)
             else:
                 font = QFont("PT Root UI", 12)
                 painter.setFont(font)
-                painter.setPen(QColor("#48484A"))
+                painter.setPen(QColor(Theme.TEXT_TERTIARY))
                 painter.drawText(rect.adjusted(14, 0, -14, 0), Qt.AlignVCenter | Qt.AlignLeft, "—")
         else:
             font = QFont("PT Root UI", 12)
             painter.setFont(font)
             if text == "—":
-                painter.setPen(QColor("#48484A"))
-            elif field in ("job_title", "city", "linkedin", "publication_date"): # Secondary columns
-                painter.setPen(QColor("#8E8E93"))
+                painter.setPen(QColor(Theme.TEXT_TERTIARY))
+            elif field in ("job_title", "city", "linkedin", "publication_date"):
+                painter.setPen(QColor(Theme.TEXT_SECONDARY))
             else:
-                painter.setPen(QColor("#FFFFFF"))
+                painter.setPen(QColor(Theme.TEXT_PRIMARY))
                 
             fm = painter.fontMetrics()
             elided_text = fm.elidedText(text, Qt.ElideRight, rect.width() - 28)
@@ -306,26 +304,26 @@ class FilterMenuItem(QWidget):
         
         self.label = QLabel(text)
         weight = "600" if is_selected else "400"
-        color = "#30D158" if is_selected else "#AEAEB2"
+        color = Theme.ACCENT_ACTIVE_TEXT if is_selected else Theme.TEXT_SECONDARY
         self.label.setStyleSheet(f"color: {color}; font-family: 'PT Root UI'; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
         layout.addWidget(self.label)
-        
+
         layout.addStretch()
-        
+
         if is_selected:
-            from .icons import load_icon
             check = IconWidget(FluentIcon.COMPLETED)
             check.setFixedSize(12, 12)
-            check.setStyleSheet("color: #30D158; background: transparent; border: none;")
+            check.setStyleSheet(f"color: {Theme.ACCENT_ACTIVE_TEXT}; background: transparent; border: none;")
             layout.addWidget(check)
 
         self.setAttribute(Qt.WA_Hover)
         self._update_style(False)
 
     def _update_style(self, hovering: bool):
-        text_color = "white" if hovering else ("#30D158" if self.is_selected else "#AEAEB2")
-        self.label.setStyleSheet(self.label.styleSheet().replace("#AEAEB2", text_color).replace("#30D158", text_color).replace("white", text_color))
-        self.setStyleSheet(f"background: transparent; border: none; margin: 2px 4px;")
+        text_color = Theme.TEXT_PRIMARY if hovering else (Theme.ACCENT_ACTIVE_TEXT if self.is_selected else Theme.TEXT_SECONDARY)
+        weight = "600" if self.is_selected else "400"
+        self.label.setStyleSheet(f"color: {text_color}; font-family: 'PT Root UI'; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
+        self.setStyleSheet("background: transparent; border: none; margin: 2px 4px;")
 
     def enterEvent(self, event):
         self._update_style(True)
@@ -346,36 +344,36 @@ class FilterMenu(QFrame):
     closed = Signal()
 
     def __init__(self, parent=None):
-        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint)
+        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setObjectName("FilterMenu")
         self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAutoFillBackground(False)
         self.setMinimumWidth(180)
-        
+
         self.container = QFrame(self)
         self.container.setObjectName("MenuContainer")
-        self.container.setStyleSheet("""
-            QFrame#MenuContainer {
-                background: #2C2C2E;
-                border: 1px solid #3A3A3C;
+        self.container.setStyleSheet(f"""
+            QFrame#MenuContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 10px;
-            }
+            }}
         """)
-        
+
         self.main_layout = QVBoxLayout(self)
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setContentsMargins(6, 3, 6, 9)
         self.main_layout.addWidget(self.container)
         
-        # Add Scroll Area
         self.scroll_area = QScrollArea(self.container)
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.scroll_area.setFrameShape(QFrame.NoFrame)
-        self.scroll_area.setStyleSheet("""
-            QScrollArea { background: transparent; border: none; }
-            QScrollBar:vertical { background: transparent; width: 6px; margin: 0; }
-            QScrollBar::handle:vertical { background: rgba(255,255,255,0.15); border-radius: 3px; min-height: 40px; }
-            QScrollBar::handle:vertical:hover { background: rgba(255,255,255,0.25); }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+        self.scroll_area.setStyleSheet(f"""
+            QScrollArea {{ background: transparent; border: none; }}
+            QScrollBar:vertical {{ background: transparent; width: 6px; margin: 0; }}
+            QScrollBar::handle:vertical {{ background: {Theme.SCROLLBAR_HANDLE}; border-radius: 3px; min-height: 40px; }}
+            QScrollBar::handle:vertical:hover {{ background: {Theme.SCROLLBAR_HOVER}; }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
         """)
         
         self.scroll_widget = QWidget()
@@ -392,12 +390,11 @@ class FilterMenu(QFrame):
         self.container_layout.addWidget(self.scroll_area)
         
         self.setMaximumHeight(500)
-        
-        # Shadow
+
         shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(40)
-        shadow.setColor(QColor(0, 0, 0, 150))
-        shadow.setOffset(0, 12)
+        shadow.setBlurRadius(14)
+        shadow.setColor(QColor(0, 0, 0, 90 if Theme.is_dark() else 28))
+        shadow.setOffset(0, 3)
         self.container.setGraphicsEffect(shadow)
 
     def add_item(self, text: str, index: int, is_selected: bool = False):
@@ -408,13 +405,13 @@ class FilterMenu(QFrame):
     def add_divider(self):
         line = QFrame()
         line.setFixedHeight(1)
-        line.setStyleSheet("background: #3A3A3C; margin: 4px 0;")
+        line.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; margin: 4px 0;")
         self.content_layout.addWidget(line)
 
     def add_placeholder(self, text: str):
         lbl = QLabel(text)
         lbl.setAlignment(Qt.AlignCenter)
-        lbl.setStyleSheet("color: #48484A; font-family: 'PT Root UI'; font-size: 12px; padding: 12px; background: transparent;")
+        lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI'; font-size: 12px; padding: 12px; background: transparent;")
         self.content_layout.addWidget(lbl)
 
     def _on_item_clicked(self, text: str, index: int):
@@ -437,23 +434,24 @@ class ColumnVisibilityPanel(QFrame):
     closed = Signal()
 
     def __init__(self, parent=None):
-        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint)
+        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setObjectName("ColumnVisibilityPanel")
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedWidth(220)
+        self.setAutoFillBackground(False)
+        self.setFixedWidth(232)
 
         self.container = QFrame(self)
         self.container.setObjectName("MenuContainer")
-        self.container.setStyleSheet("""
-            QFrame#MenuContainer {
-                background: #2C2C2E;
-                border: 1px solid #3A3A3C;
+        self.container.setStyleSheet(f"""
+            QFrame#MenuContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 10px;
-            }
+            }}
         """)
-        
+
         main_l = QVBoxLayout(self)
-        main_l.setContentsMargins(0, 0, 0, 0)
+        main_l.setContentsMargins(6, 3, 6, 9)
         main_l.addWidget(self.container)
 
         self.content = QVBoxLayout(self.container)
@@ -462,9 +460,9 @@ class ColumnVisibilityPanel(QFrame):
 
         # Shadow
         shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(40)
-        shadow.setColor(QColor(0, 0, 0, 150))
-        shadow.setOffset(0, 12)
+        shadow.setBlurRadius(14)
+        shadow.setColor(QColor(0, 0, 0, 90 if Theme.is_dark() else 28))
+        shadow.setOffset(0, 3)
         self.container.setGraphicsEffect(shadow)
 
         self._checkboxes = {}
@@ -474,17 +472,17 @@ class ColumnVisibilityPanel(QFrame):
         row = QFrame()
         row.setObjectName("ColumnRow")
         row.setFixedHeight(40)
-        row.setStyleSheet("""
-            QFrame#ColumnRow { background: transparent; border: none; }
-            QFrame#ColumnRow:hover { background: #3A3A3C; }
+        row.setStyleSheet(f"""
+            QFrame#ColumnRow {{ background: transparent; border: none; }}
+            QFrame#ColumnRow:hover {{ background: {Theme.BG_SURFACE_2}; }}
         """)
-        
+
         row_l = QHBoxLayout(row)
         row_l.setContentsMargins(16, 0, 16, 0)
         row_l.setSpacing(12)
-        
+
         lbl = QLabel(title)
-        lbl.setStyleSheet("color: #FFFFFF; font-family: 'PT Root UI'; font-size: 13px; font-weight: 500; background: transparent; border: none;")
+        lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI'; font-size: 13px; font-weight: 500; background: transparent; border: none;")
         
         switch = MacSwitch()
         switch.setFixedSize(34, 20)
@@ -513,6 +511,7 @@ class FilterChip(QPushButton):
         self._is_active = False
         self._is_open = False
         self._update_style()
+        Theme.bind(self, lambda: self._update_style())
 
     def set_open(self, is_open: bool):
         self._is_open = is_open
@@ -523,15 +522,14 @@ class FilterChip(QPushButton):
         self._update_style()
 
     def _update_style(self):
-        # Spec override: Open state takes priority
         is_active = self._is_open or self._is_active
-        color = "#30D158" if is_active else ("#E5E5EA" if self._embedded else "#FFFFFF")
-        chevron_color = "#30D158" if is_active else "#8E8E93"
+        color = Theme.ACCENT_ACTIVE_TEXT if is_active else (Theme.TEXT_SECONDARY if self._embedded else Theme.TEXT_PRIMARY)
+        chevron_color = Theme.ACCENT_ACTIVE_TEXT if is_active else Theme.TEXT_SECONDARY
 
         if self._embedded:
-            bg = "rgba(48, 209, 88, 0.13)" if is_active else "transparent"
-            border_color = "rgba(48, 209, 88, 0.38)" if is_active else "transparent"
-            hover_bg = "rgba(48, 209, 88, 0.18)" if is_active else "rgba(255, 255, 255, 0.07)"
+            bg = Theme.ACCENT_SOFT if is_active else "transparent"
+            border_color = Theme.ACCENT_BORDER if is_active else "transparent"
+            hover_bg = Theme.ACCENT_SOFT if is_active else Theme.BG_SURFACE_2
             self.setStyleSheet(f"""
                 QPushButton {{
                     background: {bg};
@@ -550,14 +548,15 @@ class FilterChip(QPushButton):
                 }}
                 QPushButton:hover {{
                     background: {hover_bg};
-                    color: {"#30D158" if is_active else "#FFFFFF"};
+                    color: {Theme.ACCENT_ACTIVE_TEXT if is_active else Theme.TEXT_PRIMARY};
                 }}
             """)
         else:
-            border_color = "#30D158" if is_active else "#3A3A3C"
+            border_color = Theme.ACCENT_BORDER if is_active else Theme.BORDER_LIGHT
+            bg_col = Theme.ACCENT_SOFT if is_active else Theme.BG_ZINC
             self.setStyleSheet(f"""
                 QPushButton {{
-                    background: #2C2C2E;
+                    background: {bg_col};
                     border: 1px solid {border_color};
                     border-radius: 9px;
                     color: {color};
@@ -572,7 +571,7 @@ class FilterChip(QPushButton):
                     spacing: 5px;
                 }}
                 QPushButton:hover {{
-                    background: #3A3A3C;
+                    background: {Theme.BG_SURFACE_2};
                 }}
             """)
         
@@ -762,15 +761,15 @@ class DetailPanel(QFrame):
     def __init__(self):
         super().__init__()
         self._language = get_language(config_manager.settings.app_language)
-        self.setMinimumWidth(260)
-        self.setMaximumWidth(480)
+        self.setMinimumWidth(396)
+        self.setMaximumWidth(500)
         self.setObjectName("DetailPanel")
-        self.setStyleSheet("""
-            QFrame#DetailPanel {
-                background: rgba(255, 255, 255, 0.015);
-                border: 1px solid #2C2C2E;
+        Theme.bind(self, lambda: f"""
+            QFrame#DetailPanel {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 14px;
-            }
+            }}
         """)
         self._current_record: Optional[LeadRecord] = None
         self._current_website: Optional[str] = None
@@ -785,12 +784,12 @@ class DetailPanel(QFrame):
         # ── HEADER ──────────────────────────────────────────────────────────
         self._hero_card = QFrame()
         self._hero_card.setObjectName("HeroCard")
-        self._hero_card.setStyleSheet("""
-            QFrame#HeroCard {
+        Theme.bind(self._hero_card, lambda: f"""
+            QFrame#HeroCard {{
                 background: transparent;
                 border: none;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-            }
+                border-bottom: 1px solid {Theme.BORDER_LIGHT};
+            }}
         """)
         hero_l = QVBoxLayout(self._hero_card)
         hero_l.setContentsMargins(16, 16, 12, 14)
@@ -804,24 +803,26 @@ class DetailPanel(QFrame):
         self._company = QLabel("Company Name")
         self._company.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         self._company.setWordWrap(True)
-        self._company.setStyleSheet(
-            f"color: #FFFFFF; font-family: {self._FONT_DISPLAY}; font-size: 16px; font-weight: 700; "
+        Theme.bind(self._company, lambda: (
+            f"color: {Theme.TEXT_PRIMARY}; font-family: {self._FONT_DISPLAY}; font-size: 16px; font-weight: 700; "
             "line-height: 1.25; letter-spacing: -0.2px; background: transparent; border: none;"
-        )
+        ))
         title_row.addWidget(self._company, 1)
 
         self._close_btn = QPushButton()
-        self._close_btn.setIcon(FluentIcon.CLOSE.icon(color="#8E8E93"))
         self._close_btn.setIconSize(QSize(13, 13))
         self._close_btn.setFixedSize(26, 26)
         self._close_btn.setCursor(Qt.PointingHandCursor)
         self._close_btn.setAccessibleName(tr("results.close_details", self._language))
         self._close_btn.setToolTip(self._close_btn.accessibleName())
-        self._close_btn.setStyleSheet("""
-            QPushButton { border: none; background: transparent; border-radius: 7px; padding: 0; }
-            QPushButton:hover { background: rgba(255, 255, 255, 0.08); }
-            QPushButton:pressed { background: rgba(255, 255, 255, 0.14); }
-        """)
+        Theme.bind(self._close_btn, lambda: (
+            self._close_btn.setIcon(FluentIcon.CLOSE.icon(color=Theme.TEXT_SECONDARY)),
+            f"""
+            QPushButton {{ border: none; background: transparent; border-radius: 7px; padding: 0; }}
+            QPushButton:hover {{ background: {Theme.BG_SURFACE_2}; }}
+            QPushButton:pressed {{ background: {Theme.BG_HOVER}; }}
+            """
+        )[-1])
         self._close_btn.clicked.connect(self.close_requested.emit)
         title_row.addWidget(self._close_btn, 0, Qt.AlignTop)
         hero_l.addLayout(title_row)
@@ -830,10 +831,10 @@ class DetailPanel(QFrame):
         self._job = QLabel("Role")
         self._job.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self._job.setWordWrap(True)
-        self._job.setStyleSheet(
-            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 12.5px; font-weight: 500; "
+        Theme.bind(self._job, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: {self._FONT_TEXT}; font-size: 12.5px; font-weight: 500; "
             "background: transparent; border: none;"
-        )
+        ))
         hero_l.addWidget(self._job)
 
         meta_row = QHBoxLayout()
@@ -841,18 +842,18 @@ class DetailPanel(QFrame):
         meta_row.setSpacing(6)
 
         self._source_badge = QLabel(tr("results.source.jobsuche", self._language))
-        self._source_badge.setStyleSheet(
-            f"color: #D1D1D6; background: #242426; border: 1px solid #323236; border-radius: 6px; "
+        Theme.bind(self._source_badge, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; background: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 6px; "
             f"padding: 2px 8px; font-family: {self._FONT_TEXT}; font-size: 10px; font-weight: 600; "
             "letter-spacing: 0.6px; text-transform: uppercase;"
-        )
+        ))
         meta_row.addWidget(self._source_badge)
 
         self._city_badge = QLabel("")
-        self._city_badge.setStyleSheet(
-            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 12px; font-weight: 500; "
+        Theme.bind(self._city_badge, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: {self._FONT_TEXT}; font-size: 12px; font-weight: 500; "
             "background: transparent; border: none;"
-        )
+        ))
         self._city_badge.hide()
         meta_row.addWidget(self._city_badge)
         meta_row.addStretch(1)
@@ -864,51 +865,57 @@ class DetailPanel(QFrame):
         self._action_strip = QWidget()
         self._action_strip.setStyleSheet("QWidget { background: transparent; border: none; }")
         act_l = QHBoxLayout(self._action_strip)
-        act_l.setContentsMargins(16, 12, 16, 4)
-        act_l.setSpacing(8)
+        act_l.setContentsMargins(12, 12, 12, 4)
+        act_l.setSpacing(6)
 
-        _action_css = f"""
-            QPushButton {{
-                background: #242426;
-                border: 1px solid #3A3A3C;
-                border-radius: 9px;
-                color: #E5E5EA;
-                font-family: {self._FONT_DISPLAY};
-                font-size: 11px;
-                font-weight: 600;
-                letter-spacing: 0.5px;
-                padding: 0 10px;
-            }}
-            QPushButton:hover {{
-                background: #2E2E30;
-                border-color: #525256;
-                color: #FFFFFF;
-            }}
-            QPushButton:pressed {{ background: #1E1E20; }}
-            QPushButton:disabled {{
-                background: transparent;
-                border-color: #2A2A2D;
-                color: #525256;
-            }}
-        """
+        def _action_css():
+            return f"""
+                QPushButton {{
+                    background: {Theme.BTN_SEC_BG};
+                    border: 1px solid {Theme.BTN_SEC_BORDER};
+                    border-radius: 9px;
+                    color: {Theme.BTN_SEC_TEXT};
+                    font-family: {self._FONT_DISPLAY};
+                    font-size: 10.5px;
+                    font-weight: 600;
+                    letter-spacing: 0.2px;
+                    padding: 0 8px;
+                }}
+                QPushButton:hover {{
+                    background: {Theme.BTN_SEC_HOVER};
+                    border-color: {Theme.BORDER_STRONG};
+                }}
+                QPushButton:pressed {{ background: {Theme.BTN_SEC_PRESSED}; }}
+                QPushButton:disabled {{
+                    background: {Theme.BTN_DISABLED_BG};
+                    border-color: {Theme.BORDER_SUBTLE};
+                    color: {Theme.BTN_DISABLED_TEXT};
+                }}
+            """
 
         self._btn_site = QPushButton(f" {tr('results.detail.visit_website', self._language)}")
-        self._btn_site.setIcon(FluentIcon.GLOBE.icon(color="#E5E5EA"))
         self._btn_site.setIconSize(QSize(12, 12))
         self._btn_site.setFixedHeight(34)
+        self._btn_site.setMinimumWidth(0)
         self._btn_site.setCursor(Qt.PointingHandCursor)
-        self._btn_site.setStyleSheet(_action_css)
+        Theme.bind(self._btn_site, lambda: (
+            self._btn_site.setIcon(FluentIcon.GLOBE.icon(color=Theme.TEXT_PRIMARY if self._current_website else Theme.BTN_DISABLED_TEXT)),
+            _action_css()
+        )[-1])
         self._btn_site.clicked.connect(self._on_site_clicked)
-        act_l.addWidget(self._btn_site, 1)
+        act_l.addWidget(self._btn_site, 3)
 
         self._btn_copy_email = QPushButton(f" {tr('results.detail.copy_email', self._language)}")
-        self._btn_copy_email.setIcon(FluentIcon.COPY.icon(color="#E5E5EA"))
         self._btn_copy_email.setIconSize(QSize(12, 12))
         self._btn_copy_email.setFixedHeight(34)
+        self._btn_copy_email.setMinimumWidth(0)
         self._btn_copy_email.setCursor(Qt.PointingHandCursor)
-        self._btn_copy_email.setStyleSheet(_action_css)
+        Theme.bind(self._btn_copy_email, lambda: (
+            self._btn_copy_email.setIcon(FluentIcon.COPY.icon(color=Theme.TEXT_PRIMARY if self._current_email else Theme.BTN_DISABLED_TEXT)),
+            _action_css()
+        )[-1])
         self._btn_copy_email.clicked.connect(self._on_copy_email_clicked)
-        act_l.addWidget(self._btn_copy_email, 1)
+        act_l.addWidget(self._btn_copy_email, 2)
 
         layout.addWidget(self._action_strip)
 
@@ -925,20 +932,20 @@ class DetailPanel(QFrame):
         sc_l.setSpacing(4)
 
         contacts_lbl = QLabel(tr("results.detail.contact_info", self._language))
-        contacts_lbl.setStyleSheet(
-            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 10px; font-weight: 700; "
+        Theme.bind(contacts_lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: {self._FONT_TEXT}; font-size: 10px; font-weight: 700; "
             "letter-spacing: 1.2px; background: transparent; border: none; padding: 0 0 6px 0;"
-        )
+        ))
         sc_l.addWidget(contacts_lbl)
 
         self._contacts_box = QFrame()
         self._contacts_box.setObjectName("ContactsBox")
-        self._contacts_box.setStyleSheet("""
-            QFrame#ContactsBox {
+        Theme.bind(self._contacts_box, lambda: f"""
+            QFrame#ContactsBox {{
                 background: transparent;
                 border: none;
-                border-top: 1px solid rgba(255, 255, 255, 0.06);
-            }
+                border-top: 1px solid {Theme.BORDER_LIGHT};
+            }}
         """)
         self._contacts_layout = QVBoxLayout(self._contacts_box)
         self._contacts_layout.setContentsMargins(0, 0, 0, 0)
@@ -958,21 +965,21 @@ class DetailPanel(QFrame):
 
         # Social section label
         self._social_label = QLabel("SOCIAL")
-        self._social_label.setStyleSheet(
-            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 10px; font-weight: 700; "
+        Theme.bind(self._social_label, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: {self._FONT_TEXT}; font-size: 10px; font-weight: 700; "
             "letter-spacing: 1.2px; background: transparent; border: none; padding: 4px 0 6px 0;"
-        )
+        ))
         self._social_label.hide()
         sc_l.addWidget(self._social_label)
 
         self._social_box = QFrame()
         self._social_box.setObjectName("SocialBox")
-        self._social_box.setStyleSheet("""
-            QFrame#SocialBox {
+        Theme.bind(self._social_box, lambda: f"""
+            QFrame#SocialBox {{
                 background: transparent;
                 border: none;
-                border-top: 1px solid rgba(255, 255, 255, 0.06);
-            }
+                border-top: 1px solid {Theme.BORDER_LIGHT};
+            }}
         """)
         social_l = QVBoxLayout(self._social_box)
         social_l.setContentsMargins(0, 0, 0, 0)
@@ -994,20 +1001,20 @@ class DetailPanel(QFrame):
         # ── Anchored Footer Metadata ────────────────────────────────────────
         self._footer_bar = QFrame()
         self._footer_bar.setObjectName("DetailFooter")
-        self._footer_bar.setStyleSheet("""
-            QFrame#DetailFooter {
+        Theme.bind(self._footer_bar, lambda: f"""
+            QFrame#DetailFooter {{
                 background: transparent;
                 border: none;
-                border-top: 1px solid rgba(255, 255, 255, 0.06);
-            }
+                border-top: 1px solid {Theme.BORDER_LIGHT};
+            }}
         """)
         fb_l = QHBoxLayout(self._footer_bar)
         fb_l.setContentsMargins(16, 10, 16, 12)
         self._meta_footer = QLabel("")
-        self._meta_footer.setStyleSheet(
-            f"color: #636368; font-family: {self._FONT_TEXT}; font-size: 11px; "
+        Theme.bind(self._meta_footer, lambda: (
+            f"color: {Theme.TEXT_TERTIARY}; font-family: {self._FONT_TEXT}; font-size: 11px; "
             "background: transparent; border: none;"
-        )
+        ))
         fb_l.addWidget(self._meta_footer)
         fb_l.addStretch(1)
         self._footer_bar.hide()
@@ -1025,14 +1032,13 @@ class DetailPanel(QFrame):
     def _create_row(self, label_text: str, icon, is_last: bool = False):
         container = QFrame()
         container.setObjectName("DetailRow")
-        divider_css = "" if is_last else "border-bottom: 1px solid rgba(255, 255, 255, 0.06);"
-        container.setStyleSheet(f"""
+        Theme.bind(container, lambda: f"""
             QFrame#DetailRow {{
                 background: transparent;
                 border: none;
-                {divider_css}
+                {"" if is_last else f"border-bottom: 1px solid {Theme.BORDER_SUBTLE};"}
             }}
-            QFrame#DetailRow:hover {{ background: rgba(255, 255, 255, 0.025); }}
+            QFrame#DetailRow:hover {{ background: {Theme.BG_HOVER_LIGHT}; }}
         """)
         row_l = QHBoxLayout(container)
         row_l.setContentsMargins(2, 9, 0, 9)
@@ -1043,34 +1049,39 @@ class DetailPanel(QFrame):
         text_col.setSpacing(2)
 
         lbl = QLabel(label_text)
-        lbl.setStyleSheet(
-            f"color: #8E8E93; font-family: {self._FONT_TEXT}; font-size: 11px; "
+        Theme.bind(lbl, lambda: (
+            f"color: {Theme.TEXT_SECONDARY}; font-family: {self._FONT_TEXT}; font-size: 11px; "
             "font-weight: 500; background: transparent; border: none;"
-        )
+        ))
         text_col.addWidget(lbl)
 
         val_label = QLabel("—")
         val_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         val_label.setWordWrap(True)
         val_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        val_label.setStyleSheet(
-            f"color: #525258; font-family: {self._FONT_TEXT}; font-size: 13px; "
-            "font-weight: 400; background: transparent; border: none;"
-        )
+        val_label._has_value = False
+        val_label._is_accent = False
+        Theme.bind(val_label, lambda vl=val_label: (
+            f"color: {(Theme.SUCCESS if vl._is_accent else Theme.TEXT_PRIMARY) if vl._has_value else Theme.TEXT_TERTIARY}; "
+            f"font-family: {self._FONT_TEXT}; font-size: 13px; "
+            f"font-weight: {'500' if vl._has_value else '400'}; background: transparent; border: none;"
+        ))
         text_col.addWidget(val_label)
         row_l.addLayout(text_col, 1)
 
         copy_btn = QPushButton()
-        copy_btn.setIcon(FluentIcon.COPY.icon(color="#7D7D84"))
         copy_btn.setIconSize(QSize(13, 13))
         copy_btn.setFixedSize(26, 26)
         copy_btn.setAccessibleName(tr("results.copy_field", self._language).format(field=label_text))
         copy_btn.setToolTip(copy_btn.accessibleName())
         copy_btn.setCursor(Qt.PointingHandCursor)
-        copy_btn.setStyleSheet("""
-            QPushButton { border: none; background: transparent; border-radius: 6px; padding: 0; }
-            QPushButton:hover { background: rgba(255, 255, 255, 0.08); }
-        """)
+        Theme.bind(copy_btn, lambda cb=copy_btn: (
+            cb.setIcon(FluentIcon.COPY.icon(color=Theme.TEXT_SECONDARY)),
+            f"""
+            QPushButton {{ border: none; background: transparent; border-radius: 6px; padding: 0; }}
+            QPushButton:hover {{ background: {Theme.BG_SURFACE_2}; }}
+            """
+        )[-1])
         copy_btn.clicked.connect(lambda: self._copy_to_clipboard(val_label.text()))
         row_l.addWidget(copy_btn, 0, Qt.AlignVCenter)
 
@@ -1087,14 +1098,14 @@ class DetailPanel(QFrame):
             return
         QGuiApplication.clipboard().setText(self._current_email)
         self._btn_copy_email.setText(f" {tr('results.detail.copied', self._language)}")
-        self._btn_copy_email.setIcon(FluentIcon.COMPLETED.icon(color="#30D158"))
+        self._btn_copy_email.setIcon(FluentIcon.COMPLETED.icon(color=Theme.SUCCESS))
         QTimer.singleShot(1400, self._restore_copy_email_btn)
 
     def _restore_copy_email_btn(self):
         if not hasattr(self, "_btn_copy_email"):
             return
         self._btn_copy_email.setText(f" {tr('results.detail.copy_email', self._language)}")
-        color = "#E5E5EA" if self._current_email else "#525256"
+        color = Theme.TEXT_PRIMARY if self._current_email else Theme.BTN_DISABLED_TEXT
         self._btn_copy_email.setIcon(FluentIcon.COPY.icon(color=color))
 
     def show_placeholder(self):
@@ -1127,18 +1138,20 @@ class DetailPanel(QFrame):
         # Quick action buttons
         self._current_website = record.website
         self._btn_site.setEnabled(bool(self._current_website))
-        self._btn_site.setIcon(FluentIcon.GLOBE.icon(color="#E5E5EA" if self._current_website else "#525256"))
+        self._btn_site.setIcon(FluentIcon.GLOBE.icon(color=Theme.TEXT_PRIMARY if self._current_website else Theme.BTN_DISABLED_TEXT))
 
         self._current_email = record.email
         self._btn_copy_email.setEnabled(bool(self._current_email))
         self._restore_copy_email_btn()
 
-        # Contact rows — clean legible values, #30D158 emerald on valid email
+        # Contact rows — clean legible values, semantic green on valid email
         def _set(row, value, *, accent: bool = False):
             row.copy_btn.setVisible(bool(value))
+            row.val_label._has_value = bool(value)
+            row.val_label._is_accent = bool(value and accent)
             if value:
                 row.val_label.setText(value)
-                val_color = "#30D158" if accent else "#FFFFFF"
+                val_color = Theme.SUCCESS if accent else Theme.TEXT_PRIMARY
                 row.val_label.setStyleSheet(
                     f"color: {val_color}; font-family: {self._FONT_TEXT}; font-size: 13px; "
                     "font-weight: 500; background: transparent; border: none;"
@@ -1146,7 +1159,7 @@ class DetailPanel(QFrame):
             else:
                 row.val_label.setText("\u2014")
                 row.val_label.setStyleSheet(
-                    f"color: #525258; font-family: {self._FONT_TEXT}; font-size: 13px; "
+                    f"color: {Theme.TEXT_TERTIARY}; font-family: {self._FONT_TEXT}; font-size: 13px; "
                     "font-weight: 400; background: transparent; border: none;"
                 )
 
@@ -1218,15 +1231,15 @@ class ResultsPage(QWidget):
         stats_bar = QFrame()
         stats_bar.setObjectName("ResultsStatsBar")
         stats_bar.setFixedHeight(36)
-        stats_bar.setStyleSheet(
-            "QFrame#ResultsStatsBar { background: #1B1B1D; "
-            "border: 1px solid #2E2E32; border-radius: 10px; }"
-        )
+        Theme.bind(stats_bar, lambda: (
+            f"QFrame#ResultsStatsBar {{ background: {Theme.BG_ZINC}; "
+            f"border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 10px; }}"
+        ))
         sb_lay = QHBoxLayout(stats_bar)
         sb_lay.setContentsMargins(11, 0, 11, 0)
         sb_lay.setSpacing(8)
 
-        def _make_stat_segment(fluent_icon, icon_color: str, label_text: str, count_color: str):
+        def _make_stat_segment(fluent_icon, role: str, label_text: str):
             seg = QWidget()
             seg.setStyleSheet("background: transparent; border: none;")
             lay = QHBoxLayout(seg)
@@ -1235,24 +1248,27 @@ class ResultsPage(QWidget):
 
             ico = IconWidget(fluent_icon)
             ico.setFixedSize(12, 12)
-            ico.setStyleSheet(f"color: {icon_color}; background: transparent; border: none;")
-
             cnt = QLabel("0")
-            cnt.setStyleSheet(
-                f"color: {count_color};"
-                "font-family: 'PT Root UI', sans-serif;"
-                "font-size: 12.5px; font-weight: 700;"
-                "background: transparent; border: none;"
-            )
-
             lbl = QLabel(label_text)
-            lbl.setStyleSheet(
-                "color: #8E8E93;"
-                "font-family: 'PT Root UI', sans-serif;"
-                "font-size: 11px; font-weight: 500;"
-                "background: transparent; border: none;"
-            )
 
+            def _apply_seg():
+                ic_c = Theme.SUCCESS if role == "success" else Theme.TEXT_SECONDARY
+                val_c = Theme.SUCCESS if role == "success" else Theme.TEXT_PRIMARY
+                ico.setIcon(fluent_icon.icon(color=QColor(ic_c)))
+                cnt.setStyleSheet(
+                    f"color: {val_c};"
+                    "font-family: 'PT Root UI', sans-serif;"
+                    "font-size: 12.5px; font-weight: 700;"
+                    "background: transparent; border: none;"
+                )
+                lbl.setStyleSheet(
+                    f"color: {Theme.TEXT_SECONDARY};"
+                    "font-family: 'PT Root UI', sans-serif;"
+                    "font-size: 11px; font-weight: 500;"
+                    "background: transparent; border: none;"
+                )
+
+            Theme.bind(seg, _apply_seg)
             lay.addWidget(ico, 0, Qt.AlignVCenter)
             lay.addWidget(cnt, 0, Qt.AlignVCenter)
             lay.addWidget(lbl, 0, Qt.AlignVCenter)
@@ -1262,15 +1278,15 @@ class ResultsPage(QWidget):
             sep = QFrame()
             sep.setFixedWidth(1)
             sep.setFixedHeight(height)
-            sep.setStyleSheet("background: rgba(255, 255, 255, 0.08); border: none;")
+            Theme.bind(sep, lambda: f"background: {Theme.BORDER_LIGHT}; border: none;")
             return sep
 
         self._stat_leads_w, self._stat_leads = _make_stat_segment(
-            FluentIcon.PEOPLE, "#AEAEB2", tr("results.stat.leads", self._language), "#FFFFFF")
+            FluentIcon.PEOPLE, "neutral", tr("results.stat.leads", self._language))
         self._stat_emails_w, self._stat_emails = _make_stat_segment(
-            FluentIcon.MAIL, "#30D158", tr("results.stat.emails", self._language), "#30D158")
+            FluentIcon.MAIL, "success", tr("results.stat.emails", self._language))
         self._stat_phones_w, self._stat_phones = _make_stat_segment(
-            FluentIcon.PHONE, "#AEAEB2", tr("results.stat.phones", self._language), "#E5E5EA")
+            FluentIcon.PHONE, "neutral", tr("results.stat.phones", self._language))
 
         sb_lay.addWidget(self._stat_leads_w)
         sb_lay.addWidget(_bar_sep(14), 0, Qt.AlignVCenter)
@@ -1286,10 +1302,10 @@ class ResultsPage(QWidget):
         self._filter_bar = filter_bar
         filter_bar.setObjectName("ResultsFilterBar")
         filter_bar.setFixedHeight(36)
-        filter_bar.setStyleSheet(
-            "QFrame#ResultsFilterBar { background: #1B1B1D; "
-            "border: 1px solid #2E2E32; border-radius: 10px; }"
-        )
+        Theme.bind(filter_bar, lambda: (
+            f"QFrame#ResultsFilterBar {{ background: {Theme.BG_ZINC}; "
+            f"border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 10px; }}"
+        ))
         filters_lay = QHBoxLayout(filter_bar)
         filters_lay.setContentsMargins(4, 3, 4, 3)
         filters_lay.setSpacing(2)
@@ -1301,25 +1317,25 @@ class ResultsPage(QWidget):
         self._search_box.setFixedHeight(28)
         if hasattr(self._search_box, "setCustomFocusedBorderColor"):
             self._search_box.setCustomFocusedBorderColor(QColor(0, 0, 0, 0), QColor(0, 0, 0, 0))
-        self._search_box.setStyleSheet("""
-            SearchLineEdit {
-                background: #232326;
-                border: 1px solid #2D2D31;
+        Theme.bind(self._search_box, lambda: f"""
+            SearchLineEdit {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 7px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 11.5px;
                 font-weight: 500;
                 padding: 0 4px 0 9px;
-            }
-            SearchLineEdit:hover {
-                background: #28282C;
-                border-color: #3A3A3F;
-            }
-            SearchLineEdit:focus {
-                background: #252A26;
-                border: 1px solid rgba(48, 209, 88, 0.55);
-            }
+            }}
+            SearchLineEdit:hover {{
+                background: {Theme.BG_SURFACE_2};
+                border-color: {Theme.BORDER_STRONG};
+            }}
+            SearchLineEdit:focus {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.ACCENT_PRIMARY};
+            }}
         """)
         filters_lay.addWidget(self._search_box)
         filters_lay.addWidget(_bar_sep(16), 0, Qt.AlignVCenter)
@@ -1347,26 +1363,28 @@ class ResultsPage(QWidget):
         filters_lay.addWidget(_bar_sep(16), 0, Qt.AlignVCenter)
 
         self._reset_filters_btn = QPushButton()
-        self._reset_filters_btn.setIcon(FluentIcon.SYNC.icon(color="#AEAEB2"))
         self._reset_filters_btn.setIconSize(QSize(13, 13))
         self._reset_filters_btn.setFixedSize(28, 28)
         self._reset_filters_btn.setToolTip(tr("results.reset_filters", self._language))
         self._reset_filters_btn.setAccessibleName(tr("results.reset_filters", self._language))
         self._reset_filters_btn.setCursor(Qt.PointingHandCursor)
-        self._reset_filters_btn.setStyleSheet("""
-            QPushButton {
+        Theme.bind(self._reset_filters_btn, lambda: (
+            self._reset_filters_btn.setIcon(FluentIcon.SYNC.icon(color=Theme.ACCENT_ACTIVE_TEXT if self._reset_filters_btn.isEnabled() else Theme.TEXT_TERTIARY)),
+            f"""
+            QPushButton {{
                 background: transparent;
                 border: 1px solid transparent;
                 border-radius: 7px;
                 padding: 0;
-            }
-            QPushButton:hover {
-                background: rgba(48, 209, 88, 0.14);
-                border-color: rgba(48, 209, 88, 0.35);
-            }
-            QPushButton:pressed { background: rgba(48, 209, 88, 0.22); }
-            QPushButton:disabled { background: transparent; border-color: transparent; }
-        """)
+            }}
+            QPushButton:hover {{
+                background: {Theme.ACCENT_SOFT};
+                border-color: {Theme.ACCENT_BORDER};
+            }}
+            QPushButton:pressed {{ background: {Theme.BG_SURFACE_2}; }}
+            QPushButton:disabled {{ background: transparent; border-color: transparent; }}
+            """
+        )[-1])
         self._reset_filters_btn.clicked.connect(self._reset_filters)
         filters_lay.addWidget(self._reset_filters_btn)
 
@@ -1380,31 +1398,32 @@ class ResultsPage(QWidget):
 
         def action_button(key, icon, callback, *, primary: bool = False, tooltip: str = ""):
             label = tr(key, self._language).upper()
-            icon_color = "#0D2012" if primary else "#E5E5EA"
-            button = QPushButton(icon.icon(color=icon_color), f" {label}")
+            button = QPushButton(f" {label}")
             button.setIconSize(QSize(12, 12))
             button.setCursor(Qt.PointingHandCursor)
             button.setFixedHeight(36)
             if tooltip:
                 button.setToolTip(tooltip)
             if primary:
-                button.setStyleSheet(
-                    "QPushButton { background: #30D158; border: 1px solid #30D158; border-radius: 10px; "
-                    "color: #0D2012; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
+                Theme.bind(button, lambda b=button, ic=icon: (
+                    b.setIcon(ic.icon(color=Theme.ACCENT_INK)),
+                    f"QPushButton {{ background: {Theme.ACCENT_PRIMARY}; border: 1px solid {Theme.ACCENT_PRIMARY}; border-radius: 10px; "
+                    f"color: {Theme.ACCENT_INK}; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
                     "font-weight: 700; letter-spacing: 0.5px; padding: 0 11px; }"
-                    "QPushButton:hover { background: #57DE76; border-color: #57DE76; }"
-                    "QPushButton:pressed { background: #26B349; border-color: #26B349; }"
-                    "QPushButton:disabled { background: #30342F; color: #8A8D88; border-color: #414440; }"
-                )
+                    f"QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}"
+                    f"QPushButton:pressed {{ background: {Theme.ACCENT_PRESSED}; border-color: {Theme.ACCENT_PRESSED}; }}"
+                    f"QPushButton:disabled {{ background: {Theme.BTN_DISABLED_BG}; color: {Theme.BTN_DISABLED_TEXT}; border-color: {Theme.BORDER_SUBTLE}; }}"
+                )[-1])
             else:
-                button.setStyleSheet(
-                    "QPushButton { background: #242426; border: 1px solid #3A3A3C; border-radius: 10px; "
-                    "color: #E5E5EA; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
+                Theme.bind(button, lambda b=button, ic=icon: (
+                    b.setIcon(ic.icon(color=Theme.BTN_SEC_TEXT)),
+                    f"QPushButton {{ background: {Theme.BTN_SEC_BG}; border: 1px solid {Theme.BTN_SEC_BORDER}; border-radius: 10px; "
+                    f"color: {Theme.BTN_SEC_TEXT}; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
                     "font-weight: 600; letter-spacing: 0.5px; padding: 0 10px; }"
-                    "QPushButton:hover { background: #2E2E30; border-color: #525256; color: #FFFFFF; }"
-                    "QPushButton:pressed { background: #1E1E20; }"
-                    "QPushButton:disabled { color: #525256; background: #1F1F21; border-color: #2C2C2E; }"
-                )
+                    f"QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border-color: {Theme.BORDER_STRONG}; }}"
+                    f"QPushButton:pressed {{ background: {Theme.BTN_SEC_PRESSED}; }}"
+                    f"QPushButton:disabled {{ color: {Theme.BTN_DISABLED_TEXT}; background: {Theme.BTN_DISABLED_BG}; border-color: {Theme.BORDER_SUBTLE}; }}"
+                )[-1])
             button.clicked.connect(callback)
             btns_lay.addWidget(button)
             return button
@@ -1418,7 +1437,7 @@ class ResultsPage(QWidget):
         # ── Progress Strip ──
         self._progress_strip = QFrame()
         self._progress_strip.setObjectName("ProgressStrip")
-        self._progress_strip.setStyleSheet(f"QFrame#ProgressStrip {{ background: #2C2C2E; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 12px; }}")
+        Theme.bind(self._progress_strip, lambda: f"QFrame#ProgressStrip {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 12px; }}")
 
         prog_layout = QHBoxLayout(self._progress_strip)
         prog_layout.setContentsMargins(20, 14, 20, 14)
@@ -1464,7 +1483,7 @@ class ResultsPage(QWidget):
         self._table.setContextMenuPolicy(Qt.CustomContextMenu)
         self._table.customContextMenuRequested.connect(self._on_context_menu)
         self._table.setItemDelegate(RowSelectionDelegate(self._table))
-        self._table.setStyleSheet(f"""
+        Theme.bind(self._table, lambda: f"""
             QTableView {{
                 background-color: transparent;
                 border: none;
@@ -1477,43 +1496,43 @@ class ResultsPage(QWidget):
             QTableView::item {{
                 padding: 0;
                 border: none;
-                border-bottom: 1px solid #3A3A3C;
+                border-bottom: 1px solid {Theme.BORDER_SUBTLE};
                 background-color: transparent;
             }}
             QTableView::item:selected {{
-                color: white;
+                color: {Theme.TEXT_PRIMARY};
             }}
             QHeaderView {{
                 background-color: transparent;
             }}
             QHeaderView::section {{
                 background-color: transparent;
-                color: #A0A7B3;
+                color: {Theme.TEXT_SECONDARY};
                 font-family: 'PT Root UI', sans-serif;
                 font-weight: 600;
                 font-size: 12px;
-                letter-spacing: 1.6px;
+                letter-spacing: 1.4px;
                 text-transform: uppercase;
                 padding: 0 14px;
                 height: 32px;
                 border: none;
-                border-bottom: 1px solid #3A3A3C;
+                border-bottom: 1px solid {Theme.BORDER_LIGHT};
             }}
             QScrollBar:vertical {{
                 background: transparent; width: 6px; margin: 0;
             }}
             QScrollBar::handle:vertical {{
-                background: rgba(255,255,255,0.15); border-radius: 3px; min-height: 40px;
+                background: {Theme.SCROLLBAR_HANDLE}; border-radius: 3px; min-height: 40px;
             }}
-            QScrollBar::handle:vertical:hover {{ background: rgba(255,255,255,0.25); }}
+            QScrollBar::handle:vertical:hover {{ background: {Theme.SCROLLBAR_HOVER}; }}
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
             QScrollBar:horizontal {{
                 background: transparent; height: 6px;
             }}
             QScrollBar::handle:horizontal {{
-                background: rgba(255,255,255,0.15); border-radius: 3px;
+                background: {Theme.SCROLLBAR_HANDLE}; border-radius: 3px;
             }}
-            QScrollBar::handle:horizontal:hover {{ background: rgba(255,255,255,0.25); }}
+            QScrollBar::handle:horizontal:hover {{ background: {Theme.SCROLLBAR_HOVER}; }}
             QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
         """)
         for idx, (_, _, width) in enumerate(TABLE_COLUMNS):
@@ -1533,7 +1552,7 @@ class ResultsPage(QWidget):
         self._detail_panel.close_requested.connect(self._clear_selection)
         self._splitter.addWidget(self._detail_panel)
         self._splitter.setStretchFactor(0, 1)
-        self._splitter.setSizes([940, 320])
+        self._splitter.setSizes([864, 396])
         
         self.mainLayout.addWidget(self._splitter, 1)
 
@@ -1985,7 +2004,7 @@ class ResultsPage(QWidget):
         total = self._model.rowCount()
         self._stat_leads.setText(f"{self._proxy.rowCount():,} / {total:,}" if filtered else f"{total:,}")
         self._reset_filters_btn.setEnabled(filtered)
-        self._reset_filters_btn.setIcon(FluentIcon.SYNC.icon(color="#30D158" if filtered else "#6E6E73"))
+        self._reset_filters_btn.setIcon(FluentIcon.SYNC.icon(color=Theme.ACCENT_ACTIVE_TEXT if filtered else Theme.TEXT_TERTIARY))
         self._stat_emails.setText(f"{self._model.email_count:,}")
         self._stat_phones.setText(f"{self._model.phone_count:,}")
 

@@ -44,8 +44,8 @@ def _global_exception_handler(exc_type, exc_value, exc_traceback):
             self.container.setFixedSize(520, 320)
             self.container.setStyleSheet("""
                 QFrame#DialogContainer {
-                    background-color: #1E1E1E;
-                    border: 1px solid #323232;
+                    background-color: #172033;
+                    border: 1px solid #2B3850;
                     border-radius: 20px;
                 }
             """)
@@ -347,12 +347,14 @@ def main():
             sys.exit(0)
 
     from src.ui.theme import Theme
+    Theme.set_mode(getattr(s, "theme", "light"))
     app.setStyle(ZugzwangStyle(app.style()))
     app.setStyleSheet(Theme.global_app_stylesheet())
 
-    from qfluentwidgets import setThemeColor
+    from qfluentwidgets import setThemeColor, setTheme, Theme as FluentTheme
     from PySide6.QtGui import QColor
-    setThemeColor(QColor("#0A84FF"))
+    setTheme(FluentTheme.LIGHT if not Theme.is_dark() else FluentTheme.DARK)
+    setThemeColor(QColor(Theme.ACCENT_PRIMARY))
 
     window = MainWindow()
     window.show() # Initialization-level maximization handled inside MainWindow.showEvent

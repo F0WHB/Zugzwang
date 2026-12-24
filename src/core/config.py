@@ -247,6 +247,7 @@ class ConfigManager(QObject):
             "security_pin": settings.security_pin,
             "security_enabled": settings.security_enabled,
             "app_language": settings.app_language,
+            "theme": settings.theme,
             "email_smtp_host": settings.email_smtp_host,
             "email_smtp_port": settings.email_smtp_port,
             "email_smtp_user": settings.email_smtp_user,

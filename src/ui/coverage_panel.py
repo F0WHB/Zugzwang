@@ -49,7 +49,7 @@ class CityCoverageModel(QAbstractListModel):
         if role in (Qt.AccessibleTextRole, Qt.ToolTipRole):
             return f"{city} · {state} · {self.labels[status]}"
         if role == Qt.ForegroundRole:
-            return QColor(("#D5D5CF", "#78DA8D", "#F6C372")[status])
+            return QColor((Theme.TEXT_SECONDARY, Theme.SUCCESS, Theme.ACCENT_ACTIVE_TEXT)[status])
         return None
 
     def filter(self, text, state):
@@ -78,19 +78,19 @@ class CoverageTrackerPanel(QFrame):
         super().__init__(parent)
         self._language = language
         self.setObjectName("CityCoverage")
-        self.setStyleSheet("""
-            QFrame#CityCoverage { background: #1C1C1E; border: 1px solid #41413E; border-radius: 10px; }
-            QToolButton { background: transparent; border: 1px solid transparent; border-radius: 5px;
-                          color: #D0D0CB; padding: 4px; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
-            QToolButton:hover { background: #313130; }
-            QToolButton:focus, QLineEdit:focus { border: 1px solid #C0C0B9; }
-            QLineEdit, QComboBox { background: #272726; color: #E5E5DF; border: 1px solid #454541;
-                                   border-radius: 6px; padding: 4px 8px; font-size: 12px; }
-            QListView#CoverageCities { background: transparent; border: 1px solid transparent; outline: 0; }
-            QListView#CoverageCities::item { background: transparent; border: 1px solid #575753;
-                                             border-radius: 12px; margin: 2px 3px; padding: 2px 8px; }
-            QListView#CoverageCities::item:hover { background: #30302D; border-color: #8A8A83; }
-            QListView#CoverageCities::item:selected { background: #2B392D; border-color: #72CA84; color: white; }
+        Theme.bind(self, lambda: f"""
+            QFrame#CityCoverage {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 10px; }}
+            QToolButton {{ background: transparent; border: 1px solid transparent; border-radius: 5px;
+                          color: {Theme.TEXT_SECONDARY}; padding: 4px; font-size: 11px; font-weight: 700; letter-spacing: 1px; }}
+            QToolButton:hover {{ background: {Theme.BG_SURFACE_2}; color: {Theme.TEXT_PRIMARY}; }}
+            QToolButton:focus, QLineEdit:focus {{ border: 1px solid {Theme.ACCENT_PRIMARY}; }}
+            QLineEdit, QComboBox {{ background: {Theme.BG_INPUT}; color: {Theme.TEXT_PRIMARY}; border: 1px solid {Theme.BORDER_STRONG};
+                                   border-radius: 6px; padding: 4px 8px; font-size: 12px; }}
+            QListView#CoverageCities {{ background: transparent; border: 1px solid transparent; outline: 0; }}
+            QListView#CoverageCities::item {{ background: transparent; border: 1px solid {Theme.BORDER_LIGHT};
+                                             border-radius: 12px; margin: 2px 3px; padding: 2px 8px; }}
+            QListView#CoverageCities::item:hover {{ background: {Theme.BG_SURFACE_2}; border-color: {Theme.BORDER_STRONG}; }}
+            QListView#CoverageCities::item:selected {{ background: {Theme.ACCENT_SOFT}; border-color: {Theme.ACCENT_BORDER}; color: {Theme.ACCENT_ACTIVE_TEXT}; }}
         """)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 8)
@@ -104,10 +104,10 @@ class CoverageTrackerPanel(QFrame):
         self._toggle.setCursor(Qt.PointingHandCursor)
         header.addWidget(self._toggle)
         self._summary_label = QLabel()
-        self._summary_label.setStyleSheet("color: #B5B5AF; background: transparent; border: none;")
+        Theme.bind(self._summary_label, lambda: f"color: {Theme.TEXT_SECONDARY}; background: transparent; border: none;")
         header.addWidget(self._summary_label)
         header.addStretch()
-        self._regions = MacComboBox(accent=Theme.SUCCESS)
+        self._regions = MacComboBox()
         self._regions.addItem(tr("coverage.all_states", language), "")
         for state in sorted(GERMAN_CITIES_BY_STATE):
             self._regions.addItem(state, state)

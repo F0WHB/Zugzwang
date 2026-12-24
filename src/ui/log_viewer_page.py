@@ -31,32 +31,34 @@ from ..core.config import config_manager
 from .theme import Theme
 
 
-# ── Level badge palette ───────────────────────────────────────────────────────
-_LEVEL_CFG = {
-    "INFO":     {"color": "#0A84FF", "bg": "rgba(10,132,255,0.12)"},
-    "DEBUG":    {"color": "#8E8E93", "bg": "rgba(142,142,147,0.10)"},
-    "WARNING":  {"color": "#FF9F0A", "bg": "rgba(255,159,10,0.12)"},
-    "WARN":     {"color": "#FF9F0A", "bg": "rgba(255,159,10,0.12)"},
-    "ERROR":    {"color": "#FF453A", "bg": "rgba(255,69,58,0.12)"},
-    "CRITICAL": {"color": "#FF453A", "bg": "rgba(255,69,58,0.12)"},
-}
+def _level_cfg(level: str) -> dict[str, str]:
+    lv = level.upper()
+    if lv == "INFO":
+        return {"color": Theme.ACCENT_ACTIVE_TEXT, "bg": Theme.ACCENT_SOFT}
+    if lv in ("WARNING", "WARN"):
+        return {"color": Theme.WARNING, "bg": Theme.WARNING_SOFT}
+    if lv in ("ERROR", "CRITICAL"):
+        return {"color": Theme.DANGER_TEXT, "bg": Theme.DANGER_SOFT}
+    return {"color": Theme.TEXT_SECONDARY, "bg": Theme.BG_SURFACE_2}
 
-_SCROLLBAR_QSS = """
-    QScrollBar:vertical {
-        border: none;
-        background: transparent;
-        width: 4px;
-        margin: 0;
-    }
-    QScrollBar::handle:vertical {
-        background: #3A3A3C;
-        border-radius: 2px;
-        min-height: 20px;
-    }
-    QScrollBar::handle:vertical:hover { background: #636366; }
-    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
-    QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }
-"""
+
+def _scrollbar_qss() -> str:
+    return f"""
+        QScrollBar:vertical {{
+            border: none;
+            background: transparent;
+            width: 4px;
+            margin: 0;
+        }}
+        QScrollBar::handle:vertical {{
+            background: {Theme.SCROLLBAR_HANDLE};
+            border-radius: 2px;
+            min-height: 20px;
+        }}
+        QScrollBar::handle:vertical:hover {{ background: {Theme.SCROLLBAR_HOVER}; }}
+        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}
+        QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: none; }}
+    """
 
 
 class LogViewerPage(QWidget):
@@ -96,17 +98,17 @@ class LogViewerPage(QWidget):
         self._search_input.setFixedWidth(320)
         self._search_input.setFixedHeight(36)
         self._search_input.textChanged.connect(self._apply_filter)
-        self._search_input.setStyleSheet("""
-            SearchLineEdit {
-                background: #1C1C1E;
-                border: 1px solid #3A3A3C;
+        Theme.bind(self._search_input, lambda: f"""
+            SearchLineEdit {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
-                color: white;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 13px;
                 padding: 0 10px;
-            }
-            SearchLineEdit:focus { border-color: #30D158; }
+            }}
+            SearchLineEdit:focus {{ border-color: {Theme.ACCENT_PRIMARY}; }}
         """)
         ctrl_row.addWidget(self._search_input)
 
@@ -138,30 +140,32 @@ class LogViewerPage(QWidget):
             btn.setCursor(Qt.PointingHandCursor)
             btn.setFixedHeight(36)
             if danger:
-                btn.setStyleSheet(Theme.zugzwang_danger_button())
+                Theme.bind(btn, lambda: Theme.zugzwang_danger_button())
             else:
                 from qfluentwidgets import IconWidget, FluentIcon
-                # Add an icon for a premium look
                 ico = IconWidget(FluentIcon.SAVE, btn)
                 ico.setFixedSize(14, 14)
                 ico.move(12, 11)
-                
-                btn.setStyleSheet("""
-                    QPushButton {
-                        background: rgba(255, 255, 255, 0.1);
-                        border: 1px solid rgba(255, 255, 255, 0.15);
-                        border-radius: 6px;
-                        color: #FFFFFF;
-                        font-family: '-apple-system', 'SF Pro Text', 'Helvetica Neue', sans-serif;
-                        font-size: 13px;
-                        font-weight: 500;
-                        padding: 0 14px 0 32px;
-                        text-transform: none;
-                        letter-spacing: 0px;
-                    }
-                    QPushButton:hover { background: rgba(255, 255, 255, 0.15); }
-                    QPushButton:pressed { background: rgba(255, 255, 255, 0.05); }
-                """)
+
+                Theme.bind(btn, lambda b=btn, ic=ico: (
+                    ic.setIcon(FluentIcon.SAVE.icon(color=QColor(Theme.BTN_SEC_TEXT))),
+                    b.setStyleSheet(f"""
+                        QPushButton {{
+                            background: {Theme.BTN_SEC_BG};
+                            border: 1px solid {Theme.BTN_SEC_BORDER};
+                            border-radius: 8px;
+                            color: {Theme.BTN_SEC_TEXT};
+                            font-family: '-apple-system', 'SF Pro Text', 'Helvetica Neue', sans-serif;
+                            font-size: 13px;
+                            font-weight: 500;
+                            padding: 0 14px 0 32px;
+                            text-transform: none;
+                            letter-spacing: 0px;
+                        }}
+                        QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; }}
+                        QPushButton:pressed {{ background: {Theme.BTN_SEC_PRESSED}; }}
+                    """),
+                )[-1])
                 # Force Title Case, ignoring translation file caps
                 btn.setText("Export")
             btn.clicked.connect(handler)
@@ -176,12 +180,12 @@ class LogViewerPage(QWidget):
         # ── 3. Log Panel ─────────────────────────────────────────────────────
         panel = QFrame()
         panel.setObjectName("LogPanel")
-        panel.setStyleSheet("""
-            QFrame#LogPanel {
-                background: #1A1A1A;
+        Theme.bind(panel, lambda: f"""
+            QFrame#LogPanel {{
+                background: {Theme.BG_ZINC};
                 border-radius: 10px;
-                border: 1px solid #2C2C2C;
-            }
+                border: 1px solid {Theme.BORDER_LIGHT};
+            }}
         """)
         panel_vl = QVBoxLayout(panel)
         panel_vl.setContentsMargins(8, 8, 8, 8)
@@ -192,27 +196,27 @@ class LogViewerPage(QWidget):
 
         # 1. LIVE Badge (Status Treatment)
         self._live_badge = QFrame()
-        self._live_badge.setStyleSheet("""
-            QFrame {
-                background: #2C2C2E;
-                border: 1px solid #3A3A3C;
+        Theme.bind(self._live_badge, lambda: f"""
+            QFrame {{
+                background: {Theme.BG_SURFACE_2};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 6px;
-            }
+            }}
         """)
         live_layout = QHBoxLayout(self._live_badge)
         live_layout.setContentsMargins(8, 4, 10, 4)
         live_layout.setSpacing(6)
         
         self._live_dot = QLabel("●")
-        self._live_dot.setStyleSheet("color: #30D158; font-size: 10px; background: transparent; border: none;")
+        self._live_dot.setStyleSheet(f"color: {Theme.SUCCESS}; font-size: 10px; background: transparent; border: none;")
         live_layout.addWidget(self._live_dot)
         
         live_text = QLabel(tr("logs.badge.live", self._language))
-        live_text.setStyleSheet("""
-            color: #8E8E93;
+        Theme.bind(live_text, lambda: f"""
+            color: {Theme.TEXT_SECONDARY};
             background: transparent;
             border: none;
-            font-family: 'Menlo', 'Menlo', 'Cascadia Code', monospace;
+            font-family: 'Menlo', 'Cascadia Code', monospace;
             font-size: 11px;
             font-weight: 600;
             letter-spacing: 0.6px;
@@ -225,12 +229,12 @@ class LogViewerPage(QWidget):
         self._entries_label.setMinimumWidth(90)  # Prevent truncation
         self._entries_label.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
         self._entries_label.setAlignment(Qt.AlignCenter)
-        self._entries_label.setStyleSheet("""
-            color: #8E8E93;
-            background: #2C2C2E;
-            border: 1px solid #3A3A3C;
+        Theme.bind(self._entries_label, lambda: f"""
+            color: {Theme.TEXT_SECONDARY};
+            background: {Theme.BG_SURFACE_2};
+            border: 1px solid {Theme.BORDER_LIGHT};
             border-radius: 6px;
-            font-family: 'Menlo', 'Menlo', 'Cascadia Code', monospace;
+            font-family: 'Menlo', 'Cascadia Code', monospace;
             font-size: 11px;
             font-weight: 600;
             padding: 4px 10px;
@@ -242,7 +246,7 @@ class LogViewerPage(QWidget):
 
         # Divider
         div = QFrame(); div.setFixedHeight(1)
-        div.setStyleSheet("background: #2C2C2E; border: none;")
+        Theme.bind(div, lambda: f"background: {Theme.BORDER_LIGHT}; border: none;")
         panel_vl.addWidget(div)
 
         # Log browser
@@ -250,17 +254,20 @@ class LogViewerPage(QWidget):
         self._log_view.setReadOnly(True)
         self._log_view.setOpenExternalLinks(False)
         self._log_view.setOpenLinks(False)
-        self._log_view.setStyleSheet("""
-            QTextBrowser {
-                background: transparent;
-                border: none;
-                font-family: 'Menlo', 'Cascadia Code', 'Consolas', monospace;
-                font-size: 12px;
-                line-height: 1.7;
-                color: #D1D1D6;
-                padding: 4px 8px;
-            }
-        """ + _SCROLLBAR_QSS)
+        def _refresh_log_view():
+            self._log_view.setStyleSheet(f"""
+                QTextBrowser {{
+                    background: transparent;
+                    border: none;
+                    font-family: 'Menlo', 'Cascadia Code', 'Consolas', monospace;
+                    font-size: 12px;
+                    line-height: 1.7;
+                    color: {Theme.TEXT_PRIMARY};
+                    padding: 4px 8px;
+                }}
+            """ + _scrollbar_qss())
+            self._apply_filter()
+        Theme.bind(self._log_view, _refresh_log_view)
         panel_vl.addWidget(self._log_view, 1)
 
         root.addWidget(panel, 1)
@@ -286,7 +293,7 @@ class LogViewerPage(QWidget):
 
     def _pulse_dot(self):
         self._pulse_state = not self._pulse_state
-        color = "#30D158" if self._pulse_state else "#1D5C33"
+        color = Theme.SUCCESS if self._pulse_state else Theme.TEXT_TERTIARY
         self._live_dot.setStyleSheet(f"color: {color}; font-size: 10px; background: transparent; border: none;")
 
     # ── Log pipeline ──────────────────────────────────────────────────────────
@@ -464,7 +471,7 @@ class LogViewerPage(QWidget):
         return levels[idx]
 
     def _format_entry(self, timestamp: str, level: str, name: str, message: str) -> str:
-        cfg = _LEVEL_CFG.get(level.upper(), {"color": "#D1D1D6", "bg": "rgba(255,255,255,0.05)"})
+        cfg = _level_cfg(level)
         safe_msg  = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         safe_name = name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         lvl_badge = (
@@ -474,10 +481,10 @@ class LogViewerPage(QWidget):
         )
         return (
             '<div style="padding:2px 0; white-space:pre-wrap;">'
-            f'<span style="color:#A6ABB8;">{timestamp}</span>'
+            f'<span style="color:{Theme.TEXT_TERTIARY};">{timestamp}</span>'
             f'&nbsp;&nbsp;{lvl_badge}&nbsp;&nbsp;'
-            f'<span style="color:#A7ABB7;">[{safe_name}]</span>&nbsp;'
-            f'<span style="color:#D1D1D6;">{safe_msg}</span>'
+            f'<span style="color:{Theme.TEXT_SECONDARY};">[{safe_name}]</span>&nbsp;'
+            f'<span style="color:{Theme.TEXT_PRIMARY};">{safe_msg}</span>'
             "</div>"
         )
 
@@ -489,11 +496,11 @@ class LogViewerPage(QWidget):
         <div style="display:flex; flex-direction:column; align-items:center;
                     justify-content:center; height:200px; text-align:center;
                     padding-top: 60px;">
-            <div style="font-size:32px; color:#969EAB; margin-bottom:10px;">⌘</div>
-            <div style="color:#A7ABB7; font-family:'PT Root UI',sans-serif; font-size:13px;">
+            <div style="font-size:32px; color:{Theme.TEXT_TERTIARY}; margin-bottom:10px;">⌘</div>
+            <div style="color:{Theme.TEXT_SECONDARY}; font-family:'PT Root UI',sans-serif; font-size:13px;">
                 {title}
             </div>
-            <div style="color:#969EAB; font-family:'PT Root UI',sans-serif; font-size:11px;
+            <div style="color:{Theme.TEXT_TERTIARY}; font-family:'PT Root UI',sans-serif; font-size:11px;
                         margin-top:4px;">
                 {detail}
             </div>

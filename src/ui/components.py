@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt, QThread, Signal, QSize, QPropertyAnimation, QEasi
 from PySide6.QtGui import QColor, QFont, QPainter, QBrush, QPixmap, QPen, QPainterPath, QLinearGradient
 from PySide6.QtWidgets import (
     QWidget, QLabel, QHBoxLayout, QVBoxLayout, QGridLayout,
-    QPushButton, QFrame, QSizePolicy, QDialog, QComboBox, QStyledItemDelegate, QStyle,
+    QPushButton, QFrame, QSizePolicy, QDialog, QComboBox, QStyledItemDelegate, QStyle, QStyleFactory,
 )
 from ..core.i18n import tr, get_language
 from qfluentwidgets import (
@@ -18,12 +18,13 @@ from qfluentwidgets import (
 )
 
 from .icons import apply_button_icon
+from .theme import Theme
 
 
 class StatCard(QFrame):
     """Dashboard stat card showing a metric with label and subtitle."""
 
-    def __init__(self, title: str, value: str = "-", subtitle: str = "", color: str = "#212A3B"):
+    def __init__(self, title: str, value: str = "-", subtitle: str = "", color: str | None = None):
         super().__init__()
         self.setObjectName("Card")
         self._color = color
@@ -34,13 +35,15 @@ class StatCard(QFrame):
 
         self._title_lbl = QLabel(title.upper())
         self._title_lbl.setObjectName("CardTitle")
+        self._title_lbl.setStyleSheet("background: transparent; border: none;")
 
         self._value_lbl = QLabel(value)
         self._value_lbl.setObjectName("CardValue")
-        self._value_lbl.setStyleSheet(f"color: {color};")
+        Theme.bind(self._value_lbl, lambda: f"color: {self._color or Theme.TEXT_PRIMARY}; background: transparent; border: none;")
 
         self._sub_lbl = QLabel(subtitle)
         self._sub_lbl.setObjectName("CardSub")
+        self._sub_lbl.setStyleSheet("background: transparent; border: none;")
 
         layout.addWidget(self._title_lbl)
         layout.addWidget(self._value_lbl)
@@ -313,7 +316,7 @@ class ZugzwangDialog(QDialog):
     Premium macOS ZUGZWANG Style Dialog.
     Centered text, high-fidelity geometry, and Apple-style buttons to match Image 3.
     """
-    def __init__(self, title: str, message: str, parent=None, confirm_text: str = "OK", cancel_text: str = "CANCEL", single_button: bool = False, destructive: bool = False, width: int = 380, confirm_color: str = "#30D158"):
+    def __init__(self, title: str, message: str, parent=None, confirm_text: str = "OK", cancel_text: str = "CANCEL", single_button: bool = False, destructive: bool = False, width: int = 380, confirm_color: str | None = None):
         super().__init__(parent)
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog | Qt.Tool)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -326,15 +329,15 @@ class ZugzwangDialog(QDialog):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
         
-        # Main shadow/glass container
+        # Main container
         self.container = QFrame(self)
         self.container.setObjectName("DialogContainer")
-        self.container.setStyleSheet("""
-            QFrame#DialogContainer {
-                background: rgba(30, 30, 32, 0.98);
-                border: 1px solid rgba(255, 255, 255, 0.12);
+        Theme.bind(self.container, lambda: f"""
+            QFrame#DialogContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 14px;
-            }
+            }}
         """)
         
         main_layout.addWidget(self.container)
@@ -345,12 +348,12 @@ class ZugzwangDialog(QDialog):
         
         self.title_label = QLabel(title)
 
-        self.title_label.setStyleSheet("color: #FFFFFF; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 16px; font-weight: 700; background: transparent; border: none;")
+        Theme.bind(self.title_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 16px; font-weight: 700; background: transparent; border: none;")
         self.title_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.title_label)
         
         self.message_label = QLabel(message)
-        self.message_label.setStyleSheet("color: rgba(255, 255, 255, 0.75); font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none; line-height: 1.35;")
+        Theme.bind(self.message_label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none; line-height: 1.35;")
         self.message_label.setAlignment(Qt.AlignCenter)
         self.message_label.setWordWrap(True)
         layout.addWidget(self.message_label, 1)
@@ -361,49 +364,52 @@ class ZugzwangDialog(QDialog):
         
         from ..core.i18n import get_language, tr
         
-        # Cancel Button (Dark #2C2C2E)
         if not single_button:
             btn_cancel_txt = cancel_text if cancel_text and cancel_text != "CANCEL" else tr("dialog.cancel", get_language(None))
             self.cancel_btn = QPushButton(btn_cancel_txt)
-            self.cancel_btn.setFixedHeight(32)
+            self.cancel_btn.setFixedHeight(34)
             self.cancel_btn.setCursor(Qt.PointingHandCursor)
-            self.cancel_btn.setStyleSheet("""
-                QPushButton {
-                    background: rgba(255, 255, 255, 0.1);
-                    color: white;
-                    border: none;
-                    border-radius: 7px;
+            Theme.bind(self.cancel_btn, lambda: f"""
+                QPushButton {{
+                    background: {Theme.BTN_SEC_BG};
+                    color: {Theme.BTN_SEC_TEXT};
+                    border: 1px solid {Theme.BTN_SEC_BORDER};
+                    border-radius: 8px;
                     font-family: 'SF Pro Text', 'PT Root UI', sans-serif;
                     font-size: 13px;
                     font-weight: 500;
-                    letter-spacing: 0.5px;
-                }
-                QPushButton:hover { background: rgba(255, 255, 255, 0.16); }
+                }}
+                QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; }}
             """)
             self.cancel_btn.clicked.connect(self.reject)
             btn_layout.addWidget(self.cancel_btn)
             
-        # OK/Confirm Button (Red #FF453A or Emerald #30D158)
         btn_confirm_txt = confirm_text if confirm_text and confirm_text != "OK" else tr("dialog.ok", get_language(None))
         self.ok_btn = QPushButton(btn_confirm_txt)
-        self.ok_btn.setFixedHeight(32)
+        self.ok_btn.setFixedHeight(34)
         self.ok_btn.setCursor(Qt.PointingHandCursor)
-        # Choose color dynamically based on text or destructive flag
-        color = "#FF453A" if destructive or "Delete" in confirm_text or "Wipe" in title else confirm_color
-        txt_color = "white" if color.upper() == "#FF453A" else "#0D2012"
-        self.ok_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: {color};
-                color: {txt_color};
-                border: none;
-                border-radius: 6px;
-                font-family: 'SF Pro Text', 'PT Root UI', sans-serif;
-                font-size: 13px;
-                font-weight: 700;
-                letter-spacing: 1px;
-            }}
-            QPushButton:hover {{ background: {color}CC; }}
-        """)
+        is_danger = destructive or "Delete" in confirm_text or "Wipe" in title
+        use_custom = confirm_color if (confirm_color and confirm_color.upper() != "#30D158") else None
+        def _ok_style():
+            if is_danger:
+                bg, hv, fg = Theme.DANGER, Theme.DANGER_HOVER, "#FFFFFF"
+            elif use_custom:
+                bg, hv, fg = use_custom, use_custom, "#FFFFFF"
+            else:
+                bg, hv, fg = Theme.ACCENT_PRIMARY, Theme.ACCENT_HOVER, Theme.ACCENT_INK
+            return f"""
+                QPushButton {{
+                    background: {bg};
+                    color: {fg};
+                    border: none;
+                    border-radius: 8px;
+                    font-family: 'SF Pro Text', 'PT Root UI', sans-serif;
+                    font-size: 13px;
+                    font-weight: 700;
+                }}
+                QPushButton:hover {{ background: {hv}; }}
+            """
+        Theme.bind(self.ok_btn, _ok_style)
         self.ok_btn.clicked.connect(self.accept)
         btn_layout.addWidget(self.ok_btn)
         layout.addLayout(btn_layout)
@@ -438,13 +444,13 @@ class FeedbackDialog(QDialog):
         
         self.container.setObjectName("FeedbackContainer")
         self.container.setFixedWidth(380)
-        self.container.setStyleSheet("""
-            QFrame#FeedbackContainer {
-                background-color: #2C2C2E;
-                border: 1px solid rgba(255, 255, 255, 0.08);
+        Theme.bind(self.container, lambda: f"""
+            QFrame#FeedbackContainer {{
+                background-color: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 14px;
-            }
-            QLabel { background: transparent; border: none; letter-spacing: 0px; }
+            }}
+            QLabel {{ background: transparent; border: none; letter-spacing: 0px; }}
         """)
         
         from PySide6.QtCore import QSize
@@ -485,11 +491,11 @@ class FeedbackDialog(QDialog):
         self.icon_lbl.setAlignment(Qt.AlignCenter)
         
         self.title_label = QLabel(tr("whatsnew.support.title", parent._language if hasattr(parent, '_language') else 'en'))
-        self.title_label.setStyleSheet("color: #FFFFFF; font-family: '-apple-system', 'SF Pro Display', sans-serif; font-size: 17px; font-weight: 600;")
+        Theme.bind(self.title_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: '-apple-system', 'SF Pro Display', sans-serif; font-size: 17px; font-weight: 600;")
         self.title_label.setAlignment(Qt.AlignCenter)
         
         self.message_label = QLabel("I built this solo — your support keeps the scrapers running and updates coming.")
-        self.message_label.setStyleSheet("color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 400;")
+        Theme.bind(self.message_label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 400;")
         self.message_label.setAlignment(Qt.AlignCenter)
         self.message_label.setWordWrap(True)
         
@@ -503,7 +509,7 @@ class FeedbackDialog(QDialog):
         
         # Support Section
         support_title = QLabel(tr("whatsnew.support.direct", parent._language if hasattr(parent, '_language') else 'en'))
-        support_title.setStyleSheet("color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;")
+        Theme.bind(support_title, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;")
         support_title.setAlignment(Qt.AlignCenter)
         layout.addWidget(support_title)
         layout.addSpacing(12)
@@ -511,20 +517,20 @@ class FeedbackDialog(QDialog):
         self.donate_btn = QPushButton("Support the Developer ☕")
         self.donate_btn.setFixedHeight(44)
         self.donate_btn.setCursor(Qt.PointingHandCursor)
-        self.donate_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #30D158;
-                border: 1px solid #30D158;
+        Theme.bind(self.donate_btn, lambda: f"""
+            QPushButton {{
+                background-color: {Theme.ACCENT_PRIMARY};
+                border: 1px solid {Theme.ACCENT_PRIMARY};
                 border-radius: 10px;
-                color: #0D2012;
+                color: {Theme.ACCENT_INK};
                 font-family: '-apple-system', 'SF Pro Text', sans-serif;
                 font-size: 15px;
                 font-weight: 600;
                 letter-spacing: normal;
                 text-transform: none;
-            }
-            QPushButton:hover { background-color: #57DE76; border-color: #57DE76; }
-            QPushButton:pressed { background-color: #26B349; border-color: #26B349; }
+            }}
+            QPushButton:hover {{ background-color: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}
+            QPushButton:pressed {{ background-color: {Theme.ACCENT_PRESSED}; border-color: {Theme.ACCENT_PRESSED}; }}
         """)
         self.donate_btn.clicked.connect(self._on_donate)
         layout.addWidget(self.donate_btn)
@@ -532,7 +538,7 @@ class FeedbackDialog(QDialog):
         layout.addSpacing(8) # Exact 8px caption-to-button gap
         
         impact_label = QLabel("Covers hosting and keeps zugzwang free for job seekers.")
-        impact_label.setStyleSheet("color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 400;")
+        Theme.bind(impact_label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 400;")
         impact_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(impact_label)
         
@@ -545,27 +551,28 @@ class FeedbackDialog(QDialog):
         self.tg_btn = QPushButton("Telegram")
         self.tg_btn.setFixedHeight(44)
         self.tg_btn.setCursor(Qt.PointingHandCursor)
-        self.tg_btn.setStyleSheet("""
-            QPushButton {
-                background-color: transparent;
-                border: 1px solid rgba(255, 255, 255, 0.16);
+        _sec_btn = lambda: f"""
+            QPushButton {{
+                background-color: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 10px;
-                color: #FFFFFF;
+                color: {Theme.BTN_SEC_TEXT};
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 15px;
                 font-weight: 500;
                 letter-spacing: normal;
                 text-transform: none;
-            }
-            QPushButton:hover { background-color: rgba(255, 255, 255, 0.05); }
-            QPushButton:pressed { background-color: rgba(255, 255, 255, 0.02); }
-        """)
+            }}
+            QPushButton:hover {{ background-color: {Theme.BTN_SEC_HOVER}; }}
+            QPushButton:pressed {{ background-color: {Theme.BTN_SEC_PRESSED}; }}
+        """
+        Theme.bind(self.tg_btn, _sec_btn)
         self.tg_btn.clicked.connect(self._on_telegram)
         
         self.wa_btn = QPushButton("WhatsApp")
         self.wa_btn.setFixedHeight(44)
         self.wa_btn.setCursor(Qt.PointingHandCursor)
-        self.wa_btn.setStyleSheet(self.tg_btn.styleSheet())
+        Theme.bind(self.wa_btn, _sec_btn)
         self.wa_btn.clicked.connect(self._on_whatsapp)
         
         crow.addWidget(self.tg_btn)
@@ -576,7 +583,7 @@ class FeedbackDialog(QDialog):
         
         # Social Section
         share_title = QLabel(tr("whatsnew.support.promote", parent._language if hasattr(parent, '_language') else 'en'))
-        share_title.setStyleSheet("color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;")
+        Theme.bind(share_title, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;")
         share_title.setAlignment(Qt.AlignCenter)
         layout.addWidget(share_title)
         layout.addSpacing(12)
@@ -585,40 +592,42 @@ class FeedbackDialog(QDialog):
         srow.setSpacing(10)
         srow.setContentsMargins(0, 0, 0, 0)
         
-        def create_icon_btn(icon, color_hex="#FFFFFF"):
+        def create_icon_btn(icon):
             btn = QPushButton()
             btn.setFixedSize(44, 44)
             btn.setCursor(Qt.PointingHandCursor)
-            btn.setIcon(icon.icon(color=QColor(color_hex)))
             btn.setIconSize(QSize(17, 17))
-            btn.setStyleSheet("""
-                QPushButton {
-                    background-color: #3A3A3C;
-                    border: none;
-                    border-radius: 22px;
-                }
-                QPushButton:hover { background-color: #4A4A4C; }
-                QPushButton:pressed { background-color: #2C2C2E; }
-            """)
+            def _style_social(b=btn, ic=icon):
+                b.setIcon(ic.icon(color=QColor(Theme.TEXT_PRIMARY)))
+                b.setStyleSheet(f"""
+                    QPushButton {{
+                        background-color: {Theme.BG_SURFACE_2};
+                        border: 1px solid {Theme.BORDER_LIGHT};
+                        border-radius: 22px;
+                    }}
+                    QPushButton:hover {{ background-color: {Theme.BTN_SEC_HOVER}; }}
+                    QPushButton:pressed {{ background-color: {Theme.BTN_SEC_PRESSED}; }}
+                """)
+            Theme.bind(btn, _style_social)
             return btn
             
-        self.x_btn = create_icon_btn(FluentIcon.SHARE, "#FFFFFF")
+        self.x_btn = create_icon_btn(FluentIcon.SHARE)
         self.x_btn.setToolTip("Share on X (Twitter)")
         self.x_btn.clicked.connect(lambda: self._on_share("x"))
         
-        self.fb_btn = create_icon_btn(FluentIcon.CHAT, "#FFFFFF")
+        self.fb_btn = create_icon_btn(FluentIcon.CHAT)
         self.fb_btn.setToolTip("Share via Messages")
         self.fb_btn.clicked.connect(lambda: self._on_share("fb"))
         
-        self.wa_share_btn = create_icon_btn(FluentIcon.MAIL, "#FFFFFF")
+        self.wa_share_btn = create_icon_btn(FluentIcon.MAIL)
         self.wa_share_btn.setToolTip("Share via Email")
         self.wa_share_btn.clicked.connect(lambda: self._on_share("wa"))
         
-        self.ig_btn = create_icon_btn(FluentIcon.SAVE, "#FFFFFF")
+        self.ig_btn = create_icon_btn(FluentIcon.SAVE)
         self.ig_btn.setToolTip("Save Image")
         self.ig_btn.clicked.connect(lambda: self._on_share("ig"))
         
-        self.rec_btn = create_icon_btn(FluentIcon.LINK, "#FFFFFF")
+        self.rec_btn = create_icon_btn(FluentIcon.LINK)
         self.rec_btn.setToolTip("Copy Link")
         self.rec_btn.clicked.connect(self._on_recommend)
         
@@ -694,7 +703,7 @@ class FeedbackDialog(QDialog):
         super().mousePressEvent(event)
 
 class MacSwitch(QWidget):
-    """Premium macOS-style toggle switch with smooth animations."""
+    """Toggle switch with neutral slate track so dense settings avoid blue noise."""
     toggled = Signal(bool)
 
     def __init__(self, parent=None):
@@ -703,15 +712,16 @@ class MacSwitch(QWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setCursor(Qt.PointingHandCursor)
         self._checked = False
-        
-        self._on_color = QColor("#30D158")
+
+        self._custom_on_color: QColor | None = None
         self._thumb_x = 2.0
         self._anim = QPropertyAnimation(self, b"thumb_x", self)
         self._anim.setDuration(200)
         self._anim.setEasingCurve(QEasingCurve.OutBack)
+        Theme.bind(self, lambda: self.update())
 
-    def setOnColor(self, color: str | QColor):
-        self._on_color = QColor(color)
+    def setOnColor(self, color: str | QColor | None):
+        self._custom_on_color = QColor(color) if color is not None else None
         self.update()
 
     @Property(float)
@@ -761,66 +771,73 @@ class MacSwitch(QWidget):
         with QPainter(self) as painter:
             painter.setRenderHint(QPainter.Antialiasing)
             w, h = self.width(), self.height()
-    
-            track_color = self._on_color if self._checked else QColor("#3A3A3C")
+
+            on_bg = QColor(self._custom_on_color) if self._custom_on_color is not None else QColor(Theme.SWITCH_ON_BG)
+            off_bg = QColor(Theme.SWITCH_OFF_BG)
+            track_color = on_bg if self._checked else off_bg
             if not self.isEnabled():
                 track_color.setAlpha(128)
             painter.setBrush(QBrush(track_color))
-            painter.setPen(Qt.NoPen)
-            painter.drawRoundedRect(0, 0, w, h, h/2, h/2)
-    
+            if not self._checked:
+                painter.setPen(QPen(QColor(Theme.SWITCH_OFF_BORDER), 1))
+            else:
+                painter.setPen(Qt.NoPen)
+            painter.drawRoundedRect(0, 0, w, h, h / 2, h / 2)
+
             thumb_size = h - 4
             thumb_rect = QRectF(self._thumb_x, 2, thumb_size, thumb_size)
-            painter.setBrush(QBrush(QColor(0, 0, 0, 40)))
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QBrush(QColor(0, 0, 0, 35)))
             painter.drawEllipse(thumb_rect.translated(0, 1))
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            knob_color = QColor(Theme.SWITCH_ON_KNOB if self._checked else Theme.SWITCH_OFF_KNOB)
+            painter.setBrush(QBrush(knob_color))
             painter.drawEllipse(thumb_rect)
             if self.hasFocus():
                 painter.setBrush(Qt.NoBrush)
-                painter.setPen(QPen(self._on_color.lighter(155), 2))
+                painter.setPen(QPen(QColor(Theme.ACCENT_PRIMARY), 2))
                 painter.drawRoundedRect(QRectF(1, 1, w - 2, h - 2), h / 2, h / 2)
 
 
 class MacComboBoxDelegate(QStyledItemDelegate):
-    """Custom delegate to draw dropdown items with a checkmark on the right (like FilterMenu)."""
-    def __init__(self, parent_combo, parent=None, *, accent="#30D158"):
+    """Custom delegate to draw dropdown items with a checkmark on the right."""
+    def __init__(self, parent_combo, parent=None, *, accent: str | None = None):
         super().__init__(parent)
         self.parent_combo = parent_combo
-        self.accent = QColor(accent)
+        self._custom_accent = QColor(accent) if (accent and accent.upper() != "#30D158") else None
 
     def paint(self, painter, option, index):
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing)
-        
+
         is_hovered = bool(option.state & (QStyle.State_MouseOver | QStyle.State_Selected))
-        
-        # Determine if this item is currently selected in the combobox
-        is_current = False
-        if hasattr(self.parent_combo, "currentIndex") and self.parent_combo.currentIndex() == index.row():
-            is_current = True
-            
-        # Text
+        is_current = hasattr(self.parent_combo, "currentIndex") and self.parent_combo.currentIndex() == index.row()
+
+        accent = self._custom_accent or QColor(Theme.ACCENT_ACTIVE_TEXT)
+        if is_hovered:
+            painter.setBrush(QBrush(QColor(Theme.BG_SURFACE_2)))
+            painter.setPen(Qt.NoPen)
+            painter.drawRoundedRect(option.rect.adjusted(4, 2, -4, -2), 6, 6)
+
         text = index.data(Qt.DisplayRole)
-        text_color = self.accent if is_current else (QColor("white") if is_hovered else QColor("#AEAEB2"))
-        
+        text_color = accent if is_current else (QColor(Theme.TEXT_PRIMARY) if is_hovered else QColor(Theme.TEXT_SECONDARY))
+
         font = option.font
         font.setFamily("PT Root UI")
         font.setPointSize(13)
         font.setWeight(QFont.DemiBold if is_current else QFont.Normal)
         painter.setFont(font)
-        
+
         text_rect = option.rect.adjusted(14, 0, -30, 0)
         painter.setPen(text_color)
         text_rect = QStyle.visualRect(option.direction, option.rect, text_rect)
         align = QStyle.visualAlignment(option.direction, Qt.AlignLeading | Qt.AlignVCenter)
         painter.drawText(text_rect, align, text)
-        
-        # Checkmark for current item
+
         if is_current:
             icon_rect = QRect(option.rect.right() - 26, option.rect.center().y() - 6, 12, 12)
             icon_rect = QStyle.visualRect(option.direction, option.rect, icon_rect)
-            drawIcon(FluentIcon.COMPLETED, painter, icon_rect, fill=self.accent.name())
-            
+            drawIcon(FluentIcon.COMPLETED, painter, icon_rect, fill=accent.name())
+
         painter.restore()
 
     def sizeHint(self, option, index):
@@ -828,37 +845,81 @@ class MacComboBoxDelegate(QStyledItemDelegate):
         return QSize(option.rect.width(), 32)
 
 
+def _configure_combo_popup(combo: QComboBox) -> None:
+    """Keep combo popup containers frameless, transparent, and flush with the rounded view."""
+    combo.setStyle(QStyleFactory.create("Fusion"))
+    view = combo.view()
+    view.setFrameShape(QFrame.NoFrame)
+    vp = view.viewport()
+    vp.setAttribute(Qt.WA_TranslucentBackground)
+    vp.setAutoFillBackground(False)
+
+    container = view.parentWidget()
+    if container:
+        container.setObjectName("MacComboPopup")
+        container.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        container.setAttribute(Qt.WA_TranslucentBackground)
+        container.setAutoFillBackground(False)
+        if isinstance(container, QFrame):
+            container.setFrameShape(QFrame.NoFrame)
+        container.setStyleSheet("QFrame#MacComboPopup { background: transparent; border: none; padding: 0; margin: 0; }")
+
+    Theme.bind(view, lambda: f"""
+        QListView {{
+            background: {Theme.BG_ZINC};
+            border: 1px solid {Theme.BORDER_STRONG};
+            border-radius: 10px;
+            outline: 0;
+        }}
+        QListView::item {{
+            border-radius: 6px;
+            margin: 2px 4px;
+        }}
+        QListView::item:selected {{
+            background: transparent;
+        }}
+        QListView::item:hover {{
+            background: transparent;
+        }}
+    """)
+
+
+def _finalize_combo_popup(combo: QComboBox) -> None:
+    """Keep combo container spacers collapsed and backing transparent for smooth rounded corners."""
+    view = combo.view()
+    container = view.parentWidget()
+    if not container or container.width() <= 0 or container.height() <= 0:
+        return
+    container.clearMask()
+    container.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+    container.setAttribute(Qt.WA_TranslucentBackground)
+    container.setAutoFillBackground(False)
+    if isinstance(container, QFrame):
+        container.setFrameShape(QFrame.NoFrame)
+    container.setStyleSheet("QFrame#MacComboPopup { background: transparent; border: none; padding: 0; margin: 0; }")
+    lay = container.layout()
+    if lay:
+        for i in range(lay.count()):
+            sp = lay.itemAt(i).spacerItem()
+            if sp is not None:
+                sp.changeSize(0, 0)
+        lay.invalidate()
+        lay.activate()
+    if view.width() > 0 and view.height() > 0:
+        container.resize(view.width(), view.height())
+
+
 class MacComboBox(QComboBox):
-    """Premium macOS-style combo box replacing qfluentwidgets.ComboBox for consistent dropdowns."""
-    def __init__(self, parent=None, *, accent="#30D158"):
+    """Dual-mode combo box with custom themed popup menu."""
+    def __init__(self, parent=None, *, accent: str | None = None):
         super().__init__(parent)
         self.setFixedHeight(34)
         self.view().setItemDelegate(MacComboBoxDelegate(self, self.view(), accent=accent))
-        
-        # Force translucent background on the dropdown container to prevent square corners
-        container = self.view().parentWidget()
-        if container:
-            container.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-            container.setAttribute(Qt.WA_TranslucentBackground)
-        
-        self.view().setStyleSheet("""
-            QListView {
-                background: #2C2C2E;
-                border: 1px solid #3A3A3C;
-                border-radius: 8px;
-                outline: 0;
-            }
-            QListView::item {
-                border-radius: 4px;
-                margin: 2px 4px;
-            }
-            QListView::item:selected {
-                background: transparent;
-            }
-            QListView::item:hover {
-                background: transparent;
-            }
-        """)
+        _configure_combo_popup(self)
+
+    def showPopup(self):
+        super().showPopup()
+        _finalize_combo_popup(self)
 
     def setCurrentText(self, text: str):
         idx = self.findText(text)
@@ -868,37 +929,17 @@ class MacComboBox(QComboBox):
             super().setCurrentText(text)
 
 class MacEditableComboBox(QComboBox):
-    """Premium macOS-style editable combo box."""
+    """Dual-mode editable combo box."""
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setEditable(True)
         self.setFixedHeight(34)
         self.view().setItemDelegate(MacComboBoxDelegate(self, self.view()))
-        
-        # Force translucent background on the dropdown container to prevent square corners
-        container = self.view().parentWidget()
-        if container:
-            container.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-            container.setAttribute(Qt.WA_TranslucentBackground)
-        
-        self.view().setStyleSheet("""
-            QListView {
-                background: #2C2C2E;
-                border: 1px solid #3A3A3C;
-                border-radius: 8px;
-                outline: 0;
-            }
-            QListView::item {
-                border-radius: 4px;
-                margin: 2px 4px;
-            }
-            QListView::item:selected {
-                background: transparent;
-            }
-            QListView::item:hover {
-                background: transparent;
-            }
-        """)
+        _configure_combo_popup(self)
+
+    def showPopup(self):
+        super().showPopup()
+        _finalize_combo_popup(self)
 
     def setCurrentText(self, text: str):
         idx = self.findText(text)
@@ -920,15 +961,15 @@ class EmptyStateWidget(QWidget):
 
         icon_lbl = IconWidget(icon)
         icon_lbl.setFixedSize(48, 48)
-        icon_lbl.setStyleSheet("color: #3A3A3C; border: none;")
+        Theme.bind(icon_lbl, lambda: f"color: {Theme.TEXT_TERTIARY}; border: none;")
         layout.addWidget(icon_lbl, 0, Qt.AlignHCenter)
 
         title_lbl = QLabel(title)
-        title_lbl.setStyleSheet("color: #E5E5EA; font-family: 'PT Root UI', sans-serif; font-size: 16px; font-weight: 600; border: none;")
+        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 16px; font-weight: 600; border: none;")
         layout.addWidget(title_lbl, 0, Qt.AlignHCenter)
 
         desc_lbl = QLabel(description)
-        desc_lbl.setStyleSheet("color: #8E8E93; font-family: 'PT Root UI', sans-serif; font-size: 13px; border: none;")
+        Theme.bind(desc_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; border: none;")
         desc_lbl.setWordWrap(True)
         desc_lbl.setAlignment(Qt.AlignCenter)
         layout.addWidget(desc_lbl, 0, Qt.AlignHCenter)
@@ -939,22 +980,20 @@ class EmptyStateWidget(QWidget):
             btn = QPushButton(button_text)
             btn.setFixedHeight(36)
             btn.setCursor(Qt.PointingHandCursor)
-            
-            # Simple layout if no icon
+
             if not button_icon:
-                btn.setStyleSheet("""
-                    QPushButton { background: #30D158; color: #0D2012; border: none; border-radius: 8px; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 700; padding: 0 24px; }
-                    QPushButton:hover { background: #57DE76; }
+                Theme.bind(btn, lambda: f"""
+                    QPushButton {{ background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; border: none; border-radius: 8px; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 700; padding: 0 24px; }}
+                    QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; }}
                 """)
             else:
-                # With FluentIcon
-                btn.setStyleSheet("""
-                    QPushButton { background: #30D158; color: #0D2012; border: none; border-radius: 8px; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 700; padding: 0 16px 0 36px; text-align: left; }
-                    QPushButton:hover { background: #57DE76; }
+                Theme.bind(btn, lambda: f"""
+                    QPushButton {{ background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; border: none; border-radius: 8px; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 700; padding: 0 16px 0 36px; text-align: left; }}
+                    QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; }}
                 """)
                 btn_icon = IconWidget(button_icon, btn)
                 btn_icon.setFixedSize(16, 16)
-                btn_icon.setStyleSheet("color: #0D2012; border: none; background: transparent;")
+                Theme.bind(btn_icon, lambda: f"color: {Theme.ACCENT_INK}; border: none; background: transparent;")
                 btn_icon.move(12, 10)
                 btn.setFixedWidth(btn.fontMetrics().horizontalAdvances(button_text)[0] + 60)
 
@@ -988,21 +1027,21 @@ class ZugzwangDropdownItem(QWidget):
         self.label = QLabel(text)
         weight = "600" if is_selected else "400"
         if is_disabled:
-            color = "#636366"
+            color = Theme.TEXT_TERTIARY
         elif is_selected:
-            color = "#30D158"
+            color = Theme.ACCENT_ACTIVE_TEXT
         elif is_destructive:
-            color = "#FF453A"
+            color = Theme.DANGER_TEXT
         else:
-            color = "#AEAEB2"
+            color = Theme.TEXT_SECONDARY
         self.label.setStyleSheet(f"color: {color}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
         layout.addWidget(self.label)
-        
+
         layout.addStretch()
-        
+
         if description:
             self.desc_label = QLabel(description)
-            desc_color = "#636366" if not is_disabled else "#48484A"
+            desc_color = Theme.TEXT_TERTIARY if not is_disabled else Theme.BTN_DISABLED_TEXT
             self.desc_label.setStyleSheet(f"color: {desc_color}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 12px; background: transparent; border: none;")
             layout.addWidget(self.desc_label)
         else:
@@ -1011,7 +1050,7 @@ class ZugzwangDropdownItem(QWidget):
         if is_selected:
             check = IconWidget(FluentIcon.COMPLETED)
             check.setFixedSize(12, 12)
-            check.setStyleSheet("color: #30D158; background: transparent; border: none;")
+            check.setStyleSheet(f"color: {Theme.ACCENT_ACTIVE_TEXT}; background: transparent; border: none;")
             layout.addWidget(check)
 
         if not is_disabled:
@@ -1020,17 +1059,17 @@ class ZugzwangDropdownItem(QWidget):
 
     def _update_style(self, hovering: bool):
         if self.is_disabled:
-            self.label.setStyleSheet("color: #636366; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
+            self.label.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
             self.setStyleSheet("background: transparent; border: none; margin: 2px 4px;")
             return
         weight = "600" if self.is_selected else "400"
         if self.is_destructive:
-            text_color = "#FF6961" if hovering else "#FF453A"
+            text_color = Theme.DANGER if hovering else Theme.DANGER_TEXT
         else:
-            text_color = "white" if hovering else ("#30D158" if self.is_selected else "#AEAEB2")
+            text_color = Theme.TEXT_PRIMARY if hovering else (Theme.ACCENT_ACTIVE_TEXT if self.is_selected else Theme.TEXT_SECONDARY)
         self.label.setStyleSheet(f"color: {text_color}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
         if self.desc_label:
-            desc_color = "#AEAEB2" if hovering else "#636366"
+            desc_color = Theme.TEXT_SECONDARY if hovering else Theme.TEXT_TERTIARY
             self.desc_label.setStyleSheet(f"color: {desc_color}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 12px; background: transparent; border: none;")
         self.setStyleSheet("background: transparent; border: none; margin: 2px 4px;")
 
@@ -1056,30 +1095,31 @@ class ZugzwangDropdownMenu(QFrame):
     closed = Signal()
 
     def __init__(self, parent=None):
-        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint)
+        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        
+        self.setAutoFillBackground(False)
+
         self.container = QFrame(self)
-        self.container.setStyleSheet("""
-            QFrame {
-                background: #2C2C2E;
-                border: 1px solid #3A3A3C;
+        Theme.bind(self.container, lambda: f"""
+            QFrame {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 10px;
-            }
+            }}
         """)
-        
+
         self.main_layout = QVBoxLayout(self)
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setContentsMargins(6, 3, 6, 9)
         self.main_layout.addWidget(self.container)
-        
+
         self.content_layout = QVBoxLayout(self.container)
         self.content_layout.setContentsMargins(0, 6, 0, 6)
         self.content_layout.setSpacing(0)
-        
+
         shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(40)
-        shadow.setColor(QColor(0, 0, 0, 150))
-        shadow.setOffset(0, 12)
+        shadow.setBlurRadius(14)
+        shadow.setColor(QColor(0, 0, 0, 90 if Theme.is_dark() else 28))
+        shadow.setOffset(0, 3)
         self.container.setGraphicsEffect(shadow)
         
     def add_item(self, text: str, index: int = 0, is_selected: bool = False, description: str = "", is_disabled: bool = False, is_destructive: bool = False, callback = None):
@@ -1091,7 +1131,7 @@ class ZugzwangDropdownMenu(QFrame):
     def add_divider(self):
         line = QFrame()
         line.setFixedHeight(1)
-        line.setStyleSheet("background: #3A3A3C; margin: 4px 0;")
+        Theme.bind(line, lambda: f"background: {Theme.BORDER_LIGHT}; margin: 4px 0;")
         self.content_layout.addWidget(line)
 
     def _on_item_clicked(self, text: str, index: int):
@@ -1117,7 +1157,7 @@ class ZugzwangDropdown(QPushButton):
         self._items = []
         self._current_index = -1
         self._is_open = False
-        self._update_style()
+        Theme.bind(self, lambda: self._update_style())
 
     def addItems(self, items: list[str]):
         self._items.extend(items)
@@ -1150,11 +1190,11 @@ class ZugzwangDropdown(QPushButton):
 
     def _update_style(self):
         is_active = self._is_open
-        color = "#30D158" if is_active else "#FFFFFF"
-        border_color = "#30D158" if is_active else "#3A3A3C"
-        chevron_color = "#30D158" if is_active else "#8E8E93"
-        bg_col = "#2C2C2E" if is_active else "#1C1C1E"
-        
+        color = Theme.ACCENT_ACTIVE_TEXT if is_active else Theme.TEXT_PRIMARY
+        border_color = Theme.ACCENT_PRIMARY if is_active else Theme.BORDER_STRONG
+        chevron_color = Theme.ACCENT_ACTIVE_TEXT if is_active else Theme.TEXT_SECONDARY
+        bg_col = Theme.BG_SURFACE_2 if is_active else Theme.BG_INPUT
+        self.setIcon(FluentIcon.CHEVRON_DOWN_MED.icon(color=chevron_color))
         self.setStyleSheet(f"""
             QPushButton {{
                 background: {bg_col};
@@ -1170,12 +1210,9 @@ class ZugzwangDropdown(QPushButton):
                 spacing: 8px;
             }}
             QPushButton:hover {{
-                background: #2C2C2E;
+                background: {Theme.BG_SURFACE_2};
             }}
         """)
-        
-        chevron = FluentIcon.CHEVRON_DOWN_MED.icon(color=chevron_color)
-        self.setIcon(chevron)
         self.setIconSize(QSize(10, 10))
         self.setLayoutDirection(Qt.RightToLeft)
 
@@ -1311,7 +1348,7 @@ class ZugzwangDropdown(QPushButton):
         self._items = []
         self._current_index = -1
         self._is_open = False
-        self._update_style()
+        Theme.bind(self, lambda: self._update_style())
 
     def addItems(self, items: list[str]):
         self._items.extend(items)
@@ -1344,11 +1381,11 @@ class ZugzwangDropdown(QPushButton):
 
     def _update_style(self):
         is_active = self._is_open
-        color = "#30D158" if is_active else "#FFFFFF"
-        border_color = "#30D158" if is_active else "#3A3A3C"
-        chevron_color = "#30D158" if is_active else "#8E8E93"
-        bg_col = "#2C2C2E" if is_active else "#1C1C1E"
-        
+        color = Theme.ACCENT_ACTIVE_TEXT if is_active else Theme.TEXT_PRIMARY
+        border_color = Theme.ACCENT_PRIMARY if is_active else Theme.BORDER_STRONG
+        chevron_color = Theme.ACCENT_ACTIVE_TEXT if is_active else Theme.TEXT_SECONDARY
+        bg_col = Theme.BG_SURFACE_2 if is_active else Theme.BG_INPUT
+        self.setIcon(FluentIcon.CHEVRON_DOWN_MED.icon(color=chevron_color))
         self.setStyleSheet(f"""
             QPushButton {{
                 background: {bg_col};
@@ -1364,12 +1401,9 @@ class ZugzwangDropdown(QPushButton):
                 spacing: 8px;
             }}
             QPushButton:hover {{
-                background: #2C2C2E;
+                background: {Theme.BG_SURFACE_2};
             }}
         """)
-        
-        chevron = FluentIcon.CHEVRON_DOWN_MED.icon(color=chevron_color)
-        self.setIcon(chevron)
         self.setIconSize(QSize(10, 10))
         self.setLayoutDirection(Qt.RightToLeft)
 
@@ -1497,35 +1531,35 @@ from PySide6.QtWidgets import QMenu
 from PySide6.QtCore import Qt
 
 class GlassMenu(QMenu):
-    """A translucent, glassmorphism context menu matching the macOS aesthetic of the app."""
+    """A dual-mode context menu matching the app's Light & Dark palette."""
     def __init__(self, title="", parent=None):
         super().__init__(title, parent)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-        self.setStyleSheet("""
-            QMenu {
-                background: rgba(44, 44, 46, 0.90);
-                border: 1px solid rgba(255, 255, 255, 0.15);
+        Theme.bind(self, lambda: f"""
+            QMenu {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 10px;
                 padding: 5px;
-            }
-            QMenu::item {
+            }}
+            QMenu::item {{
                 background: transparent;
                 padding: 6px 12px;
                 border-radius: 6px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: 'PT Root UI';
                 font-size: 13px;
                 margin: 2px 4px;
-            }
-            QMenu::item:selected {
-                background: rgba(255, 255, 255, 0.1);
-            }
-            QMenu::separator {
+            }}
+            QMenu::item:selected {{
+                background: {Theme.BG_SURFACE_2};
+            }}
+            QMenu::separator {{
                 height: 1px;
-                background: rgba(255, 255, 255, 0.1);
+                background: {Theme.BORDER_LIGHT};
                 margin: 4px 10px;
-            }
+            }}
         """)
 
 from PySide6.QtWidgets import QWidget, QLabel, QVBoxLayout
@@ -1539,16 +1573,16 @@ class GlassToolTip(QWidget):
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.label = QLabel(self)
-        self.label.setStyleSheet("""
-            QLabel {
-                background: rgba(44, 44, 46, 0.90);
-                border: 1px solid rgba(255, 255, 255, 0.15);
+        Theme.bind(self.label, lambda: f"""
+            QLabel {{
+                background: {Theme.TOOLTIP_BG};
+                border: 1px solid {Theme.TOOLTIP_BORDER};
                 border-radius: 6px;
                 padding: 6px 12px;
-                color: #FFFFFF;
+                color: {Theme.TOOLTIP_TEXT};
                 font-family: 'PT Root UI', sans-serif;
                 font-size: 13px;
-            }
+            }}
         """)
         self.layout.addWidget(self.label)
 

@@ -28,6 +28,7 @@ from ..services import profile_service
 from ..services.profile_service import Profile
 from ..core.config import config_manager
 from ..core.events import event_bus, EventBus
+from .theme import Theme
 from ..core.i18n import tr, get_language
 from ..core.logger import get_logger
 
@@ -61,12 +62,12 @@ class ProfileNameDialog(QDialog):
 
         container = QFrame(self)
         container.setObjectName("ProfileDialogContainer")
-        container.setStyleSheet("""
-            QFrame#ProfileDialogContainer {
-                background: #1E1E22;
-                border: 0.5px solid #3A3A3C;
+        container.setStyleSheet(f"""
+            QFrame#ProfileDialogContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 12px;
-            }
+            }}
         """)
         root_layout.addWidget(container)
 
@@ -76,11 +77,11 @@ class ProfileNameDialog(QDialog):
 
         # Title
         title = QLabel(win_title)
-        title.setStyleSheet("color: #FFFFFF; font-family: system-ui, -apple-system, sans-serif; font-size: 15px; font-weight: 600; background: transparent;")
+        title.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 15px; font-weight: 600; background: transparent;")
         layout.addWidget(title)
 
         sub = QLabel(tr("profiles.dialog_sub", self._lang))
-        sub.setStyleSheet("color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; background: transparent;")
+        sub.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; background: transparent;")
         sub.setWordWrap(True)
         layout.addWidget(sub)
 
@@ -90,19 +91,19 @@ class ProfileNameDialog(QDialog):
         self.input.setPlaceholderText(tr("profiles.placeholder", self._lang))
         self.input.setText(initial_name)
         self.input.setFixedHeight(32)
-        self.input.setStyleSheet("""
-            QLineEdit {
-                background: #2C2C2E;
-                border: 0.5px solid #3A3A3C;
+        self.input.setStyleSheet(f"""
+            QLineEdit {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 7px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 13px;
                 padding: 0 10px;
-            }
-            QLineEdit:focus {
-                border: 1px solid #30D158;
-            }
+            }}
+            QLineEdit:focus {{
+                border: 1px solid {Theme.ACCENT_PRIMARY};
+            }}
         """)
         self.input.textChanged.connect(self._clear_error)
         self.input.returnPressed.connect(self._on_confirm)
@@ -110,7 +111,7 @@ class ProfileNameDialog(QDialog):
 
         # Input Beruf (Target profession / Ausbildungsberuf)
         beruf_lbl = QLabel(tr("profiles.target_job_label", self._lang))
-        beruf_lbl.setStyleSheet("color: #A1A1A6; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 500; background: transparent; margin-top: 4px;")
+        beruf_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 500; background: transparent; margin-top: 4px;")
         layout.addWidget(beruf_lbl)
 
         self.beruf_input = QLineEdit()
@@ -118,26 +119,26 @@ class ProfileNameDialog(QDialog):
         self.beruf_input.setPlaceholderText(tr("profiles.target_job_placeholder", self._lang))
         self.beruf_input.setText(initial_beruf)
         self.beruf_input.setFixedHeight(32)
-        self.beruf_input.setStyleSheet("""
-            QLineEdit {
-                background: #2C2C2E;
-                border: 0.5px solid #3A3A3C;
+        self.beruf_input.setStyleSheet(f"""
+            QLineEdit {{
+                background: {Theme.BG_INPUT};
+                border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 7px;
-                color: #FFFFFF;
+                color: {Theme.TEXT_PRIMARY};
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 13px;
                 padding: 0 10px;
-            }
-            QLineEdit:focus {
-                border: 1px solid #30D158;
-            }
+            }}
+            QLineEdit:focus {{
+                border: 1px solid {Theme.ACCENT_PRIMARY};
+            }}
         """)
         self.beruf_input.returnPressed.connect(self._on_confirm)
         layout.addWidget(self.beruf_input)
 
         # Error label
         self.error_lbl = QLabel("")
-        self.error_lbl.setStyleSheet("color: #FF453A; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; background: transparent;")
+        self.error_lbl.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; background: transparent;")
         self.error_lbl.setVisible(False)
         layout.addWidget(self.error_lbl)
 
@@ -149,20 +150,19 @@ class ProfileNameDialog(QDialog):
         self.btn_cancel = QPushButton(tr("dialog.cancel", self._lang))
         self.btn_cancel.setFixedSize(80, 30)
         self.btn_cancel.setCursor(Qt.PointingHandCursor)
-        self.btn_cancel.setStyleSheet("""
-            QPushButton {
-                background: #2C2C2E;
-                border: 0.5px solid #3A3A3C;
+        self.btn_cancel.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 7px;
-                color: #E5E5EA;
+                color: {Theme.BTN_SEC_TEXT};
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 500;
-            }
-            QPushButton:hover {
-                background: #3A3A3C;
-                color: #FFFFFF;
-            }
+            }}
+            QPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+            }}
         """)
         self.btn_cancel.clicked.connect(self.reject)
         btn_layout.addWidget(self.btn_cancel)
@@ -171,19 +171,19 @@ class ProfileNameDialog(QDialog):
         self.btn_confirm = QPushButton(confirm_label)
         self.btn_confirm.setFixedSize(80, 30)
         self.btn_confirm.setCursor(Qt.PointingHandCursor)
-        self.btn_confirm.setStyleSheet("""
-            QPushButton {
-                background: #30D158;
+        self.btn_confirm.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.ACCENT_PRIMARY};
                 border: none;
                 border-radius: 7px;
-                color: #0D2012;
+                color: {Theme.ACCENT_INK};
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 700;
-            }
-            QPushButton:hover {
-                background: #57DE76;
-            }
+            }}
+            QPushButton:hover {{
+                background: {Theme.ACCENT_HOVER};
+            }}
         """)
         self.btn_confirm.clicked.connect(self._on_confirm)
         btn_layout.addWidget(self.btn_confirm)
@@ -251,12 +251,12 @@ class ProfileDeleteDialog(QDialog):
 
         container = QFrame(self)
         container.setObjectName("DeleteContainer")
-        container.setStyleSheet("""
-            QFrame#DeleteContainer {
-                background: #1E1E22;
-                border: 0.5px solid #3A3A3C;
+        container.setStyleSheet(f"""
+            QFrame#DeleteContainer {{
+                background: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 12px;
-            }
+            }}
         """)
         root_layout.addWidget(container)
 
@@ -266,11 +266,11 @@ class ProfileDeleteDialog(QDialog):
 
         del_title = tr("profiles.delete_confirm", self._lang).replace("{name}", profile_name)
         title = QLabel(del_title)
-        title.setStyleSheet("color: #FFFFFF; font-family: system-ui, -apple-system, sans-serif; font-size: 15px; font-weight: 600; background: transparent;")
+        title.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 15px; font-weight: 600; background: transparent;")
         layout.addWidget(title)
 
         body = QLabel(tr("profiles.delete_warning", self._lang))
-        body.setStyleSheet("color: #8E8E93; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; line-height: 1.4; background: transparent;")
+        body.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; line-height: 1.4; background: transparent;")
         body.setWordWrap(True)
         layout.addWidget(body)
 
@@ -283,20 +283,19 @@ class ProfileDeleteDialog(QDialog):
         btn_cancel = QPushButton(tr("dialog.cancel", self._lang))
         btn_cancel.setFixedSize(80, 30)
         btn_cancel.setCursor(Qt.PointingHandCursor)
-        btn_cancel.setStyleSheet("""
-            QPushButton {
-                background: #2C2C2E;
-                border: 0.5px solid #3A3A3C;
+        btn_cancel.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.BTN_SEC_BG};
+                border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 7px;
-                color: #E5E5EA;
+                color: {Theme.BTN_SEC_TEXT};
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 500;
-            }
-            QPushButton:hover {
-                background: #3A3A3C;
-                color: #FFFFFF;
-            }
+            }}
+            QPushButton:hover {{
+                background: {Theme.BTN_SEC_HOVER};
+            }}
         """)
         btn_cancel.clicked.connect(self.reject)
         btn_layout.addWidget(btn_cancel)
@@ -304,19 +303,19 @@ class ProfileDeleteDialog(QDialog):
         btn_delete = QPushButton(tr("profiles.btn_delete", self._lang))
         btn_delete.setFixedSize(80, 30)
         btn_delete.setCursor(Qt.PointingHandCursor)
-        btn_delete.setStyleSheet("""
-            QPushButton {
-                background: #FF453A;
+        btn_delete.setStyleSheet(f"""
+            QPushButton {{
+                background: {Theme.DANGER};
                 border: none;
                 border-radius: 7px;
                 color: #FFFFFF;
                 font-family: system-ui, -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 600;
-            }
-            QPushButton:hover {
-                background: #D70015;
-            }
+            }}
+            QPushButton:hover {{
+                background: {Theme.DANGER_HOVER};
+            }}
         """)
         btn_delete.clicked.connect(self.accept)
         btn_layout.addWidget(btn_delete)
@@ -351,44 +350,44 @@ class ProfilePill(QPushButton):
         self.setCursor(Qt.PointingHandCursor)
         self.setFixedHeight(26)
 
-        self._apply_style()
+        Theme.bind(self, lambda: self._apply_style())
         self.clicked.connect(lambda: self.profile_clicked.emit(self.profile.id))
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._show_context_menu)
 
     def _apply_style(self):
         if self.is_active:
-            self.setStyleSheet("""
-                QPushButton {
-                    background-color: #30D158;
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {Theme.ACCENT_PRIMARY};
                     border: none;
                     border-radius: 6px;
-                    color: #0D2012;
+                    color: {Theme.ACCENT_INK};
                     font-family: system-ui, -apple-system, sans-serif;
                     font-size: 12px;
                     font-weight: 700;
                     padding: 0 12px;
-                }
-                QPushButton:hover {
-                    background-color: #57DE76;
-                }
+                }}
+                QPushButton:hover {{
+                    background-color: {Theme.ACCENT_HOVER};
+                }}
             """)
         else:
-            self.setStyleSheet("""
-                QPushButton {
+            self.setStyleSheet(f"""
+                QPushButton {{
                     background-color: transparent;
                     border: none;
                     border-radius: 6px;
-                    color: #AEAEB2;
+                    color: {Theme.TEXT_SECONDARY};
                     font-family: system-ui, -apple-system, sans-serif;
                     font-size: 12px;
                     font-weight: 500;
                     padding: 0 12px;
-                }
-                QPushButton:hover {
-                    background-color: rgba(255, 255, 255, 0.08);
-                    color: #FFFFFF;
-                }
+                }}
+                QPushButton:hover {{
+                    background-color: {Theme.BG_SURFACE_2};
+                    color: {Theme.TEXT_PRIMARY};
+                }}
             """)
 
     def _show_context_menu(self, pos: QPoint):
@@ -428,26 +427,27 @@ class ProfileAddButton(QPushButton):
         lang = getattr(parent, "_language", None) or get_language(getattr(getattr(config_manager, "settings", None), "app_language", None))
         self.setToolTip(tr("profiles.tooltip_add", lang))
 
-        self._icon_normal = _create_add_icon("#D1D1D6")
-        self._icon_hover = _create_add_icon("#30D158")
-
-        self.setIcon(self._icon_normal)
+        def _style_add():
+            self._icon_normal = _create_add_icon(Theme.TEXT_SECONDARY)
+            self._icon_hover = _create_add_icon(Theme.ACCENT_PRIMARY)
+            self.setIcon(self._icon_normal)
+            return f"""
+                QPushButton#ProfileAddBtn {{
+                    background: transparent;
+                    border: none;
+                    border-radius: 6px;
+                    padding: 0px;
+                    margin: 0px;
+                }}
+                QPushButton#ProfileAddBtn:hover {{
+                    background: {Theme.BG_SURFACE_2};
+                }}
+                QPushButton#ProfileAddBtn:pressed {{
+                    background: {Theme.BG_HOVER};
+                }}
+            """
         self.setIconSize(QSize(13, 13))
-        self.setStyleSheet("""
-            QPushButton#ProfileAddBtn {
-                background: transparent;
-                border: none;
-                border-radius: 6px;
-                padding: 0px;
-                margin: 0px;
-            }
-            QPushButton#ProfileAddBtn:hover {
-                background: rgba(255, 255, 255, 0.12);
-            }
-            QPushButton#ProfileAddBtn:pressed {
-                background: rgba(255, 255, 255, 0.06);
-            }
-        """)
+        Theme.bind(self, _style_add)
 
     def enterEvent(self, event):
         self.setIcon(self._icon_hover)
@@ -467,12 +467,12 @@ class ProfileBar(QFrame):
         super().__init__(parent)
         self.setFixedHeight(40)
         self.setObjectName("ProfileBarRoot")
-        self.setStyleSheet("""
-            QFrame#ProfileBarRoot {
-                background-color: #1C1C1E;
-                border: 1px solid #2C2C2E;
+        Theme.bind(self, lambda: f"""
+            QFrame#ProfileBarRoot {{
+                background-color: {Theme.BG_ZINC};
+                border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 12px;
-            }
+            }}
         """)
 
         main_layout = QHBoxLayout(self)
@@ -487,25 +487,25 @@ class ProfileBar(QFrame):
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.scroll_area.setFrameShape(QFrame.NoFrame)
         self.scroll_area.setAlignment(Qt.AlignCenter)
-        self.scroll_area.setStyleSheet("""
-            QScrollArea {
+        Theme.bind(self.scroll_area, lambda: f"""
+            QScrollArea {{
                 background: transparent;
                 border: none;
-            }
-            QScrollBar:horizontal {
+            }}
+            QScrollBar:horizontal {{
                 height: 3px;
                 background: transparent;
                 margin: 0;
-            }
-            QScrollBar::handle:horizontal {
-                background: #3A3A3C;
+            }}
+            QScrollBar::handle:horizontal {{
+                background: {Theme.SCROLLBAR_HANDLE};
                 border-radius: 1px;
                 min-width: 20px;
-            }
-            QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+            }}
+            QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
                 width: 0;
                 background: transparent;
-            }
+            }}
         """)
 
         # Centered wrapper widget
@@ -571,7 +571,7 @@ class ProfileBar(QFrame):
         # Subtle separator before [+]
         sep = QFrame()
         sep.setFixedSize(1, 14)
-        sep.setStyleSheet("background: #3A3A3C; border: none;")
+        Theme.bind(sep, lambda: f"background: {Theme.BORDER_LIGHT}; border: none;")
         self.track_layout.addWidget(sep)
 
         # Add '+' button inside the track

@@ -429,7 +429,7 @@ class AppSettings:
     last_search_social_profiles: bool = False
 
     # UI
-    theme: str = "dark"
+    theme: str = "light"
     results_per_page: int = 50
     app_language: str = "en"
     column_visibility: str = ""       # JSON: ResultsPage column visibility

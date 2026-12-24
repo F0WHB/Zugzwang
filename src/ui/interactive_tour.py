@@ -349,8 +349,8 @@ class InteractiveTourOverlay(QWidget):
         self._bubble.setStyleSheet(
             f"""
             QFrame#TourBubble {{
-                background: {Theme.BG_OBSIDIAN};
-                border: 2px solid #30D158;
+                background: {Theme.BG_ZINC};
+                border: 2px solid {Theme.ACCENT_PRIMARY};
                 border-radius: 16px;
             }}
             """
@@ -371,7 +371,7 @@ class InteractiveTourOverlay(QWidget):
         top.setSpacing(8)
         self._step_lbl = QLabel()
         self._step_lbl.setStyleSheet(
-            "color: #30D158; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; background: transparent; border: none;"
+            f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; background: transparent; border: none;"
         )
         top.addWidget(self._step_lbl)
 
@@ -388,16 +388,16 @@ class InteractiveTourOverlay(QWidget):
         self._skip_btn = QPushButton(self._chrome["skip"])
         self._skip_btn.setCursor(Qt.PointingHandCursor)
         self._skip_btn.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background: transparent;
-                color: #9A9AA0;
+                color: {Theme.TEXT_SECONDARY};
                 border: none;
                 padding: 2px 6px;
                 font-size: 11px;
                 font-weight: 600;
-            }
-            QPushButton:hover { color: #FFFFFF; }
+            }}
+            QPushButton:hover {{ color: {Theme.TEXT_PRIMARY}; }}
             """
         )
         self._skip_btn.clicked.connect(self.stop_tour)
@@ -408,7 +408,7 @@ class InteractiveTourOverlay(QWidget):
         self._title_lbl.setWordWrap(True)
         self._title_lbl.setFixedWidth(404)
         self._title_lbl.setStyleSheet(
-            "color: #FFFFFF; font-size: 18px; font-weight: 700; background: transparent; border: none;"
+            f"color: {Theme.TEXT_PRIMARY}; font-size: 18px; font-weight: 700; background: transparent; border: none;"
         )
         lay.addWidget(self._title_lbl)
 
@@ -416,7 +416,7 @@ class InteractiveTourOverlay(QWidget):
         self._body_lbl.setWordWrap(True)
         self._body_lbl.setFixedWidth(404)
         self._body_lbl.setStyleSheet(
-            "color: #F2F2F7; font-size: 13.5px; background: transparent; border: none;"
+            f"color: {Theme.TEXT_SECONDARY}; font-size: 13.5px; background: transparent; border: none;"
         )
         lay.addWidget(self._body_lbl)
 
@@ -424,17 +424,17 @@ class InteractiveTourOverlay(QWidget):
         self._try_btn.setFixedHeight(30)
         self._try_btn.setCursor(Qt.PointingHandCursor)
         self._try_btn.setStyleSheet(
-            """
-            QPushButton {
-                background: rgba(48, 209, 88, 0.14);
-                color: #57DE76;
-                border: 1px solid rgba(48, 209, 88, 0.45);
+            f"""
+            QPushButton {{
+                background: {Theme.ACCENT_SOFT};
+                color: {Theme.ACCENT_ACTIVE_TEXT};
+                border: 1px solid {Theme.ACCENT_BORDER};
                 border-radius: 8px;
                 padding: 0 12px;
                 font-size: 11px;
                 font-weight: 700;
-            }
-            QPushButton:hover { background: rgba(48, 209, 88, 0.24); }
+            }}
+            QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border-color: {Theme.ACCENT_PRIMARY}; }}
             """
         )
         self._try_btn.clicked.connect(self._fill_sample)
@@ -443,7 +443,7 @@ class InteractiveTourOverlay(QWidget):
         self._hint_lbl = QLabel()
         self._hint_lbl.setWordWrap(True)
         self._hint_lbl.setStyleSheet(
-            "color: #57DE76; font-size: 12px; font-weight: 600; background: transparent; border: none;"
+            f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-size: 12px; font-weight: 600; background: transparent; border: none;"
         )
         lay.addWidget(self._hint_lbl)
 
@@ -552,11 +552,11 @@ class InteractiveTourOverlay(QWidget):
         self._step_lbl.setText(self._chrome["step_of"].format(n=idx + 1, total=len(self._steps)))
         for d_idx, dot in enumerate(self._dots):
             if d_idx == idx:
-                dot.setStyleSheet("background: #30D158; border-radius: 2px;")
+                dot.setStyleSheet(f"background: {Theme.ACCENT_PRIMARY}; border-radius: 2px;")
             elif d_idx < idx:
-                dot.setStyleSheet("background: rgba(48, 209, 88, 0.45); border-radius: 2px;")
+                dot.setStyleSheet(f"background: {Theme.ACCENT_BORDER}; border-radius: 2px;")
             else:
-                dot.setStyleSheet("background: #3A3A3C; border-radius: 2px;")
+                dot.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border-radius: 2px;")
 
         self._title_lbl.setText(step.title)
         self._body_lbl.setText(step.body)
@@ -595,7 +595,7 @@ class InteractiveTourOverlay(QWidget):
         )
 
         # Punch out the inner spotlight hole so clicks pass straight through while
-        # keeping the glowing #30D158 border inside the painted overlay region.
+        # keeping the glowing Cobalt highlight border inside the painted overlay region.
         full = QRegion(self.rect())
         inner_hole = self._hole_rect.adjusted(3, 3, -3, -3)
         hole = QRegion(inner_hole if inner_hole.isValid() else self._hole_rect)
@@ -656,18 +656,21 @@ class InteractiveTourOverlay(QWidget):
             painter.fillPath(path, QColor(0, 0, 0, 182))
 
             if not self._hole_rect.isEmpty():
-                glow_alpha = 115 if self._pulse_on else 55
-                painter.setPen(QPen(QColor(48, 209, 88, glow_alpha), 6))
+                glow_color = QColor(Theme.ACCENT_PRIMARY)
+                glow_color.setAlpha(115 if self._pulse_on else 55)
+                painter.setPen(QPen(glow_color, 6))
                 painter.drawRoundedRect(self._hole_rect.adjusted(-3, -3, 3, 3), 13, 13)
 
-                border_clr = QColor("#57DE76" if self._pulse_on else "#30D158")
+                border_clr = QColor(Theme.ACCENT_HOVER if self._pulse_on else Theme.ACCENT_PRIMARY)
                 painter.setPen(QPen(border_clr, 3))
                 painter.drawRoundedRect(self._hole_rect.adjusted(-1, -1, 1, 1), 11, 11)
 
                 if self._bubble.isVisible():
                     b_center = self._bubble.geometry().center()
                     h_center = self._hole_rect.center()
-                    painter.setPen(QPen(QColor(48, 209, 88, 170), 2, Qt.DashLine))
+                    line_clr = QColor(Theme.ACCENT_PRIMARY)
+                    line_clr.setAlpha(170)
+                    painter.setPen(QPen(line_clr, 2, Qt.DashLine))
                     painter.drawLine(b_center, h_center)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
