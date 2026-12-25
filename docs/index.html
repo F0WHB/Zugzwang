@@ -22,7 +22,7 @@
 
   <meta name="theme-color" content="#F6F8FC" />
 
-  <link rel="stylesheet" href="styles.css?v=1.7.1" />
+  <link rel="stylesheet" href="styles.css?v=1.7.2" />
   <link rel="icon" href="images/logo-mark.png" type="image/png" />
 </head>
 <body>
@@ -41,7 +41,11 @@
           <a href="#how-it-works">How it works</a>
           <a href="#screenshots">Features</a>
           <a href="#simulator">Live Letter Demo</a>
-          <a href="https://zugzwang-8c9y.onrender.com" target="_blank" rel="noopener">Web App</a>
+          <a href="https://zugzwang-8c9y.onrender.com" target="_blank" rel="noopener" class="nav-webapp-link">
+            <span class="live-dot" aria-hidden="true"></span>
+            Web App
+            <span class="nav-live-pill">LIVE</span>
+          </a>
           <a href="#faq">FAQ</a>
           <a href="https://github.com/F0WHB/Zugzwang" target="_blank" rel="noopener" class="nav-github-link" aria-label="GitHub Repository">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -83,13 +87,15 @@
           </svg>
           Download Free App
         </a>
-        <a class="btn-ghost" href="https://zugzwang-8c9y.onrender.com" target="_blank" rel="noopener">
+        <a class="btn-webapp" href="https://zugzwang-8c9y.onrender.com" target="_blank" rel="noopener">
+          <span class="live-dot" aria-hidden="true"></span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
             <line x1="2" y1="12" x2="22" y2="12"></line>
             <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
           </svg>
-          Open Web App
+          Launch Web App
+          <span class="btn-live-badge">NO INSTALL</span>
         </a>
         <a class="btn-ghost" href="#how-it-works">
           See How It Works
@@ -804,22 +810,27 @@
         </div>
       </div>
 
-      <!-- Hosted Web Companion Banner -->
+      <!-- Hosted Web Companion Spotlight Card -->
       <div class="web-companion-card apple-reveal" id="web-companion">
+        <div class="web-companion-glow" aria-hidden="true"></div>
         <div class="web-companion-info">
           <div class="web-companion-badges">
-            <span class="download-spec-pill version-pill-live">Live Web App</span>
-            <span class="download-spec-pill">Browser &amp; Mobile</span>
-            <span class="download-spec-pill">Zero Install</span>
+            <span class="web-live-pill">
+              <span class="live-dot" aria-hidden="true"></span>
+              Live in Browser &amp; Mobile
+            </span>
+            <span class="web-meta-pill">Zero Install</span>
+            <span class="web-meta-pill">iOS &bull; Android &bull; Mac &bull; PC</span>
           </div>
-          <h3>Prefer running ZUGZWANG straight in your browser or phone?</h3>
-          <p>Launch the hosted ZUGZWANG Web workspace on Render to search German portals, review leads, build DIN 5008 cover letters, and send applications without installing anything.</p>
+          <h3>Run ZUGZWANG Instantly Online &mdash; No Download Needed</h3>
+          <p>Open the hosted ZUGZWANG Web workspace on Render straight from your phone or browser to search German portals, manage recruiter contacts, build DIN 5008 cover letters, and send applications anywhere.</p>
         </div>
         <div class="web-companion-cta">
-          <a class="btn-primary" href="https://zugzwang-8c9y.onrender.com" target="_blank" rel="noopener">
-            Open Web App &rarr;
+          <a class="btn-webapp-spotlight" href="https://zugzwang-8c9y.onrender.com" target="_blank" rel="noopener">
+            <span class="live-dot" aria-hidden="true"></span>
+            Launch Web App &rarr;
           </a>
-          <span class="download-note" style="text-align: right;">Free &bull; Works on iOS, Android, Mac &amp; PC</span>
+          <span class="web-companion-note">Hosted live at <strong>zugzwang-8c9y.onrender.com</strong> &bull; 100% Free</span>
         </div>
       </div>
     </section>
@@ -991,6 +1002,10 @@
 
   <!-- Floating Apple Quick Actions Dock Pill (Fixed on Scroll) -->
   <aside id="floating-bar" class="floating-bar hidden" aria-label="Quick Actions">
+    <a href="https://zugzwang-8c9y.onrender.com" target="_blank" rel="noopener" class="floating-btn-webapp">
+      <span class="live-dot" aria-hidden="true"></span>
+      Web App
+    </a>
     <a href="#downloads" class="floating-btn-download">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
       Download Free
