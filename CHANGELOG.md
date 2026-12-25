@@ -2,6 +2,23 @@
 
 All notable changes and technical release notes for ZUGZWANG are documented in this file.
 
+## 1.7.0
+
+### Cobalt Blue Design System, Light Mode Default & Single-Scroll Settings
+- **Dual Light & Dark Cobalt Blue Workspace** — Crisp white/slate light theme default (`#F6F8FC`) and deep navy dark mode (`#101828`), with instant theme switching, neutral slate toggles, flat borderless dropdown popups, and translucent Light/Dark tooltips (`GlassToolTip`).
+- **Redesigned Single-Scroll Settings Page** — Sticky anchor navigator, 8/4 desktop grid with a read-only workspace/license status rail, conditional sticky bottom Save bar, and clear semantic cards (`Ready` / `Updates` / `Cache` / `Danger Zone`).
+- **Search Step 2 Quick-Start Bar** — Full-width `RECENT` / `QUICK START` chip strip balancing `SUCHKRITERIEN` evenly with `SUCHOPTIONEN` when Offer Type is hidden.
+
+### Web Companion Onboarding & Bewerbung Features
+- **Guided First-Time Onboarding & Empty States** — Added `"Start your first application"` progress card on Home, `"Build your company list"` empty state in Companies, and clean A4 Cover Letter preview states (Empty / Loading / Error / Ready).
+- **Batch Application & Targeting Upgrades** — Added DIN 5008 batch dossier `.zip` export, multi-row manual company entry sheet, `Jobsuche (BA)` freshness filter (`1` / `7` / `30` days), Excel (`.xlsx`) skip-list upload, HTML `B`/`I`/`U` email formatting buttons, and live sent-history search.
+
+### Deduplication, Localization & Stability
+- **Zero-Duplicate Scraper & Database Pipeline** — Canonical Google Maps Place CID deduplication (independent of viewport coordinates/zoom), unified `LeadDeduplicator` across all 6 scrapers (`Maps`, `Jobsuche`, `Ausbildung.de`, `Aubi-Plus`, `Azubiyo`, `Das Örtliche`), automatic SQLite compaction, and cross-source `ResultsTableModel` merging.
+- **Send Dimensions & Arabic Polish** — Generalized `40:60` Send layout across `EN`/`DE`/`FR`/`AR`, fixed Arabic RTL/LTR truncation and spacing, and standardized semantic license/update cards.
+
+---
+
 ## 1.6.0
 
 ### Interactive New-User Onboarding & Template Guidance
@@ -222,4 +239,4 @@ All notable changes and technical release notes for ZUGZWANG are documented in t
 - **Telemetry Noise Reduction** — Aggressively filtered low-level PyPDF warning noise ('Ignoring wrong pointing object') and internal startup traces from user activity streams.
 - **Startup Resource Optimization** — Reduced startup and dashboard refresh pressure to improve Google Maps launch responsiveness and avoid false temporary freeze behavior.
 
-<!-- 1.6.0 -->
+<!-- 1.7.0 -->

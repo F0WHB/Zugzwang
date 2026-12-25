@@ -3,7 +3,7 @@
 ;   iscc installer.iss
 
 #define AppName "ZUGZWANG"
-#define AppVersion "1.6.0"
+#define AppVersion "1.7.0"
 #define AppPublisher "ZUGZWANG"
 #define AppExeName "ZUGZWANG.exe"
 #define AppId "{{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}"
@@ -41,11 +41,11 @@ ChangesEnvironment=no
 CloseApplications=yes
 CloseApplicationsFilter=ZUGZWANG.exe
 RestartApplications=no
-VersionInfoVersion=1.6.0.0
+VersionInfoVersion=1.7.0.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppName} Installer
 VersionInfoProductName={#AppName}
-VersionInfoProductVersion=1.6.0.0
+VersionInfoProductVersion=1.7.0.0
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

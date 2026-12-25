@@ -1023,7 +1023,7 @@
     const data = await api("/api/state");
     state.app = data.app;
     state.authRequired = Boolean(data.auth_required);
-    $("versionBadge").textContent = `v${data.app?.version || "1.6.0"}`;
+    $("versionBadge").textContent = `v${data.app?.version || "1.7.0"}`;
     $("logoutBtn").classList.toggle("hidden", !state.authRequired);
     const leadsCount = Number(data.leads_count || 0);
     state.totalLeads = leadsCount;

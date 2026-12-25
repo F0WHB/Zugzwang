@@ -1,14 +1,42 @@
 # ZUGZWANG Changelog Definitions
 # Contains version history and changes for the "What's New" dialog.
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.7.0"
 
 CHANGELOG = [
     {
-        "version": "1.6.0",
-        "date": "December 18, 2026",
+        "version": "1.7.0",
+        "date": "December 25, 2026",
         "label": "LATEST",
         "label_color": "#30D158",
+        "changes": [
+            {
+                "type": "new",
+                "text": "Cobalt Blue Light & Dark Design System — Crisp European career-workspace palette (#F6F8FC light default / #101828 dark) with instant theme switching, neutral slate toggles, translucent rounded tooltips, and clean flat dropdown popups."
+            },
+            {
+                "type": "new",
+                "text": "Redesigned Single-Scroll Settings & Search Quick-Start — Sticky anchor navigation, 8/4 system status rail, conditional sticky save bar, plus a full-width Recent / Quick-Start chip bar in Search."
+            },
+            {
+                "type": "new",
+                "text": "Web Companion Onboarding & Bewerbung Tools — Added guided New-User Dashboard & empty states, batch PDF pack (.zip) export, multi-row manual company entry, Jobsuche freshness filter (1/7/30 days), Excel skip-list upload, and HTML B/I/U email toolbar."
+            },
+            {
+                "type": "improved",
+                "text": "Send Workspace & Arabic Layout Consistency — Unified 40:60 Send columns across EN/DE/FR/AR, fixed Arabic RTL/LTR clipping and letter-spacing, and matched semantic status card styling across themes."
+            },
+            {
+                "type": "fixed",
+                "text": "Zero-Duplicate Scraper & Database Pipeline — Canonical Google Maps CID identity (ignoring viewport coordinates), normalized company/email deduplication across all 6 scrapers, automatic SQLite compaction, and cross-source Results table merging."
+            },
+        ]
+    },
+    {
+        "version": "1.6.0",
+        "date": "December 18, 2026",
+        "label": None,
+        "label_color": None,
         "changes": [
             {
                 "type": "new",
@@ -1052,10 +1080,44 @@ CHANGELOG = [
 
 CHANGELOG_AR = [
     {
-        "version": "1.6.0",
-        "date": "18 ديسمبر 2026",
+        "version": "1.7.0",
+        "date": "25 ديسمبر 2026",
         "label": "الأحدث",
         "label_color": "#30D158",
+        "type_labels": {
+            "new": "جديد",
+            "improved": "مُحسَّن",
+            "fixed": "مُصلَّح",
+            "removed": "مُزال"
+        },
+        "changes": [
+            {
+                "type": "new",
+                "text": "تصميم Cobalt Blue للوضع الفاتح والداكن — مظهر احترافي هادئ (#F6F8FC افتراضياً و#101828 داكن) مع تبديل فوري للمظهر، وتلميحات شفافة مستديرة، وقوائم منسدلة نظيفة بدون حواف خارجية."
+            },
+            {
+                "type": "new",
+                "text": "صفحة إعدادات مُعاد تنظيمها وشريط البحث السريع — تنقل ثابت بين الأقسام، وبطاقة حالة النظام الجانبية، وشريط حفظ يظهر عند التعديل فقط، مع شريط أزرار البحث السريع."
+            },
+            {
+                "type": "new",
+                "text": "تطوير تطبيق الويب وأدوات التقديم — شاشة ترحيب للمستخدمين الجدد، وتصدير حزمة ملفات PDF بصيغة ZIP، وإضافة شركات متعددة دفعة واحدة، وفلتر حداثة إعلانات Jobsuche، واستيراد قوائم الاستبعاد من Excel."
+            },
+            {
+                "type": "improved",
+                "text": "توحيد أبعاد صفحة الإرسال وإصلاحات الواجهة العربية — تعميم أبعاد 40:60 لجميع اللغات، وإصلاح قص النصوص واتجاه العرض في العربية وتوحيد بطاقات التحديث والترخيص."
+            },
+            {
+                "type": "fixed",
+                "text": "إزالة التكرارات عبر جميع المستخرجات وقاعدة البيانات — توحيد معرفات خرائط جوجل ومنع تكرار الشركات والإيميلات عبر جميع المستخرجات الستة مع ضغط تلقائي لقاعدة البيانات."
+            },
+        ]
+    },
+    {
+        "version": "1.6.0",
+        "date": "18 ديسمبر 2026",
+        "label": None,
+        "label_color": None,
         "type_labels": {
             "new": "جديد",
             "improved": "مُحسَّن",
