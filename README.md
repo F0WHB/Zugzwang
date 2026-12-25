@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="https://github.com/whbexc/Zugzwang">
-    <img src="src/ui/assets/logo-mark.png" alt="ZUGZWANG Logo" width="125" style="border-radius: 26px; box-shadow: 0 8px 30px rgba(0,0,0,0.35);">
+  <a href="https://github.com/F0WHB/Zugzwang">
+    <img src="src/ui/assets/logo-mark.png" alt="ZUGZWANG Logo" width="120" style="border-radius: 24px; border: 1px solid #E4E7EC;">
   </a>
 </p>
 
@@ -13,16 +13,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/whbexc"><img alt="Crafted by WAHB" src="https://img.shields.io/badge/crafted%20by-WAHB-FF2D55?style=for-the-badge&logo=github&logoColor=white"></a>
-  <a href="https://github.com/whbexc/Zugzwang/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.7.0-2F6FED?style=for-the-badge&logo=github&logoColor=white"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-0A84FF?style=for-the-badge">
-  <img alt="Python" src="https://img.shields.io/badge/python-3.11+-5AC8FA?style=for-the-badge&logo=python&logoColor=white">
-  <img alt="UI" src="https://img.shields.io/badge/UI-PySide6%20%7C%20Fluent-BF5AF2?style=for-the-badge&logo=qt&logoColor=white">
-  <img alt="Automation" src="https://img.shields.io/badge/automation-Playwright-FF9F0A?style=for-the-badge&logo=googlechrome&logoColor=white">
+  <a href="https://github.com/F0WHB"><img alt="Crafted by WAHB" src="https://img.shields.io/badge/crafted%20by-WAHB-172033?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://github.com/F0WHB/Zugzwang/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.7.0-2F6FED?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://f0whb.github.io/Zugzwang/"><img alt="Website" src="https://img.shields.io/badge/website-live-16806A?style=for-the-badge"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-2458C6?style=for-the-badge">
+  <img alt="Python" src="https://img.shields.io/badge/python-3.11+-2F6FED?style=for-the-badge&logo=python&logoColor=white">
+  <img alt="UI" src="https://img.shields.io/badge/UI-PySide6%20%7C%20Cobalt%20Blue-172033?style=for-the-badge&logo=qt&logoColor=white">
+  <img alt="Automation" src="https://img.shields.io/badge/automation-Playwright-2F6FED?style=for-the-badge&logo=googlechrome&logoColor=white">
 </p>
 
 <p align="center">
-  <a href="https://github.com/whbexc/Zugzwang/releases/latest"><b>📥 Download Pre-built v1.7.0</b></a> &nbsp;&bull;&nbsp;
+  <a href="https://f0whb.github.io/Zugzwang/"><b>🌐 Showcase Website</b></a> &nbsp;&bull;&nbsp;
+  <a href="https://github.com/F0WHB/Zugzwang/releases/latest"><b>📥 Download Pre-built v1.7.0</b></a> &nbsp;&bull;&nbsp;
   <a href="#quick-start"><b>⚡ Quick Start</b></a> &nbsp;&bull;&nbsp;
   <a href="#email--smtp-configuration"><b>📧 Email Setup</b></a> &nbsp;&bull;&nbsp;
   <a href="#the-mission"><b>✊ The Mission</b></a> &nbsp;&bull;&nbsp;
@@ -181,45 +183,45 @@ ZUGZWANG keeps that loop in one app instead of splitting it across separate scra
 
 ### Dashboard
 <p align="center">
-  <img src="screenshot_dashboard_clean.png" alt="Dashboard" width="820" style="border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);">
+  <img src="screenshot_dashboard_clean.png" alt="Dashboard" width="820" style="border-radius: 10px; border: 1px solid #E4E7EC;">
 </p>
-<p align="center"><i>📊 <b>Central Dashboard:</b> Displays overall campaign progress, recent jobs, and active worker status so you can monitor your entire pipeline at a glance.</i></p>
+<p align="center"><i>📊 <b>Central Dashboard:</b> Displays live KPI cards (leads, indexed sites, email coverage, active jobs), recent campaigns, and activity status in the Cobalt Blue workspace.</i></p>
 
 ### Search & Extract
 <p align="center">
-  <img src="screenshot_search_clean.png" alt="Search Interface" width="820" style="border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);">
+  <img src="screenshot_search_clean.png" alt="Search Interface" width="820" style="border-radius: 10px; border: 1px solid #E4E7EC;">
 </p>
-<p align="center"><i>🎯 <b>Multi-Portal Search:</b> Configure multi-source filters by job role, city, and catchment radius to harvest relevant leads automatically.</i></p>
+<p align="center"><i>🎯 <b>Multi-Portal Search:</b> Configure 6 German sources with role/city/radius filters, quick-start preset chips, and interactive 10,250-city coverage tracking.</i></p>
 
 ### Persistent Lead Library
 <p align="center">
-  <img src="screenshot_results_clean.png" alt="Results Interface" width="820" style="border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);">
+  <img src="screenshot_results_clean.png" alt="Results Interface" width="820" style="border-radius: 10px; border: 1px solid #E4E7EC;">
 </p>
-<p align="center"><i>🗃️ <b>Lead Intelligence Table:</b> Organizes discovered leads with column visibility filters, completeness scores, and one-click exports to Excel or CSV.</i></p>
+<p align="center"><i>🗃️ <b>Lead Intelligence Table:</b> Zero-duplicate storage with canonical Google Maps CID matching, automatic SQLite compaction, inline filters, and one-click Excel/CSV exports.</i></p>
 
 ### Anschreiben Personalization
 <p align="center">
-  <img src="screenshot_edit_clean.png" alt="Cover Letter Editor" width="820" style="border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);">
+  <img src="screenshot_edit_clean.png" alt="Cover Letter Editor" width="820" style="border-radius: 10px; border: 1px solid #E4E7EC;">
 </p>
-<p align="center"><i>📑 <b>DIN 5008 Cover Letter Editor:</b> Generates customized German cover letters and merges them with your resume and certificates into a complete PDF package.</i></p>
+<p align="center"><i>📑 <b>DIN 5008 Cover Letter Editor:</b> Role profiles, drag-and-drop Bewerbungsmappe document assembly, live PDF preview, and auto-filled German Anschreiben packages.</i></p>
 
 ### SMTP Outreach Workflow
 <p align="center">
-  <img src="screenshot_send_clean.png" alt="Email Sender" width="820" style="border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);">
+  <img src="screenshot_send_clean.png" alt="Email Sender" width="820" style="border-radius: 10px; border: 1px solid #E4E7EC;">
 </p>
-<p align="center"><i>✉️ <b>Outreach Console:</b> Manages your live recipient queue, dispatch intervals, and delivery activity streams to ensure controlled, safe email transmission.</i></p>
+<p align="center"><i>✉️ <b>Outreach Console:</b> Multi-account Gmail/SMTP rotation, balanced 40:60 queue and broadcast monitor, HTML formatting, and safe human-jitter pacing.</i></p>
 
 ### Live Scraping Monitor
 <p align="center">
-  <img src="screenshot_monitor_clean.png" alt="Live Scraping Monitor" width="820" style="border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);">
+  <img src="screenshot_monitor_clean.png" alt="Live Scraping Monitor" width="820" style="border-radius: 10px; border: 1px solid #E4E7EC;">
 </p>
-<p align="center"><i>📡 <b>Real-Time Monitor:</b> Tracks active extraction progress, page metrics, and anomaly alerts in real time so you always know how your scrapers are performing.</i></p>
+<p align="center"><i>📡 <b>Real-Time Monitor:</b> Tracks active extraction progress, page metrics, and worker telemetry in real time so you always know how your scrapers are performing.</i></p>
 
 ### Application Settings
 <p align="center">
-  <img src="screenshot_settings_clean.png" alt="Application Settings" width="820" style="border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08);">
+  <img src="screenshot_settings_clean.png" alt="Application Settings" width="820" style="border-radius: 10px; border: 1px solid #E4E7EC;">
 </p>
-<p align="center"><i>⚙️ <b>Settings Manager:</b> Configures browser automation behaviors, network proxy routing, SMTP authentication, and security PIN options in one place.</i></p>
+<p align="center"><i>⚙️ <b>Redesigned Settings Workspace:</b> Continuous single-scroll preferences with sticky section navigation, instant Light/Dark theme switcher, and an 8/4 live system status rail.</i></p>
 
 ---
 
@@ -285,11 +287,12 @@ ZUGZWANG keeps that loop in one app instead of splitting it across separate scra
 
 ```text
 src/
-  core/        models, config, security, events
-  services/    scrapers, browser session, export/import, orchestrator
-  ui/          pages, dialogs, theme, components
+  core/        models, deduplicator, config, security, events
+  services/    scrapers, browser session, export/import, web companion, orchestrator
+  ui/          Cobalt Blue Light/Dark pages, dialogs, theme, components
+web/           Web Companion workspace & static frontend
+docs/          GitHub Pages showcase website (https://f0whb.github.io/Zugzwang/)
 assets/        installer and branding assets
-tests/         verification and regression tests
 ```
 
 ---
@@ -298,7 +301,7 @@ tests/         verification and regression tests
 
 ### Standalone App Download (Recommended)
 
-Download the latest standalone desktop release for your operating system from [GitHub Releases](https://github.com/whbexc/Zugzwang/releases):
+Download the latest standalone desktop release for your operating system from [GitHub Releases](https://github.com/F0WHB/Zugzwang/releases):
 
 - **🍎 macOS:** Download the `.zip` archive, extract it, and place `ZUGZWANG.app` in your `Downloads` or `Applications` folder.
   > [!IMPORTANT]
