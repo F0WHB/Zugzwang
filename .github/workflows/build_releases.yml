@@ -130,9 +130,9 @@ jobs:
       - name: Inject Chromium Browser into macOS Bundle
         run: |
           python -c "
-          import os, shutil, sys, subprocess
+          import os, shutil
           from pathlib import Path
-          from build_with_browsers import find_playwright_browsers_path, copy_browsers
+          from build_with_browsers import find_playwright_browsers_path
           app_browsers = Path('dist') / 'ZUGZWANG.app' / 'Contents' / 'MacOS' / 'browsers'
           src = find_playwright_browsers_path()
           if src and src.exists():
@@ -141,16 +141,21 @@ jobs:
               app_browsers.mkdir(parents=True, exist_ok=True)
               for item in src.iterdir():
                   if 'chromium' in item.name.lower():
-                      shutil.copytree(item, app_browsers / item.name, dirs_exist_ok=True)
+                      shutil.copytree(item, app_browsers / item.name, symlinks=True, dirs_exist_ok=True)
               print(f'Injecting Chromium into {app_browsers} complete.')
           "
 
       - name: Package macOS Application Archive
         run: |
           cd dist
-          codesign --force --deep --sign - ZUGZWANG.app || true
+          xattr -cr ZUGZWANG.app
+          find ZUGZWANG.app/Contents \( -name "*.dylib" -o -name "*.so" \) -type f -exec codesign --force --sign - {} \;
+          find ZUGZWANG.app/Contents -name "*.framework" -type d -exec codesign --force --deep --sign - {} \;
+          find ZUGZWANG.app/Contents -name "*.app" -type d -exec codesign --force --deep --sign - {} \;
+          codesign --force --deep --sign - ZUGZWANG.app
+          codesign --verify --deep --strict --verbose=2 ZUGZWANG.app
           TAG="${{ steps.tag.outputs.tag }}"
-          zip -r -y "ZUGZWANG_macOS_${TAG}.zip" ZUGZWANG.app
+          ditto -c -k --sequesterRsrc --keepParent ZUGZWANG.app "ZUGZWANG_macOS_${TAG}.zip"
 
       - name: Upload macOS Asset to Release
         uses: softprops/action-gh-release@v2
