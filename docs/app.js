@@ -142,31 +142,31 @@
 
     const heroScreenshots = {
       'hero-img-search': {
-        src: 'images/screenshot_search_clean.png',
+        src: 'images/screenshot_search_clean.png?v=1.7.1',
         title: 'ZUGZWANG — Search Ausbildung & Jobs by City and Radius'
       },
       'hero-img-monitor': {
-        src: 'images/screenshot_monitor_clean.png',
+        src: 'images/screenshot_monitor_clean.png?v=1.7.1',
         title: 'ZUGZWANG — Live Search Across All German Portals'
       },
       'hero-img-dashboard': {
-        src: 'images/screenshot_dashboard_clean.png',
+        src: 'images/screenshot_dashboard_clean.png?v=1.7.1',
         title: 'ZUGZWANG — Your Search Overview & Discovered Openings'
       },
       'hero-img-results': {
-        src: 'images/screenshot_results_clean.png',
+        src: 'images/screenshot_results_clean.png?v=1.7.1',
         title: 'ZUGZWANG — Direct Recruiter Contacts & Phone Numbers'
       },
       'hero-img-letter': {
-        src: 'images/screenshot_edit_clean.png',
+        src: 'images/screenshot_edit_clean.png?v=1.7.1',
         title: 'ZUGZWANG — Automatic German Cover Letter Creator (DIN 5008)'
       },
       'hero-img-send': {
-        src: 'images/screenshot_send_clean.png',
+        src: 'images/screenshot_send_clean.png?v=1.7.1',
         title: 'ZUGZWANG — Send Applications Directly from Your Own Email'
       },
       'hero-img-settings': {
-        src: 'images/screenshot_settings_clean.png',
+        src: 'images/screenshot_settings_clean.png?v=1.7.1',
         title: 'ZUGZWANG — Scraper Engine, SMTP Rotation & Runtime Settings'
       }
     };
