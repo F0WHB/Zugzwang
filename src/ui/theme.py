@@ -84,9 +84,9 @@ _LIGHT_PALETTE: dict[str, str] = {
     "HEADER_NAV_ACTIVE_TEXT": "#2458C6",
     "SCROLLBAR_HANDLE": "#CBD5E1",
     "SCROLLBAR_HOVER": "#94A3B8",
-    "TOOLTIP_BG": "#172033",
-    "TOOLTIP_BORDER": "#2B3850",
-    "TOOLTIP_TEXT": "#F8FAFC",
+    "TOOLTIP_BG": "#FFFFFF",
+    "TOOLTIP_BORDER": "#CFD5DF",
+    "TOOLTIP_TEXT": "#172033",
 }
 
 _DARK_PALETTE: dict[str, str] = {
@@ -746,7 +746,7 @@ class Theme:
             QToolTip {{
                 background: {Theme.TOOLTIP_BG};
                 border: 1px solid {Theme.TOOLTIP_BORDER};
-                border-radius: 6px;
+                border-radius: 0px;
                 padding: 6px 12px;
                 color: {Theme.TOOLTIP_TEXT};
                 font-family: 'PT Root UI', sans-serif;

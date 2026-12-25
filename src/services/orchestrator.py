@@ -28,7 +28,7 @@ from .import_service import ImportService
 from ..core.config import config_manager, get_data_dir, get_memory_db_path
 from ..core.events import event_bus
 from ..core.logger import get_logger
-from ..core.models import LeadRecord, ScrapingJob, ScrapingStatus, SourceType, SearchConfig
+from ..core.models import LeadDeduplicator, LeadRecord, ScrapingJob, ScrapingStatus, SourceType, SearchConfig
 
 logger = get_logger(__name__)
 
@@ -341,11 +341,14 @@ class ScrapingOrchestrator:
 
                 new_count = 0
                 with self._memory_lock:
+                    mem_dedup = LeadDeduplicator(list(self._app_memory_records.values()))
                     for record in records:
+                        record = record.normalize()
                         record.id = record.stable_id()
-                        if record.id not in self._known_record_ids:
-                            self._known_record_ids.add(record.id)
-                            self._app_memory_records[record.id] = record
+                        is_new, canonical = mem_dedup.add(record)
+                        self._known_record_ids.add(canonical.id)
+                        self._app_memory_records[canonical.id] = canonical
+                        if is_new:
                             new_count += 1
                 
                 if new_count > 0:
@@ -477,6 +480,8 @@ class ScrapingOrchestrator:
             # Stream results in batches to prevent UI signal flooding
             current_job_ids: set[str] = set()
             baseline_skip_ids: set[str] = set(job.config.skip_known_ids or []) if job.config.continue_from_previous else set()
+            with self._memory_lock:
+                memory_dedup = LeadDeduplicator(list(self._app_memory_records.values()))
             result_batch: list[LeadRecord] = []
             last_batch_emit: float = time.monotonic()
 
@@ -490,69 +495,33 @@ class ScrapingOrchestrator:
                     if record.id in baseline_skip_ids:
                         existing = self._app_memory_records.get(record.id)
                         if existing:
-                            record.email = record.email or existing.email
-                            record.phone = record.phone or existing.phone
-                            record.website = record.website or existing.website
-                            record.address = record.address or existing.address
-                            record.contact_person = record.contact_person or existing.contact_person
-                            record.linkedin = record.linkedin or existing.linkedin
-                            record.twitter = record.twitter or existing.twitter
-                            record.instagram = record.instagram or existing.instagram
-                            record.is_duplicate = existing.is_duplicate
-                        self._app_memory_records[record.id] = record
+                            existing.merge_from(record)
+                            self._app_memory_records[existing.id] = existing
                         continue
 
-                    if record.id in current_job_ids:
-                        existing = self._app_memory_records.get(record.id)
-                        if existing:
-                            record.email = record.email or existing.email
-                            record.phone = record.phone or existing.phone
-                            record.website = record.website or existing.website
-                            record.address = record.address or existing.address
-                            record.contact_person = record.contact_person or existing.contact_person
-                            record.linkedin = record.linkedin or existing.linkedin
-                            record.twitter = record.twitter or existing.twitter
-                            record.instagram = record.instagram or existing.instagram
-                            record.is_duplicate = existing.is_duplicate
-                        self._app_memory_records[record.id] = record
+                    is_new_globally, canonical = memory_dedup.add(record)
+                    self._known_record_ids.add(canonical.id)
+                    self._app_memory_records[canonical.id] = canonical
+
+                    if canonical.id in current_job_ids:
                         for idx, existing_job_record in enumerate(job.results):
-                            if existing_job_record.id == record.id:
-                                job.results[idx] = record
+                            if existing_job_record.id == canonical.id:
+                                job.results[idx] = canonical
                                 break
                         job._update_stats()
                         continue
-                    
-                    is_new_globally = record.id not in self._known_record_ids
-                    if is_new_globally:
-                        self._known_record_ids.add(record.id)
-                        # O(1) dict insert — no list append/scan needed
-                        self._app_memory_records[record.id] = record
-                    else:
-                        logger.debug(f"Job {job.id}: Lead {record.id} already exists in global library.")
-                        # O(1) dict lookup — replaces next(r for r in list if r.id == id)
-                        existing = self._app_memory_records.get(record.id)
-                        if existing:
-                            # Prefer existing contact info if incoming is missing
-                            record.email = record.email or existing.email
-                            record.phone = record.phone or existing.phone
-                            record.website = record.website or existing.website
-                            record.address = record.address or existing.address
-                            record.contact_person = record.contact_person or existing.contact_person
-                            record.linkedin = record.linkedin or existing.linkedin
-                            record.twitter = record.twitter or existing.twitter
-                            record.instagram = record.instagram or existing.instagram
 
-                        # Mark as duplicate and update in-place — O(1), no list scan or insert(0)
-                        record.is_duplicate = True
-                        record.scraped_at = datetime.utcnow().isoformat()
-                        self._app_memory_records[record.id] = record
-
+                    if not is_new_globally:
+                        logger.debug(f"Job {job.id}: Lead {canonical.id} merged with existing library record.")
+                        canonical.is_duplicate = True
+                        canonical.scraped_at = datetime.utcnow().isoformat()
                         self._library_verify_count += 1
-                    
-                    # Store result in this job and update dashboard stats
-                    job.results.append(record)
-                    current_job_ids.add(record.id)
+
+                    # Store canonical record in this job and update dashboard stats
+                    job.results.append(canonical)
+                    current_job_ids.add(canonical.id)
                     job._update_stats()
+                    record = canonical
 
                 # Add to batch and emit periodically
                 result_batch.append(record)

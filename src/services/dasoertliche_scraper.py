@@ -16,7 +16,7 @@ from .email_extractor import extract_emails_from_html, deduplicate_emails
 from .website_crawler import WebsiteEmailCrawler
 from ..core.logger import get_logger
 from ..core.security import LicenseManager
-from ..core.models import LeadRecord, SearchConfig, SourceType
+from ..core.models import LeadDeduplicator, LeadRecord, SearchConfig, SourceType
 
 logger = get_logger(__name__)
 
@@ -119,7 +119,7 @@ class DasOertlicheScraper:
 
             logger.info(f"[{self.job_id}] Search submitted. Parsing results...")
             processed_urls: set[str] = set()
-            processed_names: set[str] = set()
+            dedup = LeadDeduplicator(dedupe_by_company_name=True)
             yielded_count = 0
             page_num = 1
             
@@ -209,7 +209,8 @@ class DasOertlicheScraper:
                     else:
                         logger.info(f"[{self.job_id}] No more results — pagination complete.")
                     break
-                    
+
+                unseen_on_page = 0
                 for card in cards:
                     while self._paused and not self._cancelled:
                         await asyncio.sleep(0.1)
@@ -226,13 +227,6 @@ class DasOertlicheScraper:
                         break
 
                     company_name = card.get('name')
-                    
-                    # Skip duplicate names to prevent yielding repeated sub-departments
-                    if company_name in processed_names:
-                        continue
-                    if company_name:
-                        processed_names.add(company_name)
-
                     detail_url = card.get('detail_url')
                     if not detail_url:
                         # Skip sub-departments and nested entries that don't have their own detail page
@@ -241,6 +235,11 @@ class DasOertlicheScraper:
                     if detail_url in processed_urls:
                         continue
                     processed_urls.add(detail_url)
+                    unseen_on_page += 1
+
+                    # Skip duplicate company names (case/whitespace-normalized) before detail HTTP fetches
+                    if dedup.is_seen_company(company_name, city):
+                        continue
 
                     # Extract basic info
                     address = card.get('address')
@@ -322,11 +321,19 @@ class DasOertlicheScraper:
                         email=email,
                         website=website,
                         city=city
-                    )
-                    
+                    ).normalize()
+
+                    is_new, _ = dedup.add(record)
+                    if not is_new:
+                        continue
+
                     LicenseManager.record_extraction()
                     yield record
                     yielded_count += 1
+
+                if unseen_on_page == 0:
+                    logger.info(f"[{self.job_id}] Page {page_num} had only repeated listings — pagination complete.")
+                    break
                 
                 if self._cancelled or yielded_count >= self.config.max_results:
                     break

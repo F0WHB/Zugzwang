@@ -22,7 +22,7 @@ from urllib.parse import urlencode
 import httpx
 
 from ..core.logger import get_logger
-from ..core.models import EmailSource, LeadRecord, SearchConfig, SourceType
+from ..core.models import EmailSource, LeadDeduplicator, LeadRecord, SearchConfig, SourceType
 from .email_extractor import deduplicate_emails, extract_emails_from_text
 
 logger = get_logger(__name__)
@@ -248,7 +248,7 @@ class JobsucheAPIClient:
     ) -> list[LeadRecord]:
         records: list[LeadRecord] = []
         refnrs: list[str] = []
-        seen: set[str] = set()
+        dedup = LeadDeduplicator(dedupe_by_company_name=True)
         max_results = max(1, int(config.max_results or 100))
         page_size = min(100, max_results)
         page = 1
@@ -281,10 +281,9 @@ class JobsucheAPIClient:
 
                     record = job_payload_to_record(item, config)
                     record.source_url = query.url
-                    dedupe_key = record.stable_id()
-                    if dedupe_key in seen:
+                    is_new, _ = dedup.add(record.normalize())
+                    if not is_new:
                         continue
-                    seen.add(dedupe_key)
                     records.append(record)
                     refnrs.append(str(item.get("referenznummer") or item.get("refnr") or "").strip())
                     if len(records) >= max_results:
@@ -309,6 +308,9 @@ class JobsucheAPIClient:
                 key=_publication_sort_key,
                 reverse=True,
             )
+
+        if include_details and records:
+            records, _ = LeadDeduplicator.deduplicate_list(records)
 
         logger.info("Jobsuche API returned %s structured records", len(records))
         return records

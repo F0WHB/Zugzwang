@@ -28,6 +28,7 @@ from .. import ui
 from .theme import Theme as AppTheme
 from .stylesheet import get_app_stylesheet
 from .icons import load_icon, _render_tinted_icon
+from .components import GlassToolTipFilter
 from .captcha_dialog import CaptchaDialog
 from ..core.config import APP_VERSION, config_manager
 from ..core.events import event_bus
@@ -295,6 +296,9 @@ class MainWindow(FramelessWindow):
         app = QApplication.instance()
         if app is not None:
             app.setStyleSheet(AppTheme.global_app_stylesheet() + _build_global_css() + get_app_stylesheet())
+            if not hasattr(app, "_glass_tooltip_filter"):
+                app._glass_tooltip_filter = GlassToolTipFilter(app)
+                app.installEventFilter(app._glass_tooltip_filter)
             try:
                 app.styleHints().colorSchemeChanged.connect(self._on_system_color_scheme_changed)
             except Exception:

@@ -27,7 +27,7 @@ from .email_extractor import (
 from ..core.security import LicenseManager
 from ..core.events import event_bus
 from ..core.logger import get_logger
-from ..core.models import LeadRecord, SearchConfig, SourceType
+from ..core.models import LeadDeduplicator, LeadRecord, SearchConfig, SourceType
 
 logger = get_logger(__name__)
 
@@ -245,7 +245,7 @@ class AzubiyoScraper:
             page_num = 1
             yielded_count = 0
             processed_urls: set[str] = set()
-            emitted_keys: set[str] = set()
+            dedup = LeadDeduplicator(dedupe_by_company_name=True)
 
             # Concurrency limit for background enrichment (same as Google Maps scraper)
             enrich_semaphore = asyncio.Semaphore(5)
@@ -357,17 +357,12 @@ class AzubiyoScraper:
                             event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)
                             return
 
-                        # Deduplicate by company, job title, and email to prevent visual spam
-                        # from employers who post the exact same job multiple times
-                        email_key = str(record.email or "").strip().lower()
-                        comp_key = str(record.company_name or "").strip().lower()
-                        job_key = str(record.job_title or "").strip().lower()
-                        dedupe_key = f"{comp_key}::{job_key}::{email_key}"
-                        if dedupe_key in emitted_keys:
+                        record = record.normalize()
+                        is_new, _ = dedup.add(record)
+                        if not is_new:
                             continue
 
                         yielded_count += 1
-                        emitted_keys.add(dedupe_key)
 
                         LicenseManager.record_extraction()
                         logger.info(

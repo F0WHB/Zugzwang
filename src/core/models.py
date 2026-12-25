@@ -233,23 +233,70 @@ class LeadRecord:
     def display_name(self) -> str:
         return self.company_name or self.job_title or "Unknown"
 
+    @staticmethod
+    def _canonical_primary_url(primary_url: Optional[str], source_type_str: str) -> str:
+        raw = str(primary_url or "").strip()
+        if not raw:
+            return ""
+        if "google." in raw.lower() or source_type_str == "maps":
+            cid_match = re.search(r"0x[0-9a-f]+:0x[0-9a-f]+", raw, re.IGNORECASE)
+            if cid_match:
+                return f"maps:cid:{cid_match.group(0).lower()}"
+            place_match = re.search(r"/maps/place/([^/@?#]+)", raw, re.IGNORECASE)
+            if place_match:
+                return f"maps:place:{place_match.group(1).lower()}"
+        parsed = urlparse(raw)
+        return f"{parsed.netloc.lower()}{parsed.path.rstrip('/').lower()}"
+
+    def merge_from(self, incoming: "LeadRecord") -> "LeadRecord":
+        """Fill missing contact/enrichment fields on self from an incoming duplicate."""
+        fill_fields = (
+            "email", "email_source_page", "email_source_type",
+            "phone", "website", "contact_person",
+            "address", "postal_code", "city", "region", "country",
+            "job_title", "category", "description", "publication_date",
+            "linkedin", "twitter", "instagram", "maps_url",
+            "rating", "review_count", "latitude", "longitude", "notes",
+        )
+        for attr in fill_fields:
+            cur = getattr(self, attr, None)
+            new = getattr(incoming, attr, None)
+            if (cur is None or cur == "" or cur == 0) and new not in (None, "", 0):
+                setattr(self, attr, new)
+        if getattr(incoming, "is_contacted", False) and not getattr(self, "is_contacted", False):
+            self.is_contacted = True
+        if getattr(incoming, "contacted_at", None) and not getattr(self, "contacted_at", None):
+            self.contacted_at = incoming.contacted_at
+        return self
+
     def dedupe_key(self) -> str:
+        source_str = self.source_type.value if hasattr(self.source_type, "value") else str(self.source_type or "").lower()
         primary_url = self.maps_url or self.source_url or self.website or ""
-        parsed = urlparse(str(primary_url).strip()) if primary_url else None
-        normalized_url = ""
-        if parsed:
-            normalized_url = f"{parsed.netloc.lower()}{parsed.path.rstrip('/').lower()}"
+        normalized_url = self._canonical_primary_url(primary_url, source_str)
+
+        norm_comp = self._normalize_key_part(self.company_name)
+        norm_addr = self._normalize_key_part(self.address)
+        norm_city = self._normalize_key_part(self.city)
+        loc_part = norm_addr or norm_city
+
+        if source_str == "maps":
+            if normalized_url.startswith("maps:cid:"):
+                return f"maps|{normalized_url}"
+            return "|".join(["maps", normalized_url, norm_comp, loc_part])
+
+        if norm_comp:
+            if source_str in ("jobsuche", "ausbildung", "aubiplus", "azubiyo"):
+                return "|".join([source_str, norm_comp, loc_part])
+            return "|".join([source_str, normalized_url, norm_comp, loc_part])
 
         parts = [
-            self.source_type.value if hasattr(self.source_type, "value") else str(self.source_type or ""),
+            source_str,
             normalized_url,
-            self._normalize_key_part(self.company_name),
-            self._normalize_key_part(self.job_title),
             self._normalize_key_part(self.email),
             self._normalize_key_part(self.phone),
+            self._normalize_key_part(self.job_title),
             self._normalize_key_part(self.contact_person),
-            self._normalize_key_part(self.address),
-            self._normalize_key_part(self.city),
+            loc_part,
         ]
         return "|".join(parts)
 
@@ -278,6 +325,118 @@ class LeadRecord:
         if "email_source_type" in d and d["email_source_type"]:
             d["email_source_type"] = EmailSource(d["email_source_type"])
         return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+
+
+class LeadDeduplicator:
+    """Shared normalized deduplicator across scrapers, orchestrator, and persistence."""
+
+    def __init__(self, initial_records: Optional[list[LeadRecord]] = None, dedupe_by_company_name: bool = False):
+        self.dedupe_by_company_name = dedupe_by_company_name
+        self.by_id: dict[str, LeadRecord] = {}
+        self.by_url: dict[str, LeadRecord] = {}
+        self.by_email: dict[str, LeadRecord] = {}
+        self.by_company_city: dict[tuple[str, str], LeadRecord] = {}
+        self.by_company_any: dict[str, LeadRecord] = {}
+        if initial_records:
+            for rec in initial_records:
+                self.add(rec)
+
+    @staticmethod
+    def _norm(val: Optional[str]) -> str:
+        if not val:
+            return ""
+        return " ".join(str(val).strip().lower().split())
+
+    def _keys(self, record: LeadRecord) -> tuple[str, str, str, str, str]:
+        rid = record.id or record.stable_id()
+        src = record.source_type.value if hasattr(record.source_type, "value") else str(record.source_type or "").lower()
+        canonical_url = LeadRecord._canonical_primary_url(record.maps_url or record.source_url or "", src)
+        url_key = canonical_url if canonical_url.startswith("maps:cid:") or canonical_url.startswith("maps:place:") else ""
+        email_key = self._norm(record.email)
+        comp_key = self._norm(record.company_name)
+        if comp_key in ("unknown", "imported lead", "-"):
+            comp_key = ""
+        city_key = self._norm(record.city)
+        return rid, url_key, email_key, comp_key, city_key
+
+    def is_seen_company(self, company_name: Optional[str], city: Optional[str] = "") -> bool:
+        comp_key = self._norm(company_name)
+        if not comp_key or comp_key in ("unknown", "imported lead", "-"):
+            return False
+        if self.dedupe_by_company_name:
+            return comp_key in self.by_company_any
+        city_key = self._norm(city)
+        if city_key:
+            return (comp_key, city_key) in self.by_company_city or (comp_key, "") in self.by_company_city
+        return comp_key in self.by_company_any
+
+    def is_seen_email(self, email: Optional[str]) -> bool:
+        email_key = self._norm(email)
+        return bool(email_key and email_key in self.by_email)
+
+    def find_existing(self, record: LeadRecord) -> Optional[LeadRecord]:
+        rid, url_key, email_key, comp_key, city_key = self._keys(record)
+        if rid and rid in self.by_id:
+            return self.by_id[rid]
+        if url_key and url_key in self.by_url:
+            return self.by_url[url_key]
+        if email_key and email_key in self.by_email:
+            return self.by_email[email_key]
+        if comp_key:
+            if self.dedupe_by_company_name and comp_key in self.by_company_any:
+                return self.by_company_any[comp_key]
+            if (comp_key, city_key) in self.by_company_city:
+                return self.by_company_city[(comp_key, city_key)]
+            if city_key and (comp_key, "") in self.by_company_city:
+                return self.by_company_city[(comp_key, "")]
+            if not city_key and comp_key in self.by_company_any:
+                return self.by_company_any[comp_key]
+        return None
+
+    def _index_record(self, record: LeadRecord) -> None:
+        rid, url_key, email_key, comp_key, city_key = self._keys(record)
+        if rid:
+            self.by_id[rid] = record
+        if url_key:
+            self.by_url[url_key] = record
+        if email_key:
+            self.by_email[email_key] = record
+        if comp_key:
+            self.by_company_city[(comp_key, city_key)] = record
+            self.by_company_any.setdefault(comp_key, record)
+
+    def add(self, record: LeadRecord) -> tuple[bool, LeadRecord]:
+        """Register record if unique, or merge into existing. Returns (is_new, canonical_record)."""
+        existing = self.find_existing(record)
+        if existing is not None:
+            existing.merge_from(record)
+            self._index_record(existing)
+            return False, existing
+        if not record.id:
+            record.id = record.stable_id()
+        self._index_record(record)
+        return True, record
+
+    @classmethod
+    def deduplicate_list(cls, records: list[LeadRecord]) -> tuple[list[LeadRecord], list[str]]:
+        """Collapse duplicates while merging fields. Returns (unique_records, dropped_old_ids)."""
+        dedup = cls()
+        unique: list[LeadRecord] = []
+        dropped_ids: list[str] = []
+        for raw in records:
+            old_id = raw.id
+            rec = raw.normalize()
+            canonical_id = rec.stable_id()
+            rec.id = canonical_id
+            is_new, canonical = dedup.add(rec)
+            if is_new:
+                unique.append(canonical)
+                if old_id and old_id != canonical_id:
+                    dropped_ids.append(old_id)
+            else:
+                if old_id and old_id != canonical.id:
+                    dropped_ids.append(old_id)
+        return unique, dropped_ids
 
 
 @dataclass

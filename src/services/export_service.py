@@ -18,7 +18,7 @@ from typing import Optional
 
 from ..core.events import event_bus
 from ..core.logger import get_logger
-from ..core.models import LeadRecord, ScrapingJob, SourceType
+from ..core.models import LeadDeduplicator, LeadRecord, ScrapingJob, SourceType
 
 logger = get_logger(__name__)
 
@@ -249,19 +249,26 @@ class ExportService:
             self._init_db(conn)
             job_meta = self._latest_job(conn)
             leads_rows = conn.execute(f"SELECT {','.join(EXPORT_COLUMNS)} FROM leads ORDER BY rowid DESC")
-            records = []
-            seen_ids: set[str] = set()
+            raw_records: list[LeadRecord] = []
             for row in leads_rows:
                 d = dict(zip(EXPORT_COLUMNS, row))
                 try:
-                    record = LeadRecord.from_dict(d).normalize()
-                    record.id = record.stable_id()
-                    if record.id in seen_ids:
-                        continue
-                    seen_ids.add(record.id)
-                    records.append(record)
+                    raw_records.append(LeadRecord.from_dict(d))
                 except Exception as e:
                     logger.warning(f"Could not parse lead record: {e}")
+
+            records, dropped_ids = LeadDeduplicator.deduplicate_list(raw_records)
+            if dropped_ids:
+                try:
+                    for i in range(0, len(dropped_ids), 500):
+                        chunk = dropped_ids[i : i + 500]
+                        placeholders = ",".join("?" for _ in chunk)
+                        conn.execute(f"DELETE FROM leads WHERE id IN ({placeholders})", chunk)
+                    self._write_leads(conn, records)
+                    conn.commit()
+                    logger.info(f"Compacted {len(dropped_ids)} duplicate lead row(s) in {path}")
+                except sqlite3.Error as comp_exc:
+                    logger.debug(f"Could not compact duplicates during read of {path}: {comp_exc}")
 
             return job_meta, records
         finally:

@@ -482,7 +482,7 @@ QSplitter::handle {{
 QToolTip {{
     background: {Theme.TOOLTIP_BG};
     border: 1px solid {Theme.TOOLTIP_BORDER};
-    border-radius: 6px;
+    border-radius: 0px;
     padding: 6px 10px;
     color: {Theme.TOOLTIP_TEXT};
 }}

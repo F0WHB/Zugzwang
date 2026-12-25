@@ -18,7 +18,7 @@ from .browser import BrowserSession
 from .email_extractor import extract_contact_person_from_html
 from ..core.logger import get_logger
 from ..core.security import LicenseManager
-from ..core.models import LeadRecord, SearchConfig, SourceType
+from ..core.models import LeadDeduplicator, LeadRecord, SearchConfig, SourceType
 
 logger = get_logger(__name__)
 
@@ -93,6 +93,7 @@ class AusbildungScraper:
 
             # Track all visited detail URLs (prevents re-fetching)
             processed_urls: set[str] = set()
+            dedup = LeadDeduplicator(dedupe_by_company_name=True)
             yielded_count = 0
             page_num = 1
 
@@ -169,8 +170,10 @@ class AusbildungScraper:
                         if lead:
                             if yielded_count >= self.config.max_results:
                                 break
-
-
+                            lead = lead.normalize()
+                            is_new, _ = dedup.add(lead)
+                            if not is_new:
+                                continue
 
                             LicenseManager.record_extraction()
                             yield lead

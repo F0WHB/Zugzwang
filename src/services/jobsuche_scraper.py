@@ -36,7 +36,7 @@ from .email_extractor import (
 )
 from ..core.events import event_bus
 from ..core.logger import get_logger
-from ..core.models import LeadRecord, SearchConfig, SourceType
+from ..core.models import LeadDeduplicator, LeadRecord, SearchConfig, SourceType
 from ..core.security import LicenseManager
 
 logger = get_logger(__name__)
@@ -272,6 +272,7 @@ class JobsucheScraper:
             logger.info(f"[{self.job_id}] Unique detail pages to visit: {len(hrefs)}")
 
             results_count = 0
+            detail_dedup = LeadDeduplicator(dedupe_by_company_name=True)
             for index, url in enumerate(hrefs, start=1):
                 if self._cancelled or results_count >= self.config.max_results:
                     break
@@ -286,8 +287,16 @@ class JobsucheScraper:
                         self._log_skip(url, "empty record (no company/title)")
                         continue
 
+                    if detail_dedup.is_seen_company(record.company_name, record.city):
+                        continue
+
                     if self.crawler and not record.email:
                         await self._enrich_from_website_candidates(record)
+
+                    record = record.normalize()
+                    is_new, _ = detail_dedup.add(record)
+                    if not is_new:
+                        continue
 
                     if not LicenseManager.can_extract():
                         logger.warning(f"[{self.job_id}] Free trial limit reached (20/day). Stopping.")
@@ -358,6 +367,7 @@ class JobsucheScraper:
 
     async def _yield_records(self, records: list[LeadRecord]) -> AsyncGenerator[LeadRecord, None]:
         results_count = 0
+        dedup = LeadDeduplicator(dedupe_by_company_name=True)
         for record in records:
             if self._cancelled or results_count >= self.config.max_results:
                 break
@@ -365,8 +375,16 @@ class JobsucheScraper:
             while self._paused and not self._cancelled:
                 await asyncio.sleep(0.1)
 
+            if dedup.is_seen_company(record.company_name, record.city):
+                continue
+
             if self.crawler and not record.email:
                 await self._enrich_from_website_candidates(record)
+
+            record = record.normalize()
+            is_new, _ = dedup.add(record)
+            if not is_new:
+                continue
 
             if not LicenseManager.can_extract():
                 logger.warning(f"[{self.job_id}] Free trial limit reached (20/day). Stopping.")
@@ -524,6 +542,7 @@ class JobsucheScraper:
         await self._wait_for_results(page)
 
         seen: set[str] = set()
+        dedup = LeadDeduplicator(dedupe_by_company_name=True)
         results_count = 0
         card_index = 0
 
@@ -560,7 +579,6 @@ class JobsucheScraper:
                     logger.debug(f"[{self.job_id}] Skipping card {card_index} (link already seen)")
                     continue
 
-                lines = [l.strip() for l in (preview.get("text") or "").splitlines() if l.strip()]
                 if len(lines) >= 2:
                     p_title = lines[1] if len(lines) >= 2 else lines[0]
                     p_comp = lines[2] if len(lines) >= 3 else ""
@@ -569,6 +587,9 @@ class JobsucheScraper:
                         p_title_clean = p_title_clean.split(" bei ")[0].strip()
                     p_comp_clean = p_comp.lower().strip()
                     p_comp_clean = re.sub(r'^\s*arbeitgeber\s*[:\-]?\s*', '', p_comp_clean, flags=re.IGNORECASE).strip()
+                    if p_comp_clean and dedup.is_seen_company(p_comp_clean, self.config.city):
+                        logger.info(f"[{self.job_id}] Skipping duplicate company card {card_index} ({p_comp})")
+                        continue
                     if p_comp_clean and p_title_clean:
                         preview_key = f"{p_comp_clean}|{p_title_clean}"
                         if preview_key in seen:
@@ -582,23 +603,16 @@ class JobsucheScraper:
                 if not record:
                     continue
 
-                company_val = str(record.company_name or "").lower().strip()
-                title_val = str(record.job_title or "").lower().strip()
-                # Strip " bei [company]" suffix Jobsuche appends to titles on cards without
-                # a visible application panel — ensures both variants share the same dedup key.
-                if company_val and " bei " in title_val:
-                    title_val = title_val.split(" bei ")[0].strip()
-                if company_val and title_val:
-                    dedupe_key = f"{company_val}|{title_val}"
-                else:
-                    dedupe_key = record.source_url or f"{record.company_name}|{record.job_title}|{record.website}"
-                
-                if dedupe_key in seen:
+                if dedup.is_seen_company(record.company_name, record.city):
                     continue
-                seen.add(dedupe_key)
 
                 if self.crawler and not record.email:
                     await self._enrich_from_website_candidates(record)
+
+                record = record.normalize()
+                is_new, _ = dedup.add(record)
+                if not is_new:
+                    continue
 
                 if not LicenseManager.can_extract():
                     logger.warning(f"[{self.job_id}] Free trial limit reached (20/day). Stopping.")

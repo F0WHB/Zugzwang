@@ -77,7 +77,7 @@ from .email_extractor import normalize_phone, normalize_website, deduplicate_ema
 
 from ..core.events import event_bus
 from ..core.logger import get_logger
-from ..core.models import LeadRecord, SearchConfig, SourceType
+from ..core.models import LeadDeduplicator, LeadRecord, SearchConfig, SourceType
 from ..core.security import LicenseManager
 
 
@@ -311,9 +311,7 @@ class GoogleMapsScraper:
             logger.info(f"[{self.job_id}] Total listings collected: {len(listings)}")
 
             results_count = 0
-            emitted_keys: set[str] = set()
-            emitted_emails: set[str] = set()
-            emitted_companies: set[str] = set()
+            dedup = LeadDeduplicator(dedupe_by_company_name=True)
 
             if self._cancelled:
                 return
@@ -382,23 +380,12 @@ class GoogleMapsScraper:
                     if self._cancelled or results_count >= self.config.max_results:
                         break
 
-                    dedupe_key = enriched.stable_id()
-                    company_name_clean = (enriched.company_name or "").strip().lower()
-                    email_key = str(enriched.email or "").strip().lower()
-
-                    if (
-                        dedupe_key in emitted_keys
-                        or (company_name_clean and company_name_clean in emitted_companies)
-                        or (email_key and email_key in emitted_emails)
-                    ):
+                    enriched = enriched.normalize()
+                    is_new, _ = dedup.add(enriched)
+                    if not is_new:
                         continue
 
                     results_count += 1
-                    emitted_keys.add(dedupe_key)
-                    if company_name_clean:
-                        emitted_companies.add(company_name_clean)
-                    if email_key:
-                        emitted_emails.add(email_key)
                     logger.info(
                         f"[{self.job_id}] [{results_count}] {enriched.company_name} "
                         f"| {enriched.city or ''} | email={'yes' if enriched.email else 'no'} | feed"
@@ -420,7 +407,7 @@ class GoogleMapsScraper:
                         if not card_label:
                             card_text = (await listing.inner_text(timeout=200)).strip()
                             card_label = card_text.split("\n")[0]
-                        if card_label and card_label.strip().lower() in emitted_companies:
+                        if card_label and dedup.is_seen_company(card_label, self.config.city or ""):
                             continue
                     except Exception:
                         pass
@@ -467,22 +454,12 @@ class GoogleMapsScraper:
                             event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)
                             return
 
-                        dedupe_key = enriched.stable_id()
-                        company_name_clean = (enriched.company_name or "").strip().lower()
-                        email_key = str(enriched.email or "").strip().lower()
-                        if (
-                            dedupe_key in emitted_keys
-                            or (company_name_clean and company_name_clean in emitted_companies)
-                            or (email_key and email_key in emitted_emails)
-                        ):
+                        enriched = enriched.normalize()
+                        is_new, _ = dedup.add(enriched)
+                        if not is_new:
                             continue
 
                         results_count += 1
-                        emitted_keys.add(dedupe_key)
-                        if company_name_clean:
-                            emitted_companies.add(company_name_clean)
-                        if email_key:
-                            emitted_emails.add(email_key)
                         logger.info(
                             f"[{self.job_id}] [{results_count}] {enriched.company_name} "
                             f"| {enriched.city or ''} | email={'yes' if enriched.email else 'no'} | click"

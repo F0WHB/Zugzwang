@@ -31,7 +31,7 @@ from .icons import load_icon
 from ..core.config import config_manager, get_exports_dir, get_projects_dir
 from ..core.events import event_bus
 from ..core.i18n import get_language, tr
-from ..core.models import LeadRecord
+from ..core.models import LeadDeduplicator, LeadRecord
 from ..core.logger import get_logger
 from .theme import Theme
 from ..services.export_service import ExportService
@@ -162,6 +162,7 @@ class ResultsTableModel(QAbstractTableModel):
         self.email_count = 0
         self.phone_count = 0
         self._record_index_by_id: dict[str, int] = {}
+        self._dedup = LeadDeduplicator()
 
     def rowCount(self, parent=QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self._records)
@@ -190,19 +191,26 @@ class ResultsTableModel(QAbstractTableModel):
         pending: dict[str, LeadRecord] = {}
         changed = set()
         for record in records:
+            record = record.normalize()
             record.id = record.stable_id()
-            row = self._record_index_by_id.get(record.id)
+            existing_match = self._dedup.find_existing(record)
+            target_id = existing_match.id if existing_match is not None else record.id
+            row = self._record_index_by_id.get(target_id)
             if row is not None:
                 old = self._records[row]
                 merged = self._merge_records(old, record)
                 self._records[row] = merged
+                self._dedup._index_record(merged)
                 self.email_count += bool(merged.email) - bool(old.email)
                 self.phone_count += bool(merged.phone) - bool(old.phone)
                 changed.add(row)
-            elif record.id in pending:
-                pending[record.id] = self._merge_records(pending[record.id], record)
+            elif target_id in pending:
+                merged_pending = self._merge_records(pending[target_id], record)
+                pending[target_id] = merged_pending
+                self._dedup._index_record(merged_pending)
             else:
-                pending[record.id] = record
+                pending[target_id] = record
+                self._dedup._index_record(record)
 
         if pending:
             first = len(self._records)
@@ -227,14 +235,21 @@ class ResultsTableModel(QAbstractTableModel):
         self.beginResetModel()
         self._records = []
         self._record_index_by_id = {}
+        self._dedup = LeadDeduplicator()
         for record in records:
+            record = record.normalize()
             record.id = record.stable_id()
-            existing_row = self._record_index_by_id.get(record.id)
+            existing_match = self._dedup.find_existing(record)
+            target_id = existing_match.id if existing_match is not None else record.id
+            existing_row = self._record_index_by_id.get(target_id)
             if existing_row is None:
                 self._record_index_by_id[record.id] = len(self._records)
                 self._records.append(record)
+                self._dedup._index_record(record)
             else:
-                self._records[existing_row] = self._merge_records(self._records[existing_row], record)
+                merged = self._merge_records(self._records[existing_row], record)
+                self._records[existing_row] = merged
+                self._dedup._index_record(merged)
         self.email_count = sum(1 for r in self._records if r.email)
         self.phone_count = sum(1 for r in self._records if r.phone)
         self.endResetModel()
@@ -252,6 +267,7 @@ class ResultsTableModel(QAbstractTableModel):
         self.email_count = self.phone_count = 0
         self._records.clear()
         self._record_index_by_id.clear()
+        self._dedup = LeadDeduplicator()
         self.endResetModel()
 
     def remove_records_by_indices(self, rows: list[int]) -> None:
@@ -264,6 +280,7 @@ class ResultsTableModel(QAbstractTableModel):
         self.phone_count -= sum(1 for i in rows if self._records[i].phone)
         self._records = [r for i, r in enumerate(self._records) if i not in rows]
         self._record_index_by_id = {rec.id: i for i, rec in enumerate(self._records)}
+        self._dedup = LeadDeduplicator(self._records)
         self.endResetModel()
 
     def _merge_records(self, existing: LeadRecord, incoming: LeadRecord) -> LeadRecord:

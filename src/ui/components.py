@@ -1562,14 +1562,16 @@ class GlassMenu(QMenu):
             }}
         """)
 
-from PySide6.QtWidgets import QWidget, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QWidget, QLabel, QVBoxLayout
 from PySide6.QtCore import Qt, QEvent, QObject, QPoint
 
 class GlassToolTip(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowFlags(Qt.ToolTip | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.label = QLabel(self)
@@ -1577,17 +1579,20 @@ class GlassToolTip(QWidget):
             QLabel {{
                 background: {Theme.TOOLTIP_BG};
                 border: 1px solid {Theme.TOOLTIP_BORDER};
-                border-radius: 6px;
-                padding: 6px 12px;
+                border-radius: 7px;
+                padding: 5px 10px;
                 color: {Theme.TOOLTIP_TEXT};
                 font-family: 'PT Root UI', sans-serif;
-                font-size: 13px;
+                font-size: 12px;
+                font-weight: 500;
             }}
         """)
         self.layout.addWidget(self.label)
 
     def setText(self, text):
         self.label.setText(text)
+        self.label.adjustSize()
+        self.adjustSize()
 
 class GlassToolTipFilter(QObject):
     def __init__(self, parent=None):
@@ -1595,21 +1600,49 @@ class GlassToolTipFilter(QObject):
         self.tooltip = GlassToolTip()
         self.tooltip.hide()
 
+    @staticmethod
+    def _extract_tooltip_text(obj, event) -> str:
+        parent = obj.parent() if hasattr(obj, "parent") else None
+        if isinstance(parent, QAbstractItemView) and obj is parent.viewport():
+            try:
+                pos = event.pos() if hasattr(event, "pos") else event.position().toPoint()
+                idx = parent.indexAt(pos)
+                if idx.isValid():
+                    tip = idx.data(Qt.ToolTipRole)
+                    return str(tip).strip() if tip else ""
+                return ""
+            except Exception:
+                return ""
+        text = obj.toolTip() if hasattr(obj, "toolTip") else ""
+        return str(text).strip() if text else ""
+
     def eventFilter(self, obj, event):
-        if event.type() == QEvent.ToolTip:
-            text = obj.toolTip()
+        etype = event.type()
+        if etype == QEvent.ToolTip:
+            text = self._extract_tooltip_text(obj, event)
             if text:
                 self.tooltip.setText(text)
-                self.tooltip.adjustSize()
                 try:
                     pos = event.globalPos()
                 except AttributeError:
                     pos = obj.mapToGlobal(QPoint(0, obj.height()))
-                self.tooltip.move(pos + QPoint(10, 10))
+                target = pos + QPoint(12, 14)
+                screen = QApplication.screenAt(pos) or QApplication.primaryScreen()
+                if screen is not None:
+                    avail = screen.availableGeometry()
+                    max_x = avail.right() - self.tooltip.width() - 8
+                    max_y = avail.bottom() - self.tooltip.height() - 8
+                    target.setX(max(avail.left() + 8, min(target.x(), max_x)))
+                    if target.y() > max_y:
+                        target.setY(max(avail.top() + 8, pos.y() - self.tooltip.height() - 10))
+                self.tooltip.move(target)
                 self.tooltip.show()
                 return True
-        elif event.type() in (QEvent.Leave, QEvent.MouseButtonPress, QEvent.WindowDeactivate, QEvent.Hide):
             self.tooltip.hide()
+            return False
+        elif etype in (QEvent.Leave, QEvent.Wheel, QEvent.MouseButtonPress, QEvent.WindowDeactivate, QEvent.Hide):
+            if self.tooltip.isVisible():
+                self.tooltip.hide()
         return False
 
 # 1.5.3

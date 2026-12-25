@@ -13,7 +13,7 @@ from .email_extractor import extract_contact_person_from_html
 from ..core.security import LicenseManager
 from ..core.events import event_bus
 from ..core.logger import get_logger
-from ..core.models import LeadRecord, SearchConfig, SourceType
+from ..core.models import LeadDeduplicator, LeadRecord, SearchConfig, SourceType
 
 logger = get_logger(__name__)
 
@@ -30,7 +30,7 @@ class AubiPlusScraper:
         self._cancelled = False
         self._paused = False
         self._total_errors = 0
-        self._yielded_record_ids: set[str] = set()
+        self._dedup = LeadDeduplicator(dedupe_by_company_name=True)
         self._website_email_cache: dict[str, str | None] = {}
         self._dedup_skips = 0
 
@@ -373,8 +373,8 @@ class AubiPlusScraper:
                         if not (record.company_name or record.email or record.address or record.phone):
                             continue
                         record = record.normalize()
-                        record_id = record.stable_id()
-                        if record_id in self._yielded_record_ids:
+                        is_new, _ = self._dedup.add(record)
+                        if not is_new:
                             self._dedup_skips += 1
                             if self._dedup_skips % _DEDUP_LOG_EVERY == 0:
                                 event_bus.emit(
@@ -395,7 +395,6 @@ class AubiPlusScraper:
                             event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)
                             return
 
-                        self._yielded_record_ids.add(record_id)
                         yielded_count += 1
                         LicenseManager.record_extraction()
                         yield record
