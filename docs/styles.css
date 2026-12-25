@@ -2611,3 +2611,57 @@ footer {
   box-shadow: var(--shadow-window);
 }
 
+.web-companion-card {
+  margin-top: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 22px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.web-companion-info {
+  flex: 1 1 420px;
+}
+
+.web-companion-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.web-companion-info h3 {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.web-companion-info p {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.web-companion-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .web-companion-cta {
+    align-items: stretch;
+    width: 100%;
+  }
+  .web-companion-cta .download-note {
+    text-align: left !important;
+  }
+}
+

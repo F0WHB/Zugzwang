@@ -16,6 +16,7 @@
   <a href="https://github.com/F0WHB"><img alt="Crafted by WAHB" src="https://img.shields.io/badge/crafted%20by-WAHB-172033?style=for-the-badge&logo=github&logoColor=white"></a>
   <a href="https://github.com/F0WHB/Zugzwang/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.7.0-2F6FED?style=for-the-badge&logo=github&logoColor=white"></a>
   <a href="https://f0whb.github.io/Zugzwang/"><img alt="Website" src="https://img.shields.io/badge/website-live-16806A?style=for-the-badge"></a>
+  <a href="https://zugzwang-8c9y.onrender.com"><img alt="Web App" src="https://img.shields.io/badge/web%20app-render-2F6FED?style=for-the-badge"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-2458C6?style=for-the-badge">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11+-2F6FED?style=for-the-badge&logo=python&logoColor=white">
   <img alt="UI" src="https://img.shields.io/badge/UI-PySide6%20%7C%20Cobalt%20Blue-172033?style=for-the-badge&logo=qt&logoColor=white">
@@ -23,6 +24,7 @@
 </p>
 
 <p align="center">
+  <a href="https://zugzwang-8c9y.onrender.com"><b>🚀 Open Web App</b></a> &nbsp;&bull;&nbsp;
   <a href="https://f0whb.github.io/Zugzwang/"><b>🌐 Showcase Website</b></a> &nbsp;&bull;&nbsp;
   <a href="https://github.com/F0WHB/Zugzwang/releases/latest"><b>📥 Download Pre-built v1.7.0</b></a> &nbsp;&bull;&nbsp;
   <a href="#quick-start"><b>⚡ Quick Start</b></a> &nbsp;&bull;&nbsp;
