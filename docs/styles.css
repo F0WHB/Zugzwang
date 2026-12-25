@@ -2365,3 +2365,249 @@ footer {
   color: var(--text-secondary);
 }
 
+/* ==========================================================================
+   ZUGZWANG Desktop App UI Alignment (v1.7.0 Architectural Layer)
+   Matches MainWindow, DashboardPage KPIs, SearchPage & SettingsPage geometry
+   ========================================================================== */
+
+.nav-wrap {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-hairline);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.nav-links a:not(.btn-primary):not(.nav-github-link) {
+  padding: 6px 11px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.nav-links a:not(.btn-primary):not(.nav-github-link):hover {
+  background: var(--bg-pill);
+  color: var(--text-primary);
+}
+
+.brand-badge {
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--accent-subtle);
+  color: var(--accent-active-text);
+  border: 1px solid var(--accent-border);
+}
+
+.btn-primary,
+.btn-ghost {
+  border-radius: 8px;
+  min-height: 40px;
+  height: 40px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.btn-nav-cta {
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  font-size: 13px !important;
+}
+
+.eyebrow,
+.teaser-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.eyebrow-pill {
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-active-text);
+}
+
+.chip {
+  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+  padding: 5px 11px;
+}
+
+.teaser-pill {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 12px;
+}
+
+.teaser-feedback {
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.version-banner {
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: none;
+}
+
+.version-banner:hover {
+  border-color: var(--accent-border);
+  box-shadow: none;
+}
+
+.version-tag {
+  border-radius: 5px;
+}
+
+.hero-spotlight {
+  display: none;
+}
+
+/* Segmented bar matching MainWindow top nav */
+.hero-tabs {
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 4px;
+  box-shadow: none;
+}
+
+.hero-tab {
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.macos-window.app-frame,
+.glass-card,
+.comparison-card,
+.download-card,
+.value-card,
+.step-item,
+.setup-card,
+.faq-item,
+.simulator-card {
+  border-radius: 10px !important;
+  border: 1px solid var(--border-hairline) !important;
+  box-shadow: none !important;
+}
+
+.macos-window.app-frame {
+  background: var(--bg-card);
+}
+
+.thumbnail-frame {
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+}
+
+/* DashboardPage-style KPI cards in .metrics-strip */
+.metrics-strip {
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.metrics-strip .metric-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 14px 16px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.metric-title-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
+}
+
+.metric-status-pill {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.metric-status-pill.pill-blue {
+  color: var(--accent-active-text);
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent-border);
+}
+
+.metric-status-pill.pill-green {
+  color: var(--success);
+  background: var(--success-subtle);
+  border: 1px solid var(--success-border);
+}
+
+.metrics-strip .metric-number {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.metrics-strip .metric-label {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
+
+.comparison-card.card-good,
+.download-card.card-recommended {
+  border: 1.5px solid var(--accent-border) !important;
+}
+
+.floating-bar {
+  border-radius: 10px;
+  padding: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline-strong);
+}
+
+.floating-btn-download {
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+.floating-btn-top {
+  border-radius: 7px;
+}
+
+.changelog-modal-card {
+  border-radius: 12px;
+  box-shadow: var(--shadow-window);
+}
+
