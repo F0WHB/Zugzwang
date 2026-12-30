@@ -70,7 +70,7 @@ class ShortcutHelpDialog(QDialog):
         # Title
         title = QLabel("Keyboard Shortcuts")
         title.setStyleSheet(
-            f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 22px; font-weight: 700; background: transparent; border: none;"
         )
         layout.addWidget(title)
@@ -87,7 +87,7 @@ class ShortcutHelpDialog(QDialog):
 
             sec_lbl = QLabel(section.upper())
             sec_lbl.setStyleSheet(
-                f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; "
+                f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; "
                 "font-size: 10px; font-weight: 600; letter-spacing: 1.5px; "
                 "background: transparent; border: none;"
             )
@@ -113,7 +113,7 @@ class ShortcutHelpDialog(QDialog):
                 key_pill.setAlignment(Qt.AlignCenter)
                 desc_lbl = QLabel(desc)
                 desc_lbl.setStyleSheet(
-                    f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+                    f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
                     "font-size: 13px; background: transparent; border: none;"
                 )
                 grid.addWidget(key_pill, row_i, 0, Qt.AlignLeft)

@@ -17,7 +17,7 @@ def get_app_stylesheet() -> str:
     """Build the full application QSS from the active Theme Light/Dark tokens."""
     return f"""
 * {{
-    font-family: "PT Root UI", "-apple-system", "SF Pro Text", "Segoe UI", sans-serif;
+    font-family: "Google Sans", "-apple-system", "Google Sans", "Segoe UI", sans-serif;
     color: {Theme.TEXT_PRIMARY};
     outline: none;
 }}
@@ -77,11 +77,9 @@ QFrame#GlassCard {{
 }}
 
 #CardTitle {{
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
     color: {Theme.TEXT_SECONDARY};
-    text-transform: uppercase;
-    letter-spacing: 1.4px;
 }}
 
 #CardValue {{
@@ -324,8 +322,9 @@ QPushButton {{
     border: 1px solid {Theme.BTN_SEC_BORDER};
     border-radius: {Theme.RADIUS_BUTTON}px;
     color: {Theme.BTN_SEC_TEXT};
-    padding: 8px 16px;
+    padding: 6px 14px;
     font-weight: 600;
+    outline: none;
 }}
 
 QPushButton:hover {{
@@ -450,10 +449,8 @@ QHeaderView::section {{
     border-bottom: 1px solid {Theme.BORDER_LIGHT};
     border-right: 1px solid {Theme.BORDER_SUBTLE};
     color: {Theme.TEXT_SECONDARY};
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
+    font-size: 12px;
+    font-weight: 500;
     padding: 10px 12px;
 }}
 

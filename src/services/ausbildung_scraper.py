@@ -16,8 +16,9 @@ from bs4 import BeautifulSoup
 
 from .browser import BrowserSession
 from .email_extractor import extract_contact_person_from_html
+from ..core.events import event_bus
 from ..core.logger import get_logger
-from ..core.security import LicenseManager
+from ..core.security import LicenseManager, MAX_FREE_TRIAL_SCRAPS
 from ..core.models import LeadDeduplicator, LeadRecord, SearchConfig, SourceType
 
 logger = get_logger(__name__)
@@ -170,6 +171,16 @@ class AusbildungScraper:
                         if lead:
                             if yielded_count >= self.config.max_results:
                                 break
+                            if not LicenseManager.can_extract():
+                                logger.warning(f"[{self.job_id}] Free trial limit reached.")
+                                event_bus.emit(
+                                    event_bus.JOB_LOG,
+                                    job_id=self.job_id,
+                                    message=f"Free trial limit reached ({MAX_FREE_TRIAL_SCRAPS} scraps/day). Please upgrade to Pro.",
+                                    level="WARNING",
+                                )
+                                event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)
+                                return
                             lead = lead.normalize()
                             is_new, _ = dedup.add(lead)
                             if not is_new:

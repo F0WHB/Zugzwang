@@ -71,7 +71,7 @@ class SettingsPage(QWidget):
                 border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
                 color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 12.5px;
                 font-weight: 500;
                 padding: 0 10px;
@@ -90,7 +90,7 @@ class SettingsPage(QWidget):
                 border-radius: 8px;
                 color: {Theme.TEXT_PRIMARY};
                 padding: 6px 10px;
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 12.5px;
                 font-weight: 500;
             }}
@@ -115,7 +115,7 @@ class SettingsPage(QWidget):
                 border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 8px;
                 color: {Theme.BTN_SEC_TEXT};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 12px;
                 font-weight: 600;
                 padding: 0 14px;
@@ -167,11 +167,11 @@ class SettingsPage(QWidget):
                 if dark:
                     return (
                         Theme.BG_SURFACE_2,
-                        "#4B5972",
-                        "#F8FAFC",
-                        "#F8FAFC",
-                        "#E2E8F0",
-                        "#101828",
+                        Theme.BORDER_STRONG,
+                        Theme.TEXT_PRIMARY,
+                        Theme.TEXT_PRIMARY,
+                        "#D4D4D8",
+                        "#101010",
                     )
                 return (
                     Theme.ACCENT_SOFT,
@@ -184,11 +184,11 @@ class SettingsPage(QWidget):
             if kind == "warning":
                 return (
                     Theme.WARNING_SOFT,
-                    "#5B4626" if dark else "#EBD19E",
+                    "#5C4430" if dark else "#EBD19E",
                     Theme.WARNING,
                     Theme.WARNING,
                     Theme.WARNING_HOVER,
-                    "#172033" if dark else "#FFFFFF",
+                    "#101010" if dark else "#FFFFFF",
                 )
             if kind == "danger":
                 return (
@@ -197,7 +197,7 @@ class SettingsPage(QWidget):
                     Theme.DANGER_TEXT,
                     Theme.DANGER,
                     Theme.DANGER_HOVER,
-                    "#101828" if dark else "#FFFFFF",
+                    "#101010" if dark else "#FFFFFF",
                 )
             return (
                 Theme.SUCCESS_SOFT_HEX,
@@ -205,7 +205,7 @@ class SettingsPage(QWidget):
                 Theme.SUCCESS,
                 Theme.SUCCESS,
                 Theme.SUCCESS_HOVER,
-                "#101828" if dark else "#FFFFFF",
+                "#101010" if dark else "#FFFFFF",
             )
 
         for btn, role in buttons:
@@ -225,7 +225,7 @@ class SettingsPage(QWidget):
                             border: 1px solid {fill};
                             border-radius: 8px;
                             color: {ink};
-                            font-family: 'PT Root UI', sans-serif;
+                            font-family: 'Google Sans', sans-serif;
                             font-size: 12px;
                             font-weight: 600;
                             padding: 0 16px;
@@ -239,8 +239,8 @@ class SettingsPage(QWidget):
             bg, bd, fg, _, _, _ = _tokens()
             card.setStyleSheet(f"QFrame#{object_name} {{ background: {bg}; border: 1px solid {bd}; border-radius: 10px; }}")
             ic.setIcon(icon.icon(color=QColor(fg)))
-            t_lbl.setStyleSheet(f"color: {fg}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
-            d_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; background: transparent; border: none;")
+            t_lbl.setStyleSheet(f"color: {fg}; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
+            d_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; background: transparent; border: none;")
 
         Theme.bind(card, _apply_card)
         return card, t_lbl, d_lbl
@@ -274,7 +274,7 @@ class SettingsPage(QWidget):
         t_lbl = QLabel(title)
         Theme.bind(t_lbl, lambda: (
             f"color: {Theme.DANGER_TEXT if danger else (Theme.TEXT_SECONDARY if subdued else Theme.TEXT_PRIMARY)}; "
-            f"font-family: 'PT Root UI', sans-serif; font-size: {'15.5px' if not subdued else '14.5px'}; "
+            f"font-family: 'Google Sans', sans-serif; font-size: {'15.5px' if not subdued else '14.5px'}; "
             "font-weight: 600; background: transparent; border: none;"
         ))
         hdr.addWidget(t_lbl)
@@ -284,7 +284,7 @@ class SettingsPage(QWidget):
             d_lbl.setWordWrap(True)
             Theme.bind(d_lbl, lambda: (
                 f"color: {Theme.TEXT_TERTIARY if subdued else Theme.TEXT_SECONDARY}; "
-                "font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 400; "
+                "font-family: 'Google Sans', sans-serif; font-size: 12px; font-weight: 400; "
                 "background: transparent; border: none;"
             ))
             hdr.addWidget(d_lbl)
@@ -319,7 +319,7 @@ class SettingsPage(QWidget):
         vl.setSpacing(2)
         t_lbl = QLabel(title)
         Theme.bind(t_lbl, lambda: (
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 12.5px; font-weight: 600; background: transparent; border: none;"
         ))
         vl.addWidget(t_lbl)
@@ -327,7 +327,7 @@ class SettingsPage(QWidget):
             d_lbl = QLabel(desc)
             d_lbl.setWordWrap(True)
             Theme.bind(d_lbl, lambda: (
-                f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; "
+                f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; "
                 "font-size: 11.5px; font-weight: 400; background: transparent; border: none;"
             ))
             vl.addWidget(d_lbl)
@@ -358,7 +358,7 @@ class SettingsPage(QWidget):
         t_lbl = QLabel(title)
         Theme.bind(t_lbl, lambda: (
             f"QLabel {{ color: {Theme.TEXT_SECONDARY if subdued else Theme.TEXT_PRIMARY}; "
-            "font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none; } "
+            "font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none; } "
             f"QLabel:disabled {{ color: {Theme.TEXT_TERTIARY}; }}"
         ))
         txt.addWidget(t_lbl)
@@ -368,7 +368,7 @@ class SettingsPage(QWidget):
             d_lbl.setWordWrap(True)
             Theme.bind(d_lbl, lambda: (
                 f"color: {Theme.TEXT_TERTIARY if subdued else Theme.TEXT_SECONDARY}; "
-                "font-family: 'PT Root UI', sans-serif; font-size: 11.5px; font-weight: 400; "
+                "font-family: 'Google Sans', sans-serif; font-size: 11.5px; font-weight: 400; "
                 "background: transparent; border: none;"
             ))
             txt.addWidget(d_lbl)
@@ -383,7 +383,7 @@ class SettingsPage(QWidget):
         col.setSpacing(5)
         lbl = QLabel(label_text)
         Theme.bind(lbl, lambda: (
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 12px; font-weight: 600; background: transparent; border: none;"
         ))
         col.addWidget(lbl)
@@ -392,7 +392,7 @@ class SettingsPage(QWidget):
             h_lbl = QLabel(hint)
             h_lbl.setWordWrap(True)
             Theme.bind(h_lbl, lambda: (
-                f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; "
+                f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; "
                 "font-size: 11px; background: transparent; border: none;"
             ))
             col.addWidget(h_lbl)
@@ -407,7 +407,7 @@ class SettingsPage(QWidget):
 
         t_lbl = QLabel(title)
         Theme.bind(t_lbl, lambda: (
-            f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 12.5px; font-weight: 600; background: transparent; border: none;"
         ))
         vl.addWidget(t_lbl)
@@ -415,7 +415,7 @@ class SettingsPage(QWidget):
         h_lbl = QLabel(help_text)
         h_lbl.setWordWrap(True)
         Theme.bind(h_lbl, lambda: (
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 11.5px; background: transparent; border: none;"
         ))
         vl.addWidget(h_lbl)
@@ -557,7 +557,7 @@ class SettingsPage(QWidget):
 
         self._unsaved_lbl = QLabel(tr("settings.save_bar.unsaved", self._language))
         Theme.bind(self._unsaved_lbl, lambda: (
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 12.5px; font-weight: 500; background: transparent; border: none;"
         ))
         bar_hl.addWidget(self._unsaved_lbl)
@@ -578,7 +578,7 @@ class SettingsPage(QWidget):
                 border: 1px solid {Theme.ACCENT_PRIMARY};
                 border-radius: 8px;
                 color: {Theme.ACCENT_INK};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 12.5px;
                 font-weight: 600;
                 padding: 0 18px;
@@ -604,7 +604,7 @@ class SettingsPage(QWidget):
                     border: 1px solid transparent;
                     border-radius: 7px;
                     color: {Theme.TEXT_SECONDARY};
-                    font-family: 'PT Root UI', sans-serif;
+                    font-family: 'Google Sans', sans-serif;
                     font-size: 12.5px;
                     font-weight: 600;
                     padding: 0 12px;
@@ -687,19 +687,19 @@ class SettingsPage(QWidget):
             cvl.setContentsMargins(14, 12, 14, 12)
             cvl.setSpacing(8)
             h = QLabel(title)
-            Theme.bind(h, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; font-weight: 600; background: transparent; border: none;")
+            Theme.bind(h, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; font-weight: 600; background: transparent; border: none;")
             cvl.addWidget(h)
             return card, cvl
 
         # 1. Workspace Status (read-only live status — never duplicates the bottom Save bar)
         ws_card, ws_vl = _rail_card("Workspace status")
         self._rail_save_status = QLabel("Synced")
-        Theme.bind(self._rail_save_status, lambda: f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
+        Theme.bind(self._rail_save_status, lambda: f"color: {Theme.SUCCESS}; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;")
         ws_vl.addWidget(self._rail_save_status)
 
         self._rail_save_hint = QLabel("All settings match your saved configuration.")
         self._rail_save_hint.setWordWrap(True)
-        Theme.bind(self._rail_save_hint, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; background: transparent; border: none;")
+        Theme.bind(self._rail_save_hint, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; background: transparent; border: none;")
         ws_vl.addWidget(self._rail_save_hint)
         vl.addWidget(ws_card)
 
@@ -707,14 +707,14 @@ class SettingsPage(QWidget):
         cfg_card, cfg_vl = _rail_card("Active profile")
         self._rail_profile_summary = QLabel("—")
         self._rail_profile_summary.setWordWrap(True)
-        Theme.bind(self._rail_profile_summary, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px; line-height: 1.5; background: transparent; border: none;")
+        Theme.bind(self._rail_profile_summary, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 12px; line-height: 1.5; background: transparent; border: none;")
         cfg_vl.addWidget(self._rail_profile_summary)
         vl.addWidget(cfg_card)
 
         # 3. App version & Runtime
         rt_card, rt_vl = _rail_card("Version & runtime")
         ver_lbl = QLabel(f"Zugzwang v{APP_VERSION} · Build {APP_BUILD}")
-        Theme.bind(ver_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 12.5px; font-weight: 600; background: transparent; border: none;")
+        Theme.bind(ver_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 12.5px; font-weight: 600; background: transparent; border: none;")
         rt_vl.addWidget(ver_lbl)
 
         is_ready = is_chromium_installed()
@@ -723,7 +723,7 @@ class SettingsPage(QWidget):
         )
         Theme.bind(self._rail_runtime_lbl, lambda: (
             f"color: {Theme.SUCCESS if is_chromium_installed() else Theme.WARNING}; "
-            "font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;"
+            "font-family: 'Google Sans', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;"
         ))
         rt_vl.addWidget(self._rail_runtime_lbl)
         vl.addWidget(rt_card)
@@ -739,7 +739,7 @@ class SettingsPage(QWidget):
         db_bytes = os.path.getsize(db_path) if os.path.exists(db_path) else 0
         db_size_str = f"{db_bytes / (1024 * 1024):.1f} MB" if db_bytes >= 1024 * 1024 else f"{max(1, db_bytes // 1024) if db_bytes > 0 else 0} KB"
         self._rail_db_lbl = QLabel(f"{leads_count} saved leads · {db_size_str}")
-        Theme.bind(self._rail_db_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
+        Theme.bind(self._rail_db_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
         l_vl.addWidget(self._rail_db_lbl)
         vl.addWidget(lic_card)
 
@@ -773,7 +773,7 @@ class SettingsPage(QWidget):
 
         sc_hint = QLabel("Tip: Press ⌘S / Ctrl+S anytime to save edits.")
         sc_hint.setWordWrap(True)
-        Theme.bind(sc_hint, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
+        Theme.bind(sc_hint, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; background: transparent; border: none;")
         act_vl.addWidget(sc_hint)
         vl.addWidget(act_card)
 
@@ -1048,9 +1048,10 @@ class SettingsPage(QWidget):
         r3.setSpacing(12)
         self._responsive_rows.append(r3)
         self._rotation_mode_combo = MacComboBox(); self._rotation_mode_combo.setFixedHeight(32)
-        self._rotation_mode_combo.addItem(tr("settings.smtp.rot.pairs", self._language), "pairs")
-        self._rotation_mode_combo.addItem(tr("settings.smtp.rot.sequential", self._language), "sequential")
-        self._rotation_mode_combo.addItem(tr("settings.smtp.rot.single", self._language), "single")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_pairs", self._language), "pairs")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_single", self._language), "single")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_batch5", self._language), "batch5")
+        self._rotation_mode_combo.addItem(tr("settings.smtp.rot_none", self._language), "none")
         self._style_combo(self._rotation_mode_combo)
         self._rotation_interval = LineEdit(); self._rotation_interval.setFixedHeight(32); self._rotation_interval.setMinimumWidth(88); self._rotation_interval.setMaximumWidth(120); self._rotation_interval.setPlaceholderText("35")
         rot_v = QDoubleValidator(5, 3600, 0, self); rot_v.setNotation(QDoubleValidator.StandardNotation)
@@ -1061,10 +1062,10 @@ class SettingsPage(QWidget):
         vl.addLayout(r3)
 
         self._chk_smtp_auth = MacSwitch()
-        vl.addWidget(self._setting_row(tr("settings.smtp.auth", self._language), self._chk_smtp_auth, tr("settings.smtp.auth.desc", self._language)))
+        vl.addWidget(self._setting_row(tr("settings.smtp.auth.title", self._language), self._chk_smtp_auth, tr("settings.smtp.auth.desc", self._language)))
 
         self._chk_smtp_tls = MacSwitch()
-        vl.addWidget(self._setting_row(tr("settings.smtp.starttls", self._language), self._chk_smtp_tls, tr("settings.smtp.starttls.desc", self._language)))
+        vl.addWidget(self._setting_row(tr("settings.smtp.tls.title", self._language), self._chk_smtp_tls, tr("settings.smtp.tls.desc", self._language)))
 
         # Deep scan & debug output (visually secondary)
         sec_box = QFrame()
@@ -1208,7 +1209,7 @@ class SettingsPage(QWidget):
             hl.setSpacing(12)
             k = QLabel(key)
             k.setMinimumWidth(140)
-            Theme.bind(k, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
+            Theme.bind(k, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
             v = QLabel(val)
             v.setTextInteractionFlags(Qt.TextSelectableByMouse)
 
@@ -1268,14 +1269,14 @@ class SettingsPage(QWidget):
         hdr.setSpacing(3)
         t_lbl = QLabel(tr("settings.danger.title", self._language))
         Theme.bind(t_lbl, lambda: (
-            f"color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.DANGER_TEXT}; font-family: 'Google Sans', sans-serif; "
             "font-size: 15.5px; font-weight: 600; background: transparent; border: none;"
         ))
         hdr.addWidget(t_lbl)
         d_lbl = QLabel("Irreversible actions are isolated here from normal preferences.")
         d_lbl.setWordWrap(True)
         Theme.bind(d_lbl, lambda: (
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 12px; font-weight: 400; background: transparent; border: none;"
         ))
         hdr.addWidget(d_lbl)
@@ -1375,7 +1376,7 @@ class SettingsPage(QWidget):
         if hasattr(self, "_rail_lic_status"):
             self._rail_lic_status.setText(status)
             self._rail_lic_status.setStyleSheet(
-                f"color: {color}; font-family: 'PT Root UI', sans-serif; font-size: 12.5px; font-weight: 600; background: transparent; border: none;"
+                f"color: {color}; font-family: 'Google Sans', sans-serif; font-size: 12.5px; font-weight: 600; background: transparent; border: none;"
             )
         self._btn_activate_card4.setText(btn_text.capitalize())
         self._btn_activate_card4.setVisible(not is_active)
@@ -1489,13 +1490,13 @@ class SettingsPage(QWidget):
             if is_dirty:
                 self._rail_save_status.setText("Pending edits")
                 self._rail_save_status.setStyleSheet(
-                    f"color: {Theme.WARNING}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;"
+                    f"color: {Theme.WARNING}; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;"
                 )
                 self._rail_save_hint.setText("Use the bottom bar to save or reset.")
             else:
                 self._rail_save_status.setText("Synced")
                 self._rail_save_status.setStyleSheet(
-                    f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;"
+                    f"color: {Theme.SUCCESS}; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 600; background: transparent; border: none;"
                 )
                 self._rail_save_hint.setText("All settings match your saved configuration.")
 
@@ -1853,7 +1854,7 @@ class SettingsPage(QWidget):
         self._check_update_btn.setEnabled(False)
         self._check_update_btn.setText("Checking...")
         self._update_card_desc.setText("Checking GitHub for updates...")
-        self._update_card_desc.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; background: transparent; border: none;")
+        self._update_card_desc.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; background: transparent; border: none;")
 
         try:
             from ..services.update_service import UpdateService
@@ -1879,7 +1880,7 @@ class SettingsPage(QWidget):
         self._check_update_btn.setEnabled(True)
         self._check_update_btn.setText("Update now")
         self._update_card_desc.setText(f"Version {version} is available! Ready to install.")
-        self._update_card_desc.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; font-weight: 600; background: transparent; border: none;")
+        self._update_card_desc.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; font-weight: 600; background: transparent; border: none;")
         self._show_app_update(version, url, release_notes)
 
     def _show_local_update_dialog(self, version: str, url: str, release_notes: str = ""):
@@ -1908,7 +1909,7 @@ class SettingsPage(QWidget):
         self._check_update_btn.setText(tr("settings.update.button", self._language).capitalize())
         Theme.refresh_all()
         self._update_card_desc.setText(f"Zugzwang is up to date (v{APP_VERSION}, build {APP_BUILD}).")
-        self._update_card_desc.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11.5px; background: transparent; border: none;")
+        self._update_card_desc.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; background: transparent; border: none;")
         InfoBar.info(
             "Up to Date",
             f"You are running the latest version of Zugzwang (v{APP_VERSION}).",

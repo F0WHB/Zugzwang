@@ -188,7 +188,7 @@ if sys.platform == 'darwin':
             'CFBundleName': 'ZUGZWANG',
             'CFBundleDisplayName': 'ZUGZWANG',
             'CFBundleVersion': '0',
-            'CFBundleShortVersionString': '1.7.0',
+            'CFBundleShortVersionString': '2.0.0',
             'NSHighResolutionCapable': 'True',
         },
     )

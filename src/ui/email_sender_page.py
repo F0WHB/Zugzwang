@@ -321,7 +321,7 @@ class ManualRecipientDialog(QDialog):
 
         title = QLabel(tr("Add Recipient", self._language))
         Theme.bind(title, lambda: (
-            f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 18px; font-weight: 700; background: transparent; border: none;"
         ))
         layout.addWidget(title)
@@ -329,14 +329,14 @@ class ManualRecipientDialog(QDialog):
         subtitle = QLabel(tr("Type one email address and add it directly to the queue.", self._language))
         subtitle.setWordWrap(True)
         Theme.bind(subtitle, lambda: (
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 12px; background: transparent; border: none;"
         ))
         layout.addWidget(subtitle)
 
         field_label = QLabel(tr("RECIPIENT EMAIL", self._language))
         Theme.bind(field_label, lambda: (
-            f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 10px; font-weight: 600; letter-spacing: 1px; "
             "background: transparent; border: none;"
         ))
@@ -351,7 +351,7 @@ class ManualRecipientDialog(QDialog):
                 border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 10px;
                 color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 padding: 0 12px;
             }}
@@ -365,7 +365,7 @@ class ManualRecipientDialog(QDialog):
         self._error_label = QLabel("")
         self._error_label.setWordWrap(True)
         Theme.bind(self._error_label, lambda: (
-            f"color: {Theme.WARNING}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.WARNING}; font-family: 'Google Sans', sans-serif; "
             "font-size: 11px; background: transparent; border: none;"
         ))
         self._error_label.hide()
@@ -671,7 +671,6 @@ class EmailSenderPage(QWidget):
         self._btn_dedup = QPushButton(tr("send.button.clean", self._language))
         self._btn_dedup.setCursor(Qt.PointingHandCursor)
         self._btn_dedup.setToolTip("Remove duplicate emails")
-        Theme.bind(self._btn_dedup, Theme.secondary_button)
         self._rec_count = QLabel(tr("send.badge.emails", self._language).format(count=0))
         
         self._recipient_list = RecipientListWidget()
@@ -697,12 +696,12 @@ class EmailSenderPage(QWidget):
         self._btn_purge_sent.setCursor(Qt.PointingHandCursor)
         self._btn_purge_sent.setToolTip("Remove already sent emails")
         
-        self._btn_send_one = PushButton(tr("send.button.send_one", self._language))
-        self._btn_stop = PushButton(tr("send.button.stop", self._language))
+        self._btn_send_one = QPushButton(tr("send.button.send_one", self._language))
+        self._btn_stop = QPushButton(tr("send.button.stop", self._language))
         self._btn_stop.setEnabled(False)
-        self._btn_export = PushButton(tr("send.button.export", self._language))
-        self._btn_send_all = PushButton(tr("send.button.send_all", self._language))
-        self._btn_clear_data = PushButton(tr("send.button.clear", self._language))
+        self._btn_export = QPushButton(tr("send.button.export", self._language))
+        self._btn_send_all = QPushButton(tr("send.button.send_all", self._language))
+        self._btn_clear_data = QPushButton(tr("send.button.clear", self._language))
         
         # New Search & Delete
         self._search_input = LineEdit()
@@ -801,37 +800,39 @@ class EmailSenderPage(QWidget):
         action_buttons.setStyleSheet("background: transparent; border: none;")
         ab_hl = QHBoxLayout(action_buttons)
         ab_hl.setContentsMargins(0, 0, 0, 0)
-        ab_hl.setSpacing(8)
+        ab_hl.setSpacing(6)
 
         self._status_badge = QLabel(tr("send.status.ready", self._language))
         Theme.bind(self._status_badge, lambda: (
-            f"color: {Theme.SUCCESS}; font-family: 'PT Root UI', sans-serif; "
-            "font-weight: 600; font-size: 10px; letter-spacing: 1.0px; border-radius: 6px; padding: 3px 6px;"
+            f"color: {Theme.SUCCESS}; font-family: 'Google Sans', sans-serif; "
+            "font-weight: 600; font-size: 11px; border-radius: 6px; padding: 2px 4px;"
         ))
         ab_hl.addWidget(self._status_badge, 0, Qt.AlignVCenter)
 
-        self._btn_send_one.setFixedHeight(36)
+        _hdr_btn_pad = "QPushButton { padding: 0 11px; font-size: 12px; }"
+
+        self._btn_send_one.setFixedHeight(32)
         self._btn_send_one.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
         self._btn_send_one.setCursor(Qt.PointingHandCursor)
-        Theme.bind(self._btn_send_one, Theme.zugzwang_success_button)
+        Theme.bind(self._btn_send_one, lambda: Theme.zugzwang_success_button() + _hdr_btn_pad)
         ab_hl.addWidget(self._btn_send_one)
 
-        self._btn_stop.setFixedHeight(36)
+        self._btn_stop.setFixedHeight(32)
         self._btn_stop.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
         self._btn_stop.setCursor(Qt.PointingHandCursor)
-        Theme.bind(self._btn_stop, Theme.secondary_button)
+        Theme.bind(self._btn_stop, lambda: Theme.secondary_button() + _hdr_btn_pad)
         ab_hl.addWidget(self._btn_stop)
 
-        self._btn_clear_data.setFixedHeight(36)
+        self._btn_clear_data.setFixedHeight(32)
         self._btn_clear_data.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
-        Theme.bind(self._btn_clear_data, Theme.zugzwang_danger_button)
+        Theme.bind(self._btn_clear_data, lambda: Theme.zugzwang_danger_button() + _hdr_btn_pad)
         self._btn_clear_data.clicked.connect(self._clear_all_data)
         ab_hl.addWidget(self._btn_clear_data)
 
-        self._btn_send_all.setFixedHeight(36)
+        self._btn_send_all.setFixedHeight(32)
         self._btn_send_all.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
         self._btn_send_all.setCursor(Qt.PointingHandCursor)
-        Theme.bind(self._btn_send_all, Theme.zugzwang_primary_button)
+        Theme.bind(self._btn_send_all, lambda: Theme.zugzwang_primary_button() + _hdr_btn_pad)
         ab_hl.addWidget(self._btn_send_all)
 
         monitor = self._build_monitor_section()
@@ -862,12 +863,12 @@ class EmailSenderPage(QWidget):
         badge = QLabel(num)
         badge.setFixedSize(20, 20)
         badge.setAlignment(Qt.AlignCenter)
-        Theme.bind(badge, lambda: f"color: {Theme.TEXT_PRIMARY}; background: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 10px; font-family: 'PT Root UI', sans-serif; font-weight: 700; font-size: 11px;")
+        Theme.bind(badge, lambda: f"color: {Theme.TEXT_PRIMARY}; background: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 10px; font-family: 'Google Sans', sans-serif; font-weight: 700; font-size: 11px;")
         hdr.addWidget(badge)
         hdr.addSpacing(12)
 
-        ttl = QLabel(title.upper())
-        Theme.bind(ttl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 1.6px; background: transparent; border: none;")
+        ttl = QLabel(title)
+        Theme.bind(ttl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-weight: 600; font-size: 13px; background: transparent; border: none;")
         hdr.addWidget(ttl)
         hdr.addStretch(1)
 
@@ -917,7 +918,7 @@ class EmailSenderPage(QWidget):
         Theme.bind(settings_btn, lambda: f"""
             QPushButton {{
                 color: {Theme.BTN_SEC_TEXT};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 10px;
                 font-weight: 700;
                 letter-spacing: 1.0px;
@@ -953,7 +954,7 @@ class EmailSenderPage(QWidget):
         status_row.addWidget(status_dot)
 
         txt_status = QLabel(tr("email.identity.connected", self._language) if is_configured else tr("email.identity.not_configured", self._language))
-        Theme.bind(txt_status, lambda: f"color: {Theme.SUCCESS if is_configured else Theme.TEXT_TERTIARY}; font-family: '.SF Pro Text', 'PT Root UI', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
+        Theme.bind(txt_status, lambda: f"color: {Theme.SUCCESS if is_configured else Theme.TEXT_TERTIARY}; font-family: '.Google Sans', 'Google Sans', sans-serif; font-size: 12px; font-weight: 500; background: transparent; border: none;")
         status_row.addWidget(txt_status)
 
         test_btn = QPushButton(tr("email.identity.test", self._language))
@@ -961,7 +962,7 @@ class EmailSenderPage(QWidget):
         Theme.bind(test_btn, lambda: f"""
             QPushButton {{
                 color: {Theme.BTN_SEC_TEXT};
-                font-family: '.SF Pro Text', 'PT Root UI', sans-serif;
+                font-family: '.Google Sans', 'Google Sans', sans-serif;
                 font-size: 10px;
                 font-weight: 700;
                 letter-spacing: 0.5px;
@@ -992,7 +993,7 @@ class EmailSenderPage(QWidget):
         grid.setVerticalSpacing(6)
 
         def _identity_lbl_style():
-            return f"color: {Theme.TEXT_SECONDARY}; font-family: '.SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 1.0px; text-transform: uppercase; background: transparent; border: none;"
+            return f"color: {Theme.TEXT_SECONDARY}; font-family: '.Google Sans', 'Google Sans', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 1.0px; text-transform: uppercase; background: transparent; border: none;"
 
         lbl_usr = QLabel(tr("email.identity.sender", self._language))
         Theme.bind(lbl_usr, _identity_lbl_style)
@@ -1031,7 +1032,7 @@ class EmailSenderPage(QWidget):
 
         def add_det(lbl, val, is_success: bool = False):
             l = QLabel(lbl)
-            Theme.bind(l, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: '.SF Pro Text', 'PT Root UI', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.0px; text-transform: uppercase; background: transparent; border: none;")
+            Theme.bind(l, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: '.Google Sans', 'Google Sans', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1.0px; text-transform: uppercase; background: transparent; border: none;")
             v = QLabel(val)
             Theme.bind(v, lambda: f"color: {Theme.SUCCESS if is_success else Theme.TEXT_SECONDARY}; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-weight: 500; background: transparent; border: none;")
             h = QHBoxLayout()
@@ -1069,7 +1070,7 @@ class EmailSenderPage(QWidget):
         return f"""
             QPushButton {{
                 color: {Theme.SUCCESS if active else Theme.BTN_SEC_TEXT};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 10px;
                 font-weight: 700;
                 letter-spacing: 1.0px;
@@ -1119,7 +1120,7 @@ class EmailSenderPage(QWidget):
             enabled = [a for a in accounts if a.is_enabled]
             rotation_mode = getattr(config_manager.settings, "email_rotation_mode", "pairs")
             mode_label = {
-                "pairs": "Pairs (2 per acc)",
+                "pairs": "Pairs (2x)",
                 "single": "1-by-1",
                 "batch5": "5 per acc",
                 "none": "Single Acc"
@@ -1146,9 +1147,10 @@ class EmailSenderPage(QWidget):
 
     def _build_payload_section(self) -> QWidget:
         container = QWidget()
+        container.setObjectName("PayloadContainer")
         container.setMinimumHeight(0)
         container.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        container.setStyleSheet("QWidget { background: transparent; border: none; }")
+        container.setStyleSheet("#PayloadContainer { background: transparent; border: none; }")
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
@@ -1183,23 +1185,23 @@ class EmailSenderPage(QWidget):
         lbl_row_host.setStyleSheet("background: transparent; border: none;")
         lbl_row = QHBoxLayout(lbl_row_host)
         lbl_row.setContentsMargins(0, 1, 0, 1)
-        lbl_row.setSpacing(12)
+        lbl_row.setSpacing(6)
 
         lbl_msg = self._field_label(tr("email.content", self._language))
-        lbl_msg.setFixedHeight(32)
+        lbl_msg.setFixedHeight(30)
         lbl_row.addWidget(lbl_msg, 0, Qt.AlignVCenter)
 
         # --- Left Cluster: Content Action Icons ---
         actions_h = QHBoxLayout()
-        actions_h.setSpacing(8)
+        actions_h.setSpacing(4)
 
         from PySide6.QtCore import QSize
         for btn, tip in [
             (self._preview_btn, "Preview"),
             (self._placeholder_btn, "Insert Placeholders ({{BERUF}}, {{FIRMA}}, etc.)"),
         ]:
-            btn.setFixedSize(32, 32)
-            btn.setIconSize(QSize(16, 16))
+            btn.setFixedSize(28, 28)
+            btn.setIconSize(QSize(15, 15))
             btn.setCursor(Qt.PointingHandCursor)
             btn.setToolTip(tip)
             Theme.bind(btn, self._icon_button_stylesheet)
@@ -1214,7 +1216,7 @@ class EmailSenderPage(QWidget):
 
         # --- Right Cluster: File Count, Attachment Actions & HTML Toggle ---
         status_h = QHBoxLayout()
-        status_h.setSpacing(8)
+        status_h.setSpacing(4)
 
         Theme.bind(self._attach_badge, self._attach_badge_stylesheet)
         status_h.addWidget(self._attach_badge, 0, Qt.AlignVCenter)
@@ -1223,17 +1225,17 @@ class EmailSenderPage(QWidget):
             (self._attach_btn, "Attach Files"),
             (self._attach_clear_btn, "Clear Attachments"),
         ]:
-            btn.setFixedSize(32, 32)
-            btn.setIconSize(QSize(16, 16))
+            btn.setFixedSize(28, 28)
+            btn.setIconSize(QSize(15, 15))
             btn.setCursor(Qt.PointingHandCursor)
             btn.setToolTip(tip)
             Theme.bind(btn, self._icon_button_stylesheet)
             status_h.addWidget(btn, 0, Qt.AlignVCenter)
 
-        status_h.addSpacing(6)
+        status_h.addSpacing(4)
 
         html_lbl = QLabel(tr("email.content.html", self._language))
-        Theme.bind(html_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 600; background: transparent; border: none;")
+        Theme.bind(html_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 12px; font-weight: 600; background: transparent; border: none;")
         status_h.addWidget(html_lbl, 0, Qt.AlignVCenter)
         
         self._type_toggle.toggled.connect(self._save_fields)
@@ -1252,9 +1254,10 @@ class EmailSenderPage(QWidget):
 
     def _build_monitor_section(self) -> QWidget:
         container = QWidget()
+        container.setObjectName("MonitorContainer")
         container.setMinimumHeight(0)
         container.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        container.setStyleSheet("QWidget { background: transparent; border: none; }")
+        container.setStyleSheet("#MonitorContainer { background: transparent; border: none; }")
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 5, 0, 0)
         layout.setSpacing(10)
@@ -1268,10 +1271,10 @@ class EmailSenderPage(QWidget):
         settings_group = QWidget()
         settings_h = QHBoxLayout(settings_group)
         settings_h.setContentsMargins(0, 0, 0, 0)
-        settings_h.setSpacing(16)
+        settings_h.setSpacing(12)
         
         def _mon_lbl_style():
-            return f"color: {Theme.TEXT_SECONDARY}; font-family: '.SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 1.0px; text-transform: uppercase; border: none; background: transparent;"
+            return f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600; border: none; background: transparent;"
 
         # Interval pair
         iv_wrap = QHBoxLayout()
@@ -1292,7 +1295,7 @@ class EmailSenderPage(QWidget):
         # Batch size pair
         bs_wrap = QHBoxLayout()
         bs_wrap.setSpacing(8)
-        bs_lbl = QLabel(tr("send.field.batch", self._language).upper())
+        bs_lbl = QLabel(tr("send.field.batch", self._language))
         Theme.bind(bs_lbl, _mon_lbl_style)
         self._batch_size.setFixedWidth(52)
         self._style_input(self._batch_size)
@@ -1312,23 +1315,23 @@ class EmailSenderPage(QWidget):
         actions_group = QWidget()
         actions_h = QHBoxLayout(actions_group)
         actions_h.setContentsMargins(0, 0, 0, 0)
-        actions_h.setSpacing(12)
+        actions_h.setSpacing(8)
         
+        _tb_btn_pad = "QPushButton { padding: 0 11px; font-size: 12px; }"
+
         self._btn_dedup.setFixedHeight(32)
-        self._btn_dedup.setMinimumWidth(90)
         self._btn_dedup.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
-        Theme.bind(self._btn_dedup, Theme.zugzwang_danger_button)
+        Theme.bind(self._btn_dedup, lambda: Theme.secondary_button() + _tb_btn_pad)
         actions_h.addWidget(self._btn_dedup, 0, Qt.AlignVCenter)
 
         self._btn_purge_sent.setFixedHeight(32)
-        self._btn_purge_sent.setMinimumWidth(130)
         self._btn_purge_sent.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
-        Theme.bind(self._btn_purge_sent, Theme.destructive_button)
+        Theme.bind(self._btn_purge_sent, lambda: Theme.zugzwang_danger_button() + _tb_btn_pad)
         actions_h.addWidget(self._btn_purge_sent, 0, Qt.AlignVCenter)
 
         rec_h.addWidget(actions_group, 0, Qt.AlignVCenter)
 
-        Theme.bind(self._rec_count, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent;")
+        Theme.bind(self._rec_count, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600; background: transparent;")
         layout.addWidget(rec_widget)
 
         # Side-by-Side Monitor Area (strict 40% Queue / 60% Live Log across all languages)
@@ -1346,9 +1349,9 @@ class EmailSenderPage(QWidget):
         rec_col.setSpacing(12)
 
         lbl_rec_row = QHBoxLayout()
-        lbl_rec_row.setSpacing(6)
+        lbl_rec_row.setSpacing(4)
         lbl_rec = self._field_label(tr("email.queue", self._language))
-        lbl_rec.setFixedHeight(32)
+        lbl_rec.setFixedHeight(28)
         lbl_rec_row.addWidget(lbl_rec)
 
         lbl_rec_row.addWidget(self._rec_count)
@@ -1358,11 +1361,13 @@ class EmailSenderPage(QWidget):
         self._status_log.anchorClicked.connect(self._on_error_anchor_clicked)
 
         self._setup_delete_menu()
+        self._btn_delete_menu.setFixedSize(28, 28)
+        self._btn_delete_menu.setIconSize(QSize(15, 15))
 
         # Search Button (opens popup)
         self._btn_search_recipient = TransparentToolButton(FluentIcon.SEARCH)
-        self._btn_search_recipient.setFixedSize(32, 32)
-        self._btn_search_recipient.setIconSize(QSize(16, 16))
+        self._btn_search_recipient.setFixedSize(28, 28)
+        self._btn_search_recipient.setIconSize(QSize(15, 15))
         self._btn_search_recipient.setToolTip("Search queue")
         self._btn_search_recipient.setCursor(Qt.PointingHandCursor)
         Theme.bind(self._btn_search_recipient, self._icon_button_stylesheet)
@@ -1372,8 +1377,8 @@ class EmailSenderPage(QWidget):
         self._last_search_text = ""
 
         self._btn_add_manual_recipient = TransparentToolButton(FluentIcon.EDIT)
-        self._btn_add_manual_recipient.setFixedSize(32, 32)
-        self._btn_add_manual_recipient.setIconSize(QSize(16, 16))
+        self._btn_add_manual_recipient.setFixedSize(28, 28)
+        self._btn_add_manual_recipient.setIconSize(QSize(15, 15))
         self._btn_add_manual_recipient.setToolTip("Add recipient manually")
         self._btn_add_manual_recipient.setCursor(Qt.PointingHandCursor)
         Theme.bind(self._btn_add_manual_recipient, self._icon_button_stylesheet)
@@ -1381,8 +1386,8 @@ class EmailSenderPage(QWidget):
 
         # Import Button (shows a popup menu with all import sources)
         self._btn_load_leads = TransparentToolButton(FluentIcon.ADD)
-        self._btn_load_leads.setFixedSize(32, 32)
-        self._btn_load_leads.setIconSize(QSize(16, 16))
+        self._btn_load_leads.setFixedSize(28, 28)
+        self._btn_load_leads.setIconSize(QSize(15, 15))
         self._btn_load_leads.setToolTip("Import recipients…")
         self._btn_load_leads.setCursor(Qt.PointingHandCursor)
         Theme.bind(self._btn_load_leads, self._icon_button_stylesheet)
@@ -1414,7 +1419,7 @@ class EmailSenderPage(QWidget):
         self._rec_stack.setCurrentWidget(self._rec_empty)
         
         rec_col.addWidget(self._rec_stack, 1)
-        monitor_split.addWidget(rec_host, 40)
+        monitor_split.addWidget(rec_host, 46)
 
         # Right (60%): Log Stack
         log_host = QWidget()
@@ -1428,7 +1433,7 @@ class EmailSenderPage(QWidget):
         log_header = QHBoxLayout()
         log_header.setSpacing(12)
         lbl_log = self._field_label(tr("email.queue.log", self._language))
-        lbl_log.setFixedHeight(32) # Perfectly vertically aligned with left side
+        lbl_log.setFixedHeight(28) # Perfectly vertically aligned with left side
         log_header.addWidget(lbl_log)
 
         log_header.addStretch(1)
@@ -1437,8 +1442,8 @@ class EmailSenderPage(QWidget):
         
         # Copy Log Button
         self._btn_copy_log = TransparentToolButton(FluentIcon.COPY)
-        self._btn_copy_log.setFixedSize(32, 32)
-        self._btn_copy_log.setIconSize(QSize(16, 16))
+        self._btn_copy_log.setFixedSize(28, 28)
+        self._btn_copy_log.setIconSize(QSize(15, 15))
         self._btn_copy_log.setToolTip("Copy Activity Log")
         self._btn_copy_log.setCursor(Qt.PointingHandCursor)
         Theme.bind(self._btn_copy_log, self._icon_button_stylesheet)
@@ -1446,8 +1451,8 @@ class EmailSenderPage(QWidget):
         log_header.addWidget(self._btn_copy_log, 0, Qt.AlignVCenter)
 
         self._btn_clear_history = TransparentToolButton(FluentIcon.BROOM)
-        self._btn_clear_history.setFixedSize(32, 32)
-        self._btn_clear_history.setIconSize(QSize(16, 16))
+        self._btn_clear_history.setFixedSize(28, 28)
+        self._btn_clear_history.setIconSize(QSize(15, 15))
         self._btn_clear_history.setToolTip("Clear Sent History")
         self._btn_clear_history.setCursor(Qt.PointingHandCursor)
         Theme.bind(self._btn_clear_history, self._icon_button_stylesheet)
@@ -1455,8 +1460,8 @@ class EmailSenderPage(QWidget):
 
         # Clear Log Button
         self._btn_clear_log = TransparentToolButton(FluentIcon.DELETE)
-        self._btn_clear_log.setFixedSize(32, 32)
-        self._btn_clear_log.setIconSize(QSize(16, 16))
+        self._btn_clear_log.setFixedSize(28, 28)
+        self._btn_clear_log.setIconSize(QSize(15, 15))
         self._btn_clear_log.setToolTip("Clear Activity Log")
         self._btn_clear_log.setCursor(Qt.PointingHandCursor)
         Theme.bind(self._btn_clear_log, self._icon_button_stylesheet)
@@ -1471,7 +1476,7 @@ class EmailSenderPage(QWidget):
                 border-radius: 10px;
                 padding: 12px;
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'PT Root UI', monospace;
+                font-family: 'Google Sans', monospace;
                 font-size: 12px;
                 line-height: 1.6;
             }}
@@ -1484,7 +1489,7 @@ class EmailSenderPage(QWidget):
         # Remove fixed height to let it expand naturally with the recipient panel
         log_stack.addWidget(self._status_log, 1)
         
-        monitor_split.addWidget(log_host, 60)
+        monitor_split.addWidget(log_host, 54)
         layout.addLayout(monitor_split, 1)
 
         return container
@@ -1509,8 +1514,8 @@ class EmailSenderPage(QWidget):
         self._save_fields()
 
     def _field_label(self, text: str) -> QLabel:
-        label = QLabel(text.upper())
-        Theme.bind(label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 1.3px; background: transparent; border: none;")
+        label = QLabel(text)
+        Theme.bind(label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
         return label
 
     def _make_field(self, label: str, widget: QWidget) -> QVBoxLayout:
@@ -1534,7 +1539,7 @@ class EmailSenderPage(QWidget):
                 padding-left: 10px;
                 padding-top: 4px;
                 padding-bottom: 4px;
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
             }}
@@ -1559,7 +1564,7 @@ class EmailSenderPage(QWidget):
                 border-radius: 8px;
                 color: {Theme.TEXT_PRIMARY};
                 padding: 10px;
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
             }}
@@ -1573,7 +1578,7 @@ class EmailSenderPage(QWidget):
         h = QHBoxLayout()
         h.setSpacing(10)
         lbl = QLabel(text)
-        Theme.bind(lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 10px; font-weight: 500; background: transparent; border: none;")
+        Theme.bind(lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 10px; font-weight: 500; background: transparent; border: none;")
 
         if on_color:
             switch.setOnColor(on_color)
@@ -2155,7 +2160,7 @@ class EmailSenderPage(QWidget):
       padding: 20px;
       background: {Theme.BG_OBSIDIAN};
       color: {Theme.TEXT_PRIMARY};
-      font-family: 'PT Root UI', -apple-system, 'Segoe UI', sans-serif;
+      font-family: 'Google Sans', -apple-system, 'Segoe UI', sans-serif;
       line-height: 1.6;
     }}
     .preview-shell {{
@@ -2229,7 +2234,7 @@ class EmailSenderPage(QWidget):
     def _attach_badge_stylesheet(self) -> str:
         count = len(getattr(self, "_attachments", []))
         color = Theme.SUCCESS if count > 0 else Theme.TEXT_TERTIARY
-        return f"color: {color}; font-family: 'PT Root UI', monospace; font-size: 11px; font-weight: 600; background: transparent; margin-right: 2px;"
+        return f"color: {color}; font-family: 'Google Sans', monospace; font-size: 11px; font-weight: 600; background: transparent; margin-right: 2px;"
 
     def _update_attachment_badge(self):
         count = len(self._attachments)
@@ -2528,7 +2533,7 @@ class EmailSenderPage(QWidget):
                 color: {Theme.TEXT_PRIMARY};
                 border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 10px;
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 padding: 4px;
             }}
@@ -2577,7 +2582,7 @@ class EmailSenderPage(QWidget):
                 border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 8px;
                 color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 padding: 0 10px;
             }}

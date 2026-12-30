@@ -13,11 +13,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QSignalBlocker, QSortFilterProxyModel, QTimer, Signal, QSize, QPoint
-from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QColor, QBrush, QFont, QPainter, QCursor
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QSignalBlocker, QSortFilterProxyModel, QTimer, Signal, QSize, QPoint, QRectF
+from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QColor, QBrush, QFont, QPainter, QPainterPath, QRegion, QCursor
 from PySide6.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget, QHeaderView, QFileDialog, QSplitter, QTableView, QFrame,
-    QLabel, QPushButton, QStyledItemDelegate, QStyleOptionViewItem, QStyle, QGraphicsDropShadowEffect, QSizePolicy, QScrollArea
+    QLabel, QPushButton, QStyledItemDelegate, QStyleOptionViewItem, QStyle, QGraphicsDropShadowEffect, QSizePolicy, QScrollArea,
+    QStackedWidget
 )
 
 from qfluentwidgets import (
@@ -99,7 +100,7 @@ class RowSelectionDelegate(QStyledItemDelegate):
         field = TABLE_COLUMNS[index.column()][0] if 0 <= index.column() < len(TABLE_COLUMNS) else ""
 
         if field == "email":
-            font = QFont("PT Root UI", 11)
+            font = QFont("Google Sans", 11)
             painter.setFont(font)
             if text and text != "—":
                 painter.setPen(QColor(Theme.SUCCESS))
@@ -111,7 +112,7 @@ class RowSelectionDelegate(QStyledItemDelegate):
 
         elif field == "source_type":
             if text and text != "—":
-                font = QFont("PT Root UI", 11)
+                font = QFont("Google Sans", 11)
                 font.setWeight(QFont.Bold)
                 painter.setFont(font)
                 fm = painter.fontMetrics()
@@ -128,12 +129,12 @@ class RowSelectionDelegate(QStyledItemDelegate):
                 painter.setPen(QColor(Theme.TEXT_PRIMARY))
                 painter.drawText(pill_rect, Qt.AlignCenter, text)
             else:
-                font = QFont("PT Root UI", 12)
+                font = QFont("Google Sans", 12)
                 painter.setFont(font)
                 painter.setPen(QColor(Theme.TEXT_TERTIARY))
                 painter.drawText(rect.adjusted(14, 0, -14, 0), Qt.AlignVCenter | Qt.AlignLeft, "—")
         else:
-            font = QFont("PT Root UI", 12)
+            font = QFont("Google Sans", 12)
             painter.setFont(font)
             if text == "—":
                 painter.setPen(QColor(Theme.TEXT_TERTIARY))
@@ -322,7 +323,7 @@ class FilterMenuItem(QWidget):
         self.label = QLabel(text)
         weight = "600" if is_selected else "400"
         color = Theme.ACCENT_ACTIVE_TEXT if is_selected else Theme.TEXT_SECONDARY
-        self.label.setStyleSheet(f"color: {color}; font-family: 'PT Root UI'; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
+        self.label.setStyleSheet(f"color: {color}; font-family: 'Google Sans'; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
         layout.addWidget(self.label)
 
         layout.addStretch()
@@ -339,7 +340,7 @@ class FilterMenuItem(QWidget):
     def _update_style(self, hovering: bool):
         text_color = Theme.TEXT_PRIMARY if hovering else (Theme.ACCENT_ACTIVE_TEXT if self.is_selected else Theme.TEXT_SECONDARY)
         weight = "600" if self.is_selected else "400"
-        self.label.setStyleSheet(f"color: {text_color}; font-family: 'PT Root UI'; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
+        self.label.setStyleSheet(f"color: {text_color}; font-family: 'Google Sans'; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
         self.setStyleSheet("background: transparent; border: none; margin: 2px 4px;")
 
     def enterEvent(self, event):
@@ -428,7 +429,7 @@ class FilterMenu(QFrame):
     def add_placeholder(self, text: str):
         lbl = QLabel(text)
         lbl.setAlignment(Qt.AlignCenter)
-        lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI'; font-size: 12px; padding: 12px; background: transparent;")
+        lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans'; font-size: 12px; padding: 12px; background: transparent;")
         self.content_layout.addWidget(lbl)
 
     def _on_item_clicked(self, text: str, index: int):
@@ -499,7 +500,7 @@ class ColumnVisibilityPanel(QFrame):
         row_l.setSpacing(12)
 
         lbl = QLabel(title)
-        lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI'; font-size: 13px; font-weight: 500; background: transparent; border: none;")
+        lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans'; font-size: 13px; font-weight: 500; background: transparent; border: none;")
         
         switch = MacSwitch()
         switch.setFixedSize(34, 20)
@@ -553,11 +554,9 @@ class FilterChip(QPushButton):
                     border: 1px solid {border_color};
                     border-radius: 7px;
                     color: {color};
-                    font-family: 'PT Root UI', sans-serif;
-                    font-size: 11px;
-                    font-weight: 600;
-                    text-transform: uppercase;
-                    letter-spacing: 0.2px;
+                    font-family: 'Google Sans', sans-serif;
+                    font-size: 11.5px;
+                    font-weight: 500;
                     padding: 0 7px;
                     text-align: left;
                     qproperty-iconSize: 9px 9px;
@@ -577,11 +576,9 @@ class FilterChip(QPushButton):
                     border: 1px solid {border_color};
                     border-radius: 9px;
                     color: {color};
-                    font-family: 'PT Root UI', sans-serif;
-                    font-size: 11.5px;
+                    font-family: 'Google Sans', sans-serif;
+                    font-size: 12px;
                     font-weight: 500;
-                    text-transform: uppercase;
-                    letter-spacing: 0.6px;
                     padding: 0 11px;
                     text-align: left;
                     qproperty-iconSize: 10px 10px;
@@ -771,8 +768,8 @@ class DetailPanel(QFrame):
     close_requested = Signal()
 
     # ── Font stacks used across elements ──
-    _FONT_DISPLAY = "'PT Root UI', -apple-system, BlinkMacSystemFont, sans-serif"
-    _FONT_TEXT    = "'PT Root UI', -apple-system, BlinkMacSystemFont, sans-serif"
+    _FONT_DISPLAY = "'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif"
+    _FONT_TEXT    = "'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif"
     _TRANSITION   = "all 150ms cubic-bezier(0.4,0,0.2,1)"
 
     def __init__(self):
@@ -1236,6 +1233,7 @@ class ResultsPage(QWidget):
 
     def _build_ui(self):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        Theme.bind(self, lambda: f"ResultsPage {{ background: {Theme.BG_OBSIDIAN}; }}")
         self.mainLayout = QVBoxLayout(self)
         self.mainLayout.setContentsMargins(16, 14, 16, 14)
         self.mainLayout.setSpacing(12)
@@ -1274,13 +1272,13 @@ class ResultsPage(QWidget):
                 ico.setIcon(fluent_icon.icon(color=QColor(ic_c)))
                 cnt.setStyleSheet(
                     f"color: {val_c};"
-                    "font-family: 'PT Root UI', sans-serif;"
+                    "font-family: 'Google Sans', sans-serif;"
                     "font-size: 12.5px; font-weight: 700;"
                     "background: transparent; border: none;"
                 )
                 lbl.setStyleSheet(
                     f"color: {Theme.TEXT_SECONDARY};"
-                    "font-family: 'PT Root UI', sans-serif;"
+                    "font-family: 'Google Sans', sans-serif;"
                     "font-size: 11px; font-weight: 500;"
                     "background: transparent; border: none;"
                 )
@@ -1340,7 +1338,7 @@ class ResultsPage(QWidget):
                 border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 7px;
                 color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 11.5px;
                 font-weight: 500;
                 padding: 0 4px 0 9px;
@@ -1361,11 +1359,11 @@ class ResultsPage(QWidget):
         self._source_chip.clicked.connect(self._show_source_menu)
         filters_lay.addWidget(self._source_chip)
 
-        self._status_chip = FilterChip(tr("results.filter.all_statuses", self._language).upper(), embedded=True)
+        self._status_chip = FilterChip(tr("results.filter.all_statuses", self._language), embedded=True)
         self._status_chip.clicked.connect(self._show_status_menu)
         filters_lay.addWidget(self._status_chip)
 
-        self._city_chip = FilterChip(tr("results.filter.all_cities", self._language).upper(), embedded=True)
+        self._city_chip = FilterChip(tr("results.filter.all_cities", self._language), embedded=True)
         self._city_chip.clicked.connect(self._show_city_menu)
         filters_lay.addWidget(self._city_chip)
 
@@ -1425,7 +1423,7 @@ class ResultsPage(QWidget):
                 Theme.bind(button, lambda b=button, ic=icon: (
                     b.setIcon(ic.icon(color=Theme.ACCENT_INK)),
                     f"QPushButton {{ background: {Theme.ACCENT_PRIMARY}; border: 1px solid {Theme.ACCENT_PRIMARY}; border-radius: 10px; "
-                    f"color: {Theme.ACCENT_INK}; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
+                    f"color: {Theme.ACCENT_INK}; font-family: 'Google Sans', sans-serif; font-size: 11px; "
                     "font-weight: 700; letter-spacing: 0.5px; padding: 0 11px; }"
                     f"QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}"
                     f"QPushButton:pressed {{ background: {Theme.ACCENT_PRESSED}; border-color: {Theme.ACCENT_PRESSED}; }}"
@@ -1435,7 +1433,7 @@ class ResultsPage(QWidget):
                 Theme.bind(button, lambda b=button, ic=icon: (
                     b.setIcon(ic.icon(color=Theme.BTN_SEC_TEXT)),
                     f"QPushButton {{ background: {Theme.BTN_SEC_BG}; border: 1px solid {Theme.BTN_SEC_BORDER}; border-radius: 10px; "
-                    f"color: {Theme.BTN_SEC_TEXT}; font-family: 'PT Root UI', sans-serif; font-size: 11px; "
+                    f"color: {Theme.BTN_SEC_TEXT}; font-family: 'Google Sans', sans-serif; font-size: 11px; "
                     "font-weight: 600; letter-spacing: 0.5px; padding: 0 10px; }"
                     f"QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border-color: {Theme.BORDER_STRONG}; }}"
                     f"QPushButton:pressed {{ background: {Theme.BTN_SEC_PRESSED}; }}"
@@ -1478,7 +1476,16 @@ class ResultsPage(QWidget):
         self._proxy = LeadFilterProxy()
         self._proxy.setSourceModel(self._model)
 
-        self._table = QTableView()
+        class _RoundedResultsTable(QTableView):
+            def resizeEvent(self, event):
+                super().resizeEvent(event)
+                r = self.rect()
+                if r.width() > 4 and r.height() > 4:
+                    path = QPainterPath()
+                    path.addRoundedRect(QRectF(r), 8.5, 8.5)
+                    self.setMask(QRegion(path.toFillPolygon().toPolygon()))
+
+        self._table = _RoundedResultsTable()
         self._table.setModel(self._proxy)
         self._table.setAlternatingRowColors(False)
         self._table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -1501,8 +1508,8 @@ class ResultsPage(QWidget):
         self._table.customContextMenuRequested.connect(self._on_context_menu)
         self._table.setItemDelegate(RowSelectionDelegate(self._table))
         Theme.bind(self._table, lambda: f"""
-            QTableView {{
-                background-color: transparent;
+            QTableView, QTableView > QWidget {{
+                background-color: {Theme.BG_ZINC};
                 border: none;
                 color: {Theme.TEXT_SECONDARY};
                 gridline-color: transparent;
@@ -1519,21 +1526,24 @@ class ResultsPage(QWidget):
             QTableView::item:selected {{
                 color: {Theme.TEXT_PRIMARY};
             }}
-            QHeaderView {{
-                background-color: transparent;
-            }}
-            QHeaderView::section {{
-                background-color: transparent;
+            QHeaderView, QHeaderView::section {{
+                background-color: {Theme.BG_ZINC};
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'PT Root UI', sans-serif;
-                font-weight: 600;
+                font-family: 'Google Sans', sans-serif;
+                font-weight: 500;
                 font-size: 12px;
-                letter-spacing: 1.4px;
-                text-transform: uppercase;
+                letter-spacing: 0px;
                 padding: 0 14px;
-                height: 32px;
+                height: 34px;
                 border: none;
                 border-bottom: 1px solid {Theme.BORDER_LIGHT};
+            }}
+            QHeaderView {{
+                border-top-left-radius: 8px;
+                border-top-right-radius: 8px;
+            }}
+            QAbstractScrollArea::corner {{
+                background: {Theme.BG_ZINC};
             }}
             QScrollBar:vertical {{
                 background: transparent; width: 6px; margin: 0;
@@ -1552,16 +1562,45 @@ class ResultsPage(QWidget):
             QScrollBar::handle:horizontal:hover {{ background: {Theme.SCROLLBAR_HOVER}; }}
             QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
         """)
+        self._table.viewport().setAutoFillBackground(True)
         for idx, (_, _, width) in enumerate(TABLE_COLUMNS):
             self._table.setColumnWidth(idx, width)
         self._table.selectionModel().currentRowChanged.connect(self._on_row_selected)
         
         table_wrap = QFrame()
         table_wrap.setObjectName("tableWrap")
-        table_wrap.setStyleSheet(f"QFrame#tableWrap {{ background: transparent; border: none; }}")
+        Theme.bind(table_wrap, lambda: f"QFrame#tableWrap {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 10px; }}")
         tw_layout = QVBoxLayout(table_wrap)
-        tw_layout.setContentsMargins(0, 0, 0, 0)
-        tw_layout.addWidget(self._table)
+        tw_layout.setContentsMargins(2, 2, 2, 2)
+
+        from .components import EmptyStateWidget
+        empty_title = {
+            "de": "Noch keine Leads",
+            "fr": "Aucun prospect",
+            "ar": "لا توجد نتائج بعد",
+        }.get(self._language, "No leads yet")
+        empty_desc = {
+            "de": "Starten Sie eine neue Suche oder importieren Sie Kontakte aus CSV / Excel.",
+            "fr": "Lancez une recherche ou importez des contacts depuis CSV / Excel.",
+            "ar": "ابدأ بحثاً جديداً أو قم باستيراد جهات الاتصال من ملف CSV أو Excel.",
+        }.get(self._language, "Start a new search or import contacts from CSV or Excel.")
+        empty_cta = {
+            "de": "Importieren",
+            "fr": "Importer",
+            "ar": "استيراد",
+        }.get(self._language, "Import")
+
+        self._table_empty = EmptyStateWidget(
+            FluentIcon.SEARCH,
+            title=empty_title,
+            description=empty_desc,
+            button_text=empty_cta,
+            button_callback=self._handle_import,
+        )
+        self._table_stack = QStackedWidget()
+        self._table_stack.addWidget(self._table_empty)
+        self._table_stack.addWidget(self._table)
+        tw_layout.addWidget(self._table_stack)
 
         self._splitter.addWidget(table_wrap)
 
@@ -2024,6 +2063,9 @@ class ResultsPage(QWidget):
         self._reset_filters_btn.setIcon(FluentIcon.SYNC.icon(color=Theme.ACCENT_ACTIVE_TEXT if filtered else Theme.TEXT_TERTIARY))
         self._stat_emails.setText(f"{self._model.email_count:,}")
         self._stat_phones.setText(f"{self._model.phone_count:,}")
+        if hasattr(self, "_table_stack"):
+            visible = self._proxy.rowCount()
+            self._table_stack.setCurrentWidget(self._table if visible > 0 else self._table_empty)
 
     def _on_row_selected(self, current, previous):
         if not current.isValid():

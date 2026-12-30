@@ -343,7 +343,7 @@ class LeadRowWidget(QFrame):
         company = ElidedLabel(name)
         Theme.bind(company, lambda: f"""
             color: {Theme.TEXT_PRIMARY};
-            font-family: 'PT Root UI', sans-serif;
+            font-family: 'Google Sans', sans-serif;
             font-size: 13px;
             font-weight: 600;
             background: transparent;
@@ -362,7 +362,7 @@ class LeadRowWidget(QFrame):
         meta   = ElidedLabel(sub_text)
         Theme.bind(meta, lambda: f"""
             color: {Theme.TEXT_SECONDARY};
-            font-family: 'PT Root UI', sans-serif;
+            font-family: 'Google Sans', sans-serif;
             font-size: 11px;
             font-weight: 400;
             background: transparent;
@@ -385,21 +385,21 @@ class LeadRowWidget(QFrame):
             self.setStyleSheet(f"""
                 QFrame#leadRow {{
                     background: {Theme.ACCENT_SOFT};
-                    border: 1px solid {Theme.ACCENT_PRIMARY};
-                    border-radius: 6px;
-                    margin: 0px;
+                    border: 1.5px solid {Theme.ACCENT_PRIMARY};
+                    border-radius: 8px;
+                    margin: 1px 0px;
                 }}
             """)
         else:
             self.setStyleSheet(f"""
                 QFrame#leadRow {{
-                    background: {Theme.BG_SURFACE_2};
-                    border: 1px solid transparent;
+                    background: {Theme.BG_ZINC};
+                    border: 1px solid {Theme.BORDER_SUBTLE};
                     border-radius: 8px;
                     margin: 1px 0px;
                 }}
                 QFrame#leadRow:hover {{
-                    background: {Theme.BTN_SEC_HOVER};
+                    background: {Theme.BG_SURFACE_2};
                     border-color: {Theme.BORDER_LIGHT};
                 }}
             """)
@@ -736,14 +736,14 @@ class AppleConfirmDialog(QDialog):
         bg_layout.setSpacing(8)
 
         title_lbl = QLabel(title)
-        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 16px; font-weight: 600; background: transparent; border: none;")
+        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 16px; font-weight: 600; background: transparent; border: none;")
         title_lbl.setAlignment(Qt.AlignCenter)
         bg_layout.addWidget(title_lbl)
 
         text_lbl = QLabel(text)
         text_lbl.setWordWrap(True)
         text_lbl.setAlignment(Qt.AlignCenter)
-        Theme.bind(text_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
+        Theme.bind(text_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
         bg_layout.addWidget(text_lbl, 1)
 
         btn_layout = QHBoxLayout()
@@ -762,9 +762,9 @@ class AppleConfirmDialog(QDialog):
         if confirm_color.lower() in ("primary", "#30d158"):
             Theme.bind(btn_delete, lambda: Theme.zugzwang_primary_button(radius=8))
         elif not confirm_color or confirm_color.lower() == "#ff453a":
-            Theme.bind(btn_delete, lambda: f"QPushButton {{ background: {Theme.DANGER}; color: #FFFFFF; border: none; border-radius: 8px; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; }} QPushButton:hover {{ background: {Theme.DANGER_HOVER}; }}")
+            Theme.bind(btn_delete, lambda: f"QPushButton {{ background: {Theme.DANGER}; color: #FFFFFF; border: none; border-radius: 8px; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 600; }} QPushButton:hover {{ background: {Theme.DANGER_HOVER}; }}")
         else:
-            btn_delete.setStyleSheet(f"QPushButton {{ background: {confirm_color}; color: #FFFFFF; border: none; border-radius: 8px; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 600; }} QPushButton:hover {{ background: {confirm_color}CC; }}")
+            btn_delete.setStyleSheet(f"QPushButton {{ background: {confirm_color}; color: #FFFFFF; border: none; border-radius: 8px; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 600; }} QPushButton:hover {{ background: {confirm_color}CC; }}")
         btn_delete.clicked.connect(self.accept)
 
         btn_layout.addWidget(btn_cancel)
@@ -825,7 +825,7 @@ class ZeugnisCard(QFrame):
             QLabel {{
                 background: {Theme.BG_INPUT};
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+                font-family: 'Google Sans', -apple-system, sans-serif;
                 font-size: 11px;
                 font-weight: 700;
                 border-radius: 6px;
@@ -866,7 +866,7 @@ class ZeugnisCard(QFrame):
         title_lbl = QLabel(filename)
         title_lbl.setStyleSheet(f"""
             color: {Theme.TEXT_PRIMARY};
-            font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+            font-family: 'Google Sans', -apple-system, sans-serif;
             font-size: 13px;
             font-weight: 600;
             background: transparent;
@@ -889,7 +889,7 @@ class ZeugnisCard(QFrame):
         sub_lbl = QLabel(f"PDF • {size_str}")
         sub_lbl.setStyleSheet(f"""
             color: {status_color};
-            font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+            font-family: 'Google Sans', -apple-system, sans-serif;
             font-size: 11px;
             font-weight: 400;
             background: transparent;
@@ -909,7 +909,7 @@ class ZeugnisCard(QFrame):
                 border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 6px;
                 color: {Theme.BTN_SEC_TEXT};
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+                font-family: 'Google Sans', -apple-system, sans-serif;
                 font-size: 11px;
                 font-weight: 600;
                 padding: 0px;
@@ -954,7 +954,7 @@ class ZeugnisCard(QFrame):
                 border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 6px;
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+                font-family: 'Google Sans', -apple-system, sans-serif;
                 font-size: 11px;
                 font-weight: 600;
                 padding: 0px;
@@ -1058,7 +1058,7 @@ class ZeugisseManagerDialog(QDialog):
         title_lbl = QLabel("Manage Zeugnisse")
         title_lbl.setStyleSheet(f"""
             color: {Theme.TEXT_PRIMARY};
-            font-family: 'SF Pro Display', 'PT Root UI', -apple-system, sans-serif;
+            font-family: 'Google Sans', -apple-system, sans-serif;
             font-size: 17px;
             font-weight: 700;
             background: transparent;
@@ -1069,7 +1069,7 @@ class ZeugisseManagerDialog(QDialog):
         sub_lbl = QLabel("Attach and reorder certificate PDFs for your application.")
         sub_lbl.setStyleSheet(f"""
             color: {Theme.TEXT_SECONDARY};
-            font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+            font-family: 'Google Sans', -apple-system, sans-serif;
             font-size: 12px;
             font-weight: 400;
             background: transparent;
@@ -1089,7 +1089,7 @@ class ZeugisseManagerDialog(QDialog):
                 border: 1px solid {Theme.BTN_SEC_BORDER};
                 border-radius: 14px;
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'SF Pro Text', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 12px;
                 font-weight: 600;
                 padding: 0px;
@@ -1175,7 +1175,7 @@ class ZeugisseManagerDialog(QDialog):
         self.count_lbl = QLabel("")
         self.count_lbl.setStyleSheet(f"""
             color: {Theme.TEXT_SECONDARY};
-            font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+            font-family: 'Google Sans', -apple-system, sans-serif;
             font-size: 11px;
             font-weight: 500;
             background: transparent;
@@ -1192,7 +1192,7 @@ class ZeugisseManagerDialog(QDialog):
                 background: transparent;
                 border: none;
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+                font-family: 'Google Sans', -apple-system, sans-serif;
                 font-size: 11px;
                 text-decoration: underline;
                 padding: 0 4px;
@@ -1307,7 +1307,7 @@ class ZeugisseManagerDialog(QDialog):
             e_title = QLabel("No Certificates Attached")
             e_title.setStyleSheet(f"""
                 color: {Theme.TEXT_PRIMARY};
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+                font-family: 'Google Sans', -apple-system, sans-serif;
                 font-size: 14px;
                 font-weight: 600;
                 background: transparent;
@@ -1319,7 +1319,7 @@ class ZeugisseManagerDialog(QDialog):
             e_sub = QLabel("Drag and drop PDF files here, or click to browse.")
             e_sub.setStyleSheet(f"""
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'SF Pro Text', 'PT Root UI', -apple-system, sans-serif;
+                font-family: 'Google Sans', -apple-system, sans-serif;
                 font-size: 12px;
                 font-weight: 400;
                 background: transparent;
@@ -1436,7 +1436,7 @@ class DocCardRow(QFrame):
         # Position indicator number (1., 2., 3., 4.)
         self.pos_lbl = QLabel(f"{idx + 1}.")
         self.pos_lbl.setFixedWidth(14)
-        Theme.bind(self.pos_lbl, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; font-size: 10px; font-weight: 700; background: transparent; border: none;")
+        Theme.bind(self.pos_lbl, lambda: f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; font-size: 10px; font-weight: 700; background: transparent; border: none;")
         rl.addWidget(self.pos_lbl)
 
         # Main clickable area with icon, title, and clean status
@@ -1455,7 +1455,7 @@ class DocCardRow(QFrame):
         m_layout.addWidget(icon_w)
 
         title_lbl = QLabel(meta["title"])
-        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
         m_layout.addWidget(title_lbl, 0)
 
         sub_text = str(meta.get("sub", "") or "")
@@ -1463,7 +1463,7 @@ class DocCardRow(QFrame):
         sub_lbl.setMinimumWidth(0)
         sub_lbl.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         sub_lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        sub_lbl.setStyleSheet(f"color: {meta['color']}; font-family: 'PT Root UI', sans-serif; font-size: 10px; font-weight: 500; background: transparent; border: none;")
+        sub_lbl.setStyleSheet(f"color: {meta['color']}; font-family: 'Google Sans', sans-serif; font-size: 10px; font-weight: 500; background: transparent; border: none;")
         m_layout.addWidget(sub_lbl, 1)
 
         if on_action:
@@ -1720,7 +1720,7 @@ class EditPage(QWidget):
                     background: transparent;
                     border: none;
                     color: {Theme.TEXT_PRIMARY};
-                    font-family: system-ui, -apple-system, "SF Pro Text", sans-serif;
+                    font-family: system-ui, -apple-system, "Google Sans", sans-serif;
                     font-size: 12px;
                     font-weight: 400;
                     padding: 0px;
@@ -1787,7 +1787,7 @@ class EditPage(QWidget):
         self._filter_btns = {}
         for label_key, key in [("edit.tab.all", "all"), ("edit.tab.pending", "pending"), ("edit.tab.sent", "sent")]:
             lbl_txt = tr(label_key, _seg_lang)
-            b = QPushButton(lbl_txt if _seg_lang == "ar" else lbl_txt.upper())
+            b = QPushButton(lbl_txt)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
             b.setFixedHeight(22)
             b.setCursor(Qt.PointingHandCursor)
@@ -1854,7 +1854,7 @@ class EditPage(QWidget):
                         background-color: {Theme.ACCENT_SOFT};
                         border-radius: 6px;
                         border: 1px solid {Theme.ACCENT_BORDER};
-                        font-family: 'PT Root UI', system-ui, sans-serif;
+                        font-family: 'Google Sans', system-ui, sans-serif;
                         font-size: 10px;
                         color: {Theme.ACCENT_ACTIVE_TEXT};
                         font-weight: 700;
@@ -1866,7 +1866,7 @@ class EditPage(QWidget):
                     QPushButton {{
                         background-color: transparent;
                         border: none;
-                        font-family: 'PT Root UI', system-ui, sans-serif;
+                        font-family: 'Google Sans', system-ui, sans-serif;
                         font-size: 10px;
                         color: {Theme.TEXT_SECONDARY};
                         font-weight: 500;
@@ -1909,7 +1909,7 @@ class EditPage(QWidget):
         left_h.setSpacing(10)
         self._center_company = ElidedLabel()
         self._center_company.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        Theme.bind(self._center_company, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
+        Theme.bind(self._center_company, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
         left_h.addWidget(self._center_company, 2)
 
         def _top_info_label(icon_name):
@@ -1926,7 +1926,7 @@ class EditPage(QWidget):
             ico.setStyleSheet("background: transparent;")
             lbl = ElidedLabel()
             lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-            Theme.bind(lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI'; font-size: 12.5px; font-weight: 400; border: none; background: transparent;")
+            Theme.bind(lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans'; font-size: 12.5px; font-weight: 400; border: none; background: transparent;")
             wl.addWidget(ico, 0)
             wl.addWidget(lbl, 1)
             return w, lbl
@@ -1993,7 +1993,7 @@ class EditPage(QWidget):
         ht_layout.setContentsMargins(32, 0, 32, 10)
         ht_layout.setSpacing(12)
         template_title = QLabel(tr("edit.template.editing", get_language(config_manager.settings.app_language)))
-        Theme.bind(template_title, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
+        Theme.bind(template_title, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans'; font-size: 13px; font-weight: 600; border: none; background: transparent;")
         ht_layout.addWidget(template_title)
         ht_layout.addStretch(1)
 
@@ -2039,7 +2039,7 @@ class EditPage(QWidget):
                 border-radius: 11px;
                 border: none;
                 color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI', system-ui, -apple-system, sans-serif;
+                font-family: 'Google Sans', system-ui, -apple-system, sans-serif;
                 font-size: 13px;
                 font-weight: 400;
                 line-height: 1.7;
@@ -2078,9 +2078,8 @@ class EditPage(QWidget):
 
     def _create_sidebar_button(self, icon: FluentIcon, text: str, callback=None) -> QPushButton:
         is_ar = get_language(config_manager.settings.app_language) == "ar"
-        btn_text = text if is_ar else text.upper()
         # Add 3 spaces to pad the text away from the icon
-        btn = QPushButton("   " + btn_text)
+        btn = QPushButton("   " + text)
         btn.setIconSize(QSize(14, 14))
         btn.setCursor(Qt.PointingHandCursor)
         Theme.bind(btn, lambda: (
@@ -2091,8 +2090,8 @@ class EditPage(QWidget):
                 border: none;
                 border-radius: 6px;
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'PT Root UI', sans-serif;
-                font-size: {'12px' if is_ar else '11px'};
+                font-family: 'Google Sans', sans-serif;
+                font-size: 12px;
                 font-weight: 600;
                 letter-spacing: {'0px' if is_ar else '1px'};
                 text-align: left;
@@ -2142,7 +2141,7 @@ class EditPage(QWidget):
         def _create_card():
             card = QFrame()
             card.setObjectName("sidebarCard")
-            Theme.bind(card, lambda: f"QFrame#sidebarCard {{ background-color: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 8px; }}")
+            Theme.bind(card, lambda: f"QFrame#sidebarCard {{ background-color: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 10px; }}")
             cl = QVBoxLayout(card)
             cl.setContentsMargins(12, 10, 12, 10)
             cl.setSpacing(0)
@@ -2157,11 +2156,11 @@ class EditPage(QWidget):
         def _section_label(text):
             is_ar = get_language(config_manager.settings.app_language) == "ar"
             lbl = QLabel(text)
-            lbl.setFixedHeight(18)
+            lbl.setFixedHeight(20)
             lbl.setAlignment(Qt.AlignLeft | Qt.AlignAbsolute | Qt.AlignVCenter)
             Theme.bind(lbl, lambda: (
-                f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI'; font-size: {'12px' if is_ar else '11px'}; "
-                f"font-weight: 600; letter-spacing: {'0px' if is_ar else '1.5px'}; background: transparent;"
+                f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: {'13px' if is_ar else '12px'}; "
+                "font-weight: 600; background: transparent;"
             ))
             return lbl
 
@@ -2212,7 +2211,7 @@ class EditPage(QWidget):
                 border-radius: 6px;
                 color: {Theme.TEXT_SECONDARY};
                 padding: 2px 8px;
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 10px;
                 font-weight: 500;
             }}
@@ -2253,14 +2252,14 @@ class EditPage(QWidget):
             _active_style = f"""
                 QPushButton {{
                     background: {Theme.ACCENT_PRIMARY}; border: none; border-radius: 5px;
-                    color: {Theme.ACCENT_INK}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 700;
+                    color: {Theme.ACCENT_INK}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 700;
                     padding: 0 4px;
                 }}
             """
             _inactive_style = f"""
                 QPushButton {{
                     background: transparent; border: none; border-radius: 5px;
-                    color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 11px; font-weight: 500;
+                    color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 500;
                     padding: 0 4px;
                 }}
                 QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; color: {Theme.TEXT_PRIMARY}; }}
@@ -2313,7 +2312,7 @@ class EditPage(QWidget):
             f"""
             QPushButton {{
                 background: transparent; border: none; border-radius: 6px;
-                color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif;
+                color: {Theme.DANGER_TEXT}; font-family: 'Google Sans', sans-serif;
                 font-size: {'12px' if is_ar_side else '11px'}; font-weight: 600; letter-spacing: {'0px' if is_ar_side else '1px'};
                 text-align: left; padding: 8px 12px;
             }}
@@ -2367,7 +2366,7 @@ class EditPage(QWidget):
                         border: none;
                         border-radius: 6px;
                         color: {c};
-                        font-family: 'PT Root UI', sans-serif;
+                        font-family: 'Google Sans', sans-serif;
                         font-size: {'12px' if is_ar_side else '11px'};
                         font-weight: 600;
                         letter-spacing: {'0px' if is_ar_side else '1px'};
@@ -2566,7 +2565,7 @@ class EditPage(QWidget):
                 padding: 8px 32px 8px 16px;
                 border-radius: 4px;
                 margin: 2px 4px;
-                font-family: 'PT Root UI', 'SF Pro Text', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
             }}
@@ -3430,12 +3429,12 @@ class EditPage(QWidget):
         header_layout.setSpacing(4)
 
         title_lbl = QLabel(tr("Personal information", get_language(config_manager.settings.app_language)))
-        title_lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-size: 17px; font-weight: 600; background: transparent; border: none;")
+        title_lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', system-ui, -apple-system, sans-serif; font-size: 17px; font-weight: 600; background: transparent; border: none;")
         header_layout.addWidget(title_lbl)
 
         hint = QLabel(tr("Enter your details to automatically inject them into your templates.", get_language(config_manager.settings.app_language)))
         hint.setWordWrap(True)
-        hint.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
+        hint.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
         header_layout.addWidget(hint)
         layout.addWidget(header_widget)
 
@@ -3475,7 +3474,7 @@ class EditPage(QWidget):
             lbl_row.setContentsMargins(0, 0, 0, 0)
 
             lbl = QLabel(label_title)
-            lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif; font-weight: 500; font-size: 13px; background: transparent; border: none;")
+            lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', system-ui, -apple-system, sans-serif; font-weight: 500; font-size: 13px; background: transparent; border: none;")
 
             token = QLabel(token_text)
             token.setStyleSheet(f"""
@@ -3505,7 +3504,7 @@ class EditPage(QWidget):
                     border-radius: 10px;
                     color: {Theme.TEXT_PRIMARY};
                     padding: 0 12px;
-                    font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif;
+                    font-family: 'Google Sans', system-ui, -apple-system, sans-serif;
                     font-size: 14px;
                     min-height: 38px;
                     max-height: 38px;
@@ -3570,7 +3569,7 @@ class EditPage(QWidget):
                 background: transparent;
                 border: none;
                 color: {Theme.TEXT_SECONDARY};
-                font-family: 'SF Pro Text', system-ui, -apple-system, sans-serif;
+                font-family: 'Google Sans', system-ui, -apple-system, sans-serif;
                 font-size: 14px;
                 font-weight: 500;
                 padding: 0 12px;
@@ -4535,8 +4534,8 @@ class EditPage(QWidget):
     def _section_label(self, text: str) -> QLabel:
         lbl = QLabel(text)
         Theme.bind(lbl, lambda: (
-            f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; "
-            "font-size: 10px; font-weight: 400; letter-spacing: 0.06em; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
+            "font-size: 11px; font-weight: 600; "
             "background: transparent; border: none;"
         ))
         return lbl
@@ -4550,8 +4549,8 @@ class EditPage(QWidget):
         chip.setStyleSheet(
             f"color: {Theme.SUCCESS if is_ok else color}; background: {bg};"
             " border: none; border-radius: 5px;"
-            " font-family: system-ui, -apple-system, sans-serif; font-size: 10px;"
-            " font-weight: 500; padding: 0 7px;"
+            " font-family: 'Google Sans', sans-serif; font-size: 11px;"
+            " font-weight: 600; padding: 0 7px;"
         )
         return chip
 
@@ -5244,7 +5243,7 @@ class EditPage(QWidget):
                         border-radius: 6px;
                         color: {Theme.SUCCESS};
                         padding: 2px 8px;
-                        font-family: 'PT Root UI', sans-serif;
+                        font-family: 'Google Sans', sans-serif;
                         font-size: 10px;
                         font-weight: 600;
                     }}
@@ -5258,7 +5257,7 @@ class EditPage(QWidget):
                         border-radius: 6px;
                         color: {Theme.WARNING};
                         padding: 2px 8px;
-                        font-family: 'PT Root UI', sans-serif;
+                        font-family: 'Google Sans', sans-serif;
                         font-size: 10px;
                         font-weight: 600;
                     }}
@@ -5447,7 +5446,7 @@ class EditPage(QWidget):
                     border-radius: 6px;
                     color: {Theme.WARNING};
                     padding: 2px 8px;
-                    font-family: 'PT Root UI', sans-serif;
+                    font-family: 'Google Sans', sans-serif;
                     font-size: 10px;
                     font-weight: 600;
                 }}
@@ -5461,7 +5460,7 @@ class EditPage(QWidget):
                     border-radius: 6px;
                     color: {Theme.SUCCESS};
                     padding: 2px 8px;
-                    font-family: 'PT Root UI', sans-serif;
+                    font-family: 'Google Sans', sans-serif;
                     font-size: 10px;
                     font-weight: 600;
                 }}
@@ -5475,7 +5474,7 @@ class EditPage(QWidget):
                     border-radius: 6px;
                     color: {Theme.TEXT_SECONDARY};
                     padding: 2px 8px;
-                    font-family: 'PT Root UI', sans-serif;
+                    font-family: 'Google Sans', sans-serif;
                     font-size: 10px;
                     font-weight: 500;
                 }}

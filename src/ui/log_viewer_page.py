@@ -104,7 +104,7 @@ class LogViewerPage(QWidget):
                 border: 1px solid {Theme.BORDER_STRONG};
                 border-radius: 8px;
                 color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 padding: 0 10px;
             }}
@@ -112,13 +112,13 @@ class LogViewerPage(QWidget):
         """)
         ctrl_row.addWidget(self._search_input)
 
-        self._level_filter = FilterChip(tr("logs.filter.all_levels", self._language).upper())
+        self._level_filter = FilterChip(tr("logs.filter.all_levels", self._language))
         self._level_filter.setFixedWidth(148)
         self._level_filter.clicked.connect(self._show_level_menu)
         self._current_level_idx = 0
         ctrl_row.addWidget(self._level_filter)
 
-        self._time_filter = FilterChip(tr("logs.filter.all_time", self._language).upper())
+        self._time_filter = FilterChip(tr("logs.filter.all_time", self._language))
         self._time_filter.setFixedWidth(170)
         self._time_filter.clicked.connect(self._show_time_menu)
         self._current_time_idx = 0
@@ -155,7 +155,7 @@ class LogViewerPage(QWidget):
                             border: 1px solid {Theme.BTN_SEC_BORDER};
                             border-radius: 8px;
                             color: {Theme.BTN_SEC_TEXT};
-                            font-family: '-apple-system', 'SF Pro Text', 'Helvetica Neue', sans-serif;
+                            font-family: 'Google Sans', sans-serif;
                             font-size: 13px;
                             font-weight: 500;
                             padding: 0 14px 0 32px;
@@ -497,10 +497,10 @@ class LogViewerPage(QWidget):
                     justify-content:center; height:200px; text-align:center;
                     padding-top: 60px;">
             <div style="font-size:32px; color:{Theme.TEXT_TERTIARY}; margin-bottom:10px;">⌘</div>
-            <div style="color:{Theme.TEXT_SECONDARY}; font-family:'PT Root UI',sans-serif; font-size:13px;">
+            <div style="color:{Theme.TEXT_SECONDARY}; font-family:'Google Sans',sans-serif; font-size:13px;">
                 {title}
             </div>
-            <div style="color:{Theme.TEXT_TERTIARY}; font-family:'PT Root UI',sans-serif; font-size:11px;
+            <div style="color:{Theme.TEXT_TERTIARY}; font-family:'Google Sans',sans-serif; font-size:11px;
                         margin-top:4px;">
                 {detail}
             </div>

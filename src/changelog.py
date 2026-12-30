@@ -1,14 +1,58 @@
 # ZUGZWANG Changelog Definitions
 # Contains version history and changes for the "What's New" dialog.
 
-APP_VERSION = "1.7.0"
+APP_VERSION = "2.0.0"
 
 CHANGELOG = [
     {
+        "version": "2.0.0",
+        "date": "December 30, 2026",
+        "label": "LATEST",
+        "label_color": "#4CC38A",
+        "changes": [
+            {
+                "type": "new",
+                "text": "New ZUGZWANG 2.0.0 Brand Identity & Icon — Modern Cobalt Blue geometric 'Z' monogram icon across macOS (.icns), Windows (.ico), Web, and Showcase Landing Page."
+            },
+            {
+                "type": "new",
+                "text": "One Light & Graphite Dark Design System — Refined #F5F5F5 light / #141415 dark palette with Google Sans typography, clean rounded Results table clipping, and unified crisp buttons."
+            },
+            {
+                "type": "new",
+                "text": "Transparent 5-Offer Plans & Separated ZUG2 Activation — Centralized pricing (Free 0 DH at 5/day + 20/day social-share bonus, Pro 1M 149 DH, Pro 3M 199 DH, Lifetime 399 DH, and Ultimate Pack 499 DH) with a permanent Free Dashboard banner."
+            },
+            {
+                "type": "fixed",
+                "text": "Aubi-Plus Scraper & Pipeline Verification — Tightened result-container offer matching (.result-container + offer ID URLs) across all 6 DACH portals and verified WebsiteEmailCrawler."
+            },
+        ]
+    },
+    {
+        "version": "1.7.1",
+        "date": "December 30, 2026",
+        "label": None,
+        "label_color": None,
+        "changes": [
+            {
+                "type": "improved",
+                "text": "Updated Free Plan Quotas (5/day) — Free usage is now 5 searches/scrapes, 5 PDF exports, and 5 emails per day across Desktop and Web to keep servers responsive and spam-free."
+            },
+            {
+                "type": "new",
+                "text": "Local Morocco Pro Plans (CIH Bank · Simple · Attijariwafa bank) — Pro 1 Month: 150 DH · 3 Months: 200 DH · Lifetime: 400 DH · Pack Dossier Complet + Pro: 500 DH (CV Lebenslauf + Anschreiben + Gmail App Password + Pro)."
+            },
+            {
+                "type": "improved",
+                "text": "Upgraded License Security (ZUG2 Keys) — All Pro keys now use Ed25519 signatures bound to your Machine ID or personal Web Account ID. Legacy keys have been retired; previous paying users can contact support on WhatsApp for a free replacement key."
+            },
+        ]
+    },
+    {
         "version": "1.7.0",
         "date": "December 25, 2026",
-        "label": "LATEST",
-        "label_color": "#30D158",
+        "label": None,
+        "label_color": None,
         "changes": [
             {
                 "type": "new",
@@ -1080,10 +1124,66 @@ CHANGELOG = [
 
 CHANGELOG_AR = [
     {
+        "version": "2.0.0",
+        "date": "30 ديسمبر 2026",
+        "label": "الأحدث",
+        "label_color": "#4CC38A",
+        "type_labels": {
+            "new": "جديد",
+            "improved": "مُحدّث",
+            "fixed": "مُصلَّح",
+            "removed": "مُزال"
+        },
+        "changes": [
+            {
+                "type": "new",
+                "text": "هوية بصرية وشعار ZUGZWANG 2.0.0 جديد — أيقونة عصرية باللون الأزرق الكوبالت مع سهم التقدم الأخضر على macOS وWindows والويب والموقع الرسمي."
+            },
+            {
+                "type": "new",
+                "text": "تصميم One Light و Graphite Dark — واجهة هادئة بخط Google Sans مع زوايا جدول نتائج ناعمة وأزرار موحّدة بدون قصّ أو إطارات مزدوجة."
+            },
+            {
+                "type": "new",
+                "text": "5 باقات واضحة وقسم تفعيل معزول — Free (5/يوم + 20/يوم بالبارطاج)، شهر (149 DH)، 3 شهور (199 DH)، مدى الحياة (399 DH)، والباقة الكاملة (499 DH) مع بانر دائم للمجانيين."
+            },
+            {
+                "type": "fixed",
+                "text": "إصلاح Aubi-Plus وفحص محرك السحب — حصر الروابط داخل حاوية العروض الحقيقية والتحقق من عمل جميع المصادر الستة مع WebsiteEmailCrawler."
+            },
+        ]
+    },
+    {
+        "version": "1.7.1",
+        "date": "30 ديسمبر 2026",
+        "label": None,
+        "label_color": None,
+        "type_labels": {
+            "new": "جديد",
+            "improved": "مُحدّث",
+            "fixed": "مُصلَّح",
+            "removed": "مُزال"
+        },
+        "changes": [
+            {
+                "type": "improved",
+                "text": "تحديث النسخة المجانية (5 عمليات يومياً) — أصبحت النسخة التجريبية محدودة بـ 5 عمليات بحث/استخراج و5 ملفات PDF و5 إيميلات في اليوم للحفاظ على سرعة السيرفرات وجودة الخدمة."
+            },
+            {
+                "type": "new",
+                "text": "عروض Pro المحلية للمغرب (CIH Bank · Simple · Attijariwafa bank) — شهر واحد بـ 150 درهم، 3 شهور بـ 200 درهم، مدى الحياة بـ 400 درهم، وPack Dossier Complet + Pro بـ 500 درهم (CV Lebenslauf + Anschreiben + Gmail App Password + Pro)."
+            },
+            {
+                "type": "improved",
+                "text": "تحديث أمان التفعيل (مفاتيح ZUG2) — أصبحت المفاتيح موقعة رقمياً ومربوطة برقم جهازك أو حسابك الشخصي. تم إيقاف المفاتيح القديمة؛ يمكن للمشتركين السابقين التواصل عبر واتساب للحصول على مفتاح ZUG2 البديل مجاناً."
+            },
+        ]
+    },
+    {
         "version": "1.7.0",
         "date": "25 ديسمبر 2026",
-        "label": "الأحدث",
-        "label_color": "#30D158",
+        "label": None,
+        "label_color": None,
         "type_labels": {
             "new": "جديد",
             "improved": "مُحسَّن",

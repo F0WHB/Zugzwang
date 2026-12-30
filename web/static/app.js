@@ -194,6 +194,25 @@
     if (!el) return;
     el.classList.add("hidden");
     el.setAttribute("aria-hidden", "true");
+    if (id === "policyUpdateModal") {
+      try { localStorage.setItem("zugzwang_policy_darija_v171", "1"); } catch (_) {}
+    }
+  }
+
+  function maybeShowPolicyUpdateModal() {
+    if (state.policyNoticeChecked) return;
+    if (state.security?.is_activated) {
+      state.policyNoticeChecked = true;
+      return;
+    }
+    const authHidden = $("authOverlay")?.classList.contains("hidden");
+    if (!authHidden) return;
+    state.policyNoticeChecked = true;
+    let dismissed = false;
+    try { dismissed = localStorage.getItem("zugzwang_policy_darija_v171") === "1"; } catch (_) {}
+    if (!dismissed) {
+      openModal("policyUpdateModal");
+    }
   }
 
   // ── Provider, Identity & Settings ──────────────────────────────────────────
@@ -1023,7 +1042,7 @@
     const data = await api("/api/state");
     state.app = data.app;
     state.authRequired = Boolean(data.auth_required);
-    $("versionBadge").textContent = `v${data.app?.version || "1.7.0"}`;
+    $("versionBadge").textContent = `v${data.app?.version || "2.0.0"}`;
     $("logoutBtn").classList.toggle("hidden", !state.authRequired);
     const leadsCount = Number(data.leads_count || 0);
     state.totalLeads = leadsCount;
@@ -1062,6 +1081,7 @@
     if ($("tab-dashboard")?.classList.contains("active")) {
       loadDashboard().catch(() => {});
     }
+    maybeShowPolicyUpdateModal();
   }
 
   function renderSecurityUI(sec) {
@@ -1096,9 +1116,56 @@
     if ($("secMachineId")) {
       $("secMachineId").textContent = sec.machine_id || "—";
     }
+    if ($("secIdLabel")) {
+      $("secIdLabel").textContent = sec.id_label || "ID";
+    }
+    const idVal = sec.machine_id || "";
+    const cfg = window.ZUGZWANG_PRICING_CONFIG;
+    const waProHref = cfg
+      ? cfg.buildWhatsappUrl("pro", `${idVal}${sec.user_email ? ` (${sec.user_email})` : ""}`)
+      : `https://wa.me/212663007212?text=${encodeURIComponent(
+          `Salam, bghit n-bda m3a ZUGZWANG PRO (199 DH / 3 mois). ${sec.id_label || "ID"}: ${idVal}`
+        )}`;
+    const wa1mHref = cfg
+      ? cfg.buildWhatsappUrl("pro_1m", `${idVal}${sec.user_email ? ` (${sec.user_email})` : ""}`)
+      : `https://wa.me/212663007212?text=${encodeURIComponent(
+          `Salam, bghit ZUGZWANG PRO 1M (149 DH / mois). ${sec.id_label || "ID"}: ${idVal}`
+        )}`;
+    const waLifeHref = cfg
+      ? cfg.buildWhatsappUrl("lifetime", `${idVal}${sec.user_email ? ` (${sec.user_email})` : ""}`)
+      : `https://wa.me/212663007212?text=${encodeURIComponent(
+          `Salam, bghit ZUGZWANG LIFETIME (399 DH). ${sec.id_label || "ID"}: ${idVal}`
+        )}`;
+    const waPackHref = cfg
+      ? cfg.buildWhatsappUrl("pack", `${idVal}${sec.user_email ? ` (${sec.user_email})` : ""}`)
+      : `https://wa.me/212663007212?text=${encodeURIComponent(
+          `Salam, bghit ZUGZWANG ULTIMATE PACK (499 DH — Pro Lifetime + Full Bewerbung Pack). ${sec.id_label || "ID"}: ${idVal}`
+        )}`;
+    if ($("waOrder1mLink")) {
+      $("waOrder1mLink").href = wa1mHref;
+    }
+    if ($("waOrderProLink")) {
+      $("waOrderProLink").href = waProHref;
+    }
+    if ($("waOrderLifetimeLink")) {
+      $("waOrderLifetimeLink").href = waLifeHref;
+    }
+    if ($("policyWaLink")) {
+      $("policyWaLink").href = waProHref;
+    }
+    if ($("policyModalIdLabel")) {
+      $("policyModalIdLabel").textContent = sec.id_label || "Account ID";
+    }
+    if ($("policyModalAccountId")) {
+      $("policyModalAccountId").textContent = idVal || "—";
+    }
+    if ($("waOrderPackLink")) {
+      $("waOrderPackLink").href = waPackHref;
+    }
+    renderWebPricingModal(idVal, sec.user_email || "");
     const active = Boolean(sec.is_activated);
     if ($("licenseStateBadge")) {
-      $("licenseStateBadge").textContent = active ? "Pro Activated" : "Trial Mode";
+      $("licenseStateBadge").textContent = active ? (sec.license_plan || "Pro Activated") : "Trial Mode (5/day)";
       $("licenseStateBadge").className = `badge-status ${active ? "badge-sent" : "badge-pending"}`;
     }
     if ($("trialQuotasRow")) {
@@ -1108,9 +1175,9 @@
           <div class="quota-pill"><span class="muted">PDFs</span><strong>Unlimited</strong></div>
           <div class="quota-pill"><span class="muted">Emails</span><strong>Unlimited</strong></div>`;
       } else {
-        const s = sec.trial_search || { used: 0, total: 20 };
-        const p = sec.trial_pdf || { used: 0, total: 20 };
-        const e = sec.trial_email || { used: 0, total: 20 };
+        const s = sec.trial_search || { used: 0, total: 5 };
+        const p = sec.trial_pdf || { used: 0, total: 5 };
+        const e = sec.trial_email || { used: 0, total: 5 };
         $("trialQuotasRow").innerHTML = `
           <div class="quota-pill"><span class="muted">Searches</span><strong>${s.used} / ${s.total}</strong></div>
           <div class="quota-pill"><span class="muted">PDFs</span><strong>${p.used} / ${p.total}</strong></div>
@@ -1121,9 +1188,111 @@
     if ($("secLicenseActivatedInfo")) {
       $("secLicenseActivatedInfo").classList.toggle("hidden", !active);
       if (active) {
-        $("secLicenseActivatedInfo").textContent = `Activated (${sec.license_key_masked || "ZUG-••••"}) — all daily limits removed.`;
+        $("secLicenseActivatedInfo").textContent = `Activated (${sec.license_plan || "Pro"} · ${sec.license_key_masked || "ZUG2-••••"}) — all daily limits removed.`;
       }
     }
+  }
+
+  function renderWebPricingModal(accountId, userEmail) {
+    const cfg = window.ZUGZWANG_PRICING_CONFIG;
+    if (!cfg) return;
+    const badge = $("policyLaunchBadge");
+    if (badge) {
+      const show = Boolean(cfg.launchOffer && cfg.launchOffer.enabled);
+      badge.classList.toggle("hidden", !show);
+      if (show) badge.textContent = cfg.launchOffer.badge || "عرض الإطلاق";
+    }
+    if ($("policyModalTitle")) $("policyModalTitle").textContent = cfg.headline;
+    if ($("policyModalSubhead")) $("policyModalSubhead").textContent = cfg.subheadline;
+    if ($("policySavingsCopy")) $("policySavingsCopy").textContent = cfg.savingsExplanation;
+    if ($("policyPayMethods") && Array.isArray(cfg.paymentMethods)) {
+      $("policyPayMethods").textContent = cfg.paymentMethods.join(" · ");
+    }
+    const idCtx = accountId ? `${accountId}${userEmail ? ` (${userEmail})` : ""}` : "";
+    if ($("policyBenefitsRow") && Array.isArray(cfg.coreBenefits)) {
+      $("policyBenefitsRow").innerHTML = cfg.coreBenefits
+        .map(
+          (b) =>
+            `<div class="pricing-web-benefit"><span class="pricing-web-benefit-check">✓</span><span>${esc(b)}</span></div>`
+        )
+        .join("");
+    }
+    if ($("policyPlansGrid") && Array.isArray(cfg.plans)) {
+      $("policyPlansGrid").innerHTML = cfg.plans
+        .map((plan) => {
+          const isPro = Boolean(plan.featured);
+          const isFree = plan.id === "free";
+          const pill = plan.badge ? `<span class="pricing-web-pill">${esc(plan.badge)}</span>` : "";
+          const sav = plan.savings ? `<div class="pricing-web-savings">${esc(plan.savings)}</div>` : "";
+          const feats = (plan.features || [])
+            .map((f) => `<li><span style="color:var(--success);font-weight:700;">✓</span><span>${esc(f)}</span></li>`)
+            .join("");
+          const ctaHtml = isFree
+            ? `<button type="button" class="btn btn-secondary btn-sm" data-close-modal="policyUpdateModal" style="width:100%;justify-content:center;">${esc(plan.cta)}</button>`
+            : `<a class="btn ${isPro ? "btn-primary" : "btn-secondary"} btn-sm" href="${cfg.buildWhatsappUrl(plan.id, idCtx)}" target="_blank" rel="noopener noreferrer" style="width:100%;justify-content:center;">${esc(plan.cta)}</a>`;
+          return `
+            <div class="pricing-web-card ${isPro ? "is-featured" : ""}">
+              <div class="pricing-web-card-head">
+                <span class="pricing-web-plan-tag" dir="ltr">${esc(plan.name)}</span>
+                ${pill}
+              </div>
+              <div class="pricing-web-price" dir="ltr">${plan.price} ${esc(plan.currency)}</div>
+              <div class="pricing-web-period">${esc(plan.period)}</div>
+              ${sav}
+              <ul class="pricing-web-features">${feats}</ul>
+              ${ctaHtml}
+            </div>`;
+        })
+        .join("");
+      $("policyPlansGrid").querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+      });
+    }
+    if ($("policyUltimatePackSlot") && cfg.ultimatePack) {
+      const pack = cfg.ultimatePack;
+      const chips = (pack.features || [])
+        .map((f) => `<span class="pricing-web-pack-chip"><span style="color:var(--success);">✓</span> ${esc(f)}</span>`)
+        .join("");
+      $("policyUltimatePackSlot").innerHTML = `
+        <div class="pricing-web-pack">
+          <div>
+            <div class="pricing-web-pack-head">
+              <span class="pricing-web-pack-tag" dir="ltr">${esc(pack.name)}</span>
+              <span class="pricing-web-pack-badge">${esc(pack.badge)}</span>
+              <span class="pricing-web-pack-sub">${esc(pack.subtitle)}</span>
+            </div>
+            <p class="pricing-web-pack-desc">${esc(pack.description)}</p>
+            <div class="pricing-web-pack-chips">${chips}</div>
+          </div>
+          <div class="pricing-web-pack-aside">
+            <div class="pricing-web-pack-price" dir="ltr">${pack.price} ${esc(pack.currency)}</div>
+            <span class="muted tiny">${esc(pack.period)}</span>
+            <a class="pricing-web-pack-btn" href="${cfg.buildWhatsappUrl("pack", idCtx)}" target="_blank" rel="noopener noreferrer">${esc(pack.cta)}</a>
+          </div>
+        </div>`;
+    }
+    if ($("policyCompareList") && Array.isArray(cfg.comparison)) {
+      $("policyCompareList").innerHTML = cfg.comparison
+        .map(
+          (c) =>
+            `<div class="row-xs" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:3px 0;">
+              <span>${esc(c.label)}</span>
+              <span><span class="muted">${esc(c.free)}</span> → <strong style="color:var(--success);">${esc(c.pro)}</strong></span>
+            </div>`
+        )
+        .join("");
+    }
+    const pro1mPlan = cfg.plans.find((p) => p.id === "pro_1m");
+    const proPlan = cfg.plans.find((p) => p.id === "pro");
+    const lifePlan = cfg.plans.find((p) => p.id === "lifetime");
+    const packPlan = cfg.ultimatePack;
+    if ($("secLicensePlansLine") && pro1mPlan && proPlan && lifePlan && packPlan) {
+      $("secLicensePlansLine").innerHTML = `<strong>Maroc (${esc(cfg.paymentMethods.join(" · "))}):</strong> FREE <strong>0 DH</strong> (5/يوم) · 1M <strong>${pro1mPlan.price} DH</strong> · 3M <strong>${proPlan.price} DH</strong> · LIFETIME <strong>${lifePlan.price} DH</strong> · ULTIMATE PACK <strong>${packPlan.price} DH</strong>`;
+    }
+    if ($("waOrder1mLink") && pro1mPlan) $("waOrder1mLink").textContent = `${pro1mPlan.cta} (${pro1mPlan.price} DH)`;
+    if ($("waOrderProLink") && proPlan) $("waOrderProLink").textContent = `${proPlan.cta} (${proPlan.price} DH)`;
+    if ($("waOrderLifetimeLink") && lifePlan) $("waOrderLifetimeLink").textContent = `${lifePlan.cta} (${lifePlan.price} DH)`;
+    if ($("waOrderPackLink") && packPlan) $("waOrderPackLink").textContent = `${packPlan.cta} (${packPlan.price} DH)`;
   }
 
   // ── Leads & Detail Inspector ───────────────────────────────────────────────
@@ -1681,6 +1850,13 @@
 
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+    });
+
+    $("policyModalAckBtn")?.addEventListener("click", () => closeModal("policyUpdateModal"));
+    $("policyModalGoLicenseBtn")?.addEventListener("click", () => {
+      closeModal("policyUpdateModal");
+      switchTab("settings");
+      setTimeout(() => $("secLicenseKeyInput")?.focus(), 80);
     });
 
     document.querySelectorAll("[data-auth-mode]").forEach((btn) => {
@@ -2920,7 +3096,7 @@
     $("activateLicenseBtn")?.addEventListener("click", async () => {
       const key = $("secLicenseKeyInput")?.value.trim() || "";
       if (!key) {
-        showToast("Enter a ZUG-XXXX-XXXX-XXXX license key", true);
+        showToast("Enter your ZUG2-... license key", true);
         return;
       }
       try {
@@ -3161,6 +3337,7 @@
   }
 
   async function boot() {
+    renderWebPricingModal("", "");
     bindEvents();
     try {
       const auth = await api("/api/auth/status");

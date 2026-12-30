@@ -44,13 +44,49 @@ logger = get_logger(__name__)
 def _build_global_css() -> str:
     return f"""
 * {{
-    font-family: "-apple-system", "PT Root UI", "BlinkMacSystemFont", sans-serif;
+    font-family: "Google Sans", "-apple-system", "BlinkMacSystemFont", sans-serif;
 }}
 QWidget {{ color: {AppTheme.TEXT_PRIMARY}; font-size: 13px; }}
 QLabel {{ background: transparent; border: none; }}
-TitleLabel {{ font-family: "PT Root UI", sans-serif; font-size: 26px; font-weight: 600; color: {AppTheme.TEXT_PRIMARY}; }}
-.SectionHeader {{ font-family: "PT Root UI", sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 1.2px; color: {AppTheme.TEXT_TERTIARY}; text-transform: uppercase; }}
+TitleLabel {{ font-family: "Google Sans", sans-serif; font-size: 26px; font-weight: 600; color: {AppTheme.TEXT_PRIMARY}; }}
+.SectionHeader {{ font-family: "Google Sans", sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0px; color: {AppTheme.TEXT_TERTIARY}; }}
 ElevatedCardWidget {{ background-color: {AppTheme.BG_ZINC}; border: 1px solid {AppTheme.BORDER_LIGHT}; border-radius: {AppTheme.RADIUS_CARD}px; }}
+QScrollBar:vertical {{
+    background: transparent;
+    width: 6px;
+    margin: 2px 0;
+}}
+QScrollBar::handle:vertical {{
+    background: {AppTheme.SCROLLBAR_HANDLE};
+    border-radius: 3px;
+    min-height: 28px;
+}}
+QScrollBar::handle:vertical:hover {{
+    background: {AppTheme.TEXT_TERTIARY};
+}}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+    height: 0px;
+    background: transparent;
+}}
+QScrollBar:horizontal {{
+    background: transparent;
+    height: 6px;
+    margin: 0 2px;
+}}
+QScrollBar::handle:horizontal {{
+    background: {AppTheme.SCROLLBAR_HANDLE};
+    border-radius: 3px;
+    min-width: 28px;
+}}
+QScrollBar::handle:horizontal:hover {{
+    background: {AppTheme.TEXT_TERTIARY};
+}}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+    width: 0px;
+    background: transparent;
+}}
 """
 
 
@@ -68,9 +104,9 @@ class _HeaderButton(QPushButton):
     def _update_style(self):
         AppTheme.bind(self, lambda: f"""
             QPushButton {{ color: {AppTheme.TEXT_SECONDARY}; background: transparent; border: 1px solid transparent;
-                          border-radius: 7px; padding: 0 10px; font-size: 13px; font-weight: 600; }}
+                          border-radius: 8px; padding: 0 9px; font-size: 13px; font-weight: 500; }}
             QPushButton:hover {{ color: {AppTheme.TEXT_PRIMARY}; background: {AppTheme.HEADER_NAV_HOVER_BG}; }}
-            QPushButton:checked {{ color: {AppTheme.HEADER_NAV_ACTIVE_TEXT}; background: {AppTheme.HEADER_NAV_ACTIVE_BG}; border-color: {AppTheme.HEADER_NAV_ACTIVE_BORDER}; }}
+            QPushButton:checked {{ color: {AppTheme.HEADER_NAV_ACTIVE_TEXT}; background: {AppTheme.HEADER_NAV_ACTIVE_BG}; border-color: {AppTheme.HEADER_NAV_ACTIVE_BORDER}; font-weight: 600; }}
             QPushButton:focus {{ border-color: {AppTheme.ACCENT_PRIMARY}; }}
             QPushButton::menu-indicator {{ image: none; width: 0; }}
         """)
@@ -115,9 +151,9 @@ class _CustomTitleBar(TitleBar):
 
         self.hBoxLayout.setContentsMargins(0, 0, 0, 0); self.hBoxLayout.setSpacing(0)
 
-        # Left spacer matched to right_area width so nav tabs stay centered
+        # Left spacer matched to right_area width so nav tabs stay centered cleanly
         left_area = QWidget(); left_area.setStyleSheet("background: transparent;")
-        left_area.setFixedWidth(100 if self._is_mac else 178)
+        left_area.setFixedWidth(116 if self._is_mac else 218)
         self.hBoxLayout.addWidget(left_area)
 
 
@@ -129,11 +165,20 @@ class _CustomTitleBar(TitleBar):
 
         right_area = QWidget()
         right_area.setStyleSheet("background: transparent;")
-        right_area.setFixedWidth(100 if self._is_mac else 178)
+        right_area.setFixedWidth(116 if self._is_mac else 218)
         right_layout = QHBoxLayout(right_area)
         right_layout.setContentsMargins(0, 0, 14 if self._is_mac else 0, 0)
-        right_layout.setSpacing(6 if self._is_mac else 0)
+        right_layout.setSpacing(6 if self._is_mac else 4)
         right_layout.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+
+        self._license_pill = QPushButton(right_area)
+        self._license_pill.setFixedHeight(26)
+        self._license_pill.setCursor(Qt.PointingHandCursor)
+        self._license_pill.setToolTip("View plan or activate Pro key")
+        self._license_pill.clicked.connect(parent.show_activation_dialog)
+        AppTheme.bind(self._license_pill, self._license_pill_style)
+        self.refresh_license()
+        right_layout.addWidget(self._license_pill, 0, Qt.AlignVCenter)
 
         self._theme_icon_btn = QPushButton(right_area)
         self._theme_icon_btn.setFixedSize(28, 28)
@@ -233,6 +278,52 @@ class _CustomTitleBar(TitleBar):
         if not getattr(self, "_is_mac", False) and hasattr(self, "_max_btn"):
             self._max_btn.setText("\uE923" if isMaximized else "\uE922")
             self._max_btn.setToolTip("Restore" if isMaximized else "Maximize")
+
+    def _license_pill_style(self) -> str:
+        active = LicenseManager.is_active()
+        if active:
+            return f"""
+                QPushButton {{
+                    background: {AppTheme.SUCCESS_SOFT_HEX};
+                    color: {AppTheme.SUCCESS};
+                    border: none;
+                    border-radius: 13px;
+                    padding: 0 10px;
+                    font-family: 'Google Sans', sans-serif;
+                    font-size: 11px;
+                    font-weight: 600;
+                }}
+                QPushButton:hover {{ background: {AppTheme.ACCENT_SOFT}; color: {AppTheme.ACCENT_ACTIVE_TEXT}; }}
+            """
+        return f"""
+            QPushButton {{
+                background: {AppTheme.BG_SURFACE_2};
+                color: {AppTheme.TEXT_SECONDARY};
+                border: 1px solid {AppTheme.BORDER_LIGHT};
+                border-radius: 13px;
+                padding: 0 10px;
+                font-family: 'Google Sans', sans-serif;
+                font-size: 11px;
+                font-weight: 500;
+            }}
+            QPushButton:hover {{
+                background: {AppTheme.ACCENT_SOFT};
+                color: {AppTheme.ACCENT_ACTIVE_TEXT};
+                border-color: {AppTheme.ACCENT_BORDER};
+            }}
+        """
+
+    def refresh_license(self):
+        if not hasattr(self, "_license_pill"):
+            return
+        if LicenseManager.is_active():
+            self._license_pill.setText("Pro")
+        else:
+            st = LicenseManager.get_trial_status()
+            rem = st.get("remaining", 5)
+            tot = st.get("total", 5)
+            self._license_pill.setText(f"Free · {rem}/{tot}")
+        self._license_pill.setStyleSheet(self._license_pill_style())
 
     def set_status(self, active: bool):
         pass
@@ -366,12 +457,16 @@ class MainWindow(FramelessWindow):
         self._active_tour = None
         last_seen = config_manager.settings.last_seen_version
         needs_initial_tour = not getattr(config_manager.settings, "has_seen_tutorial", False)
+        needs_darija_policy = (not LicenseManager.is_active()) and getattr(config_manager.settings, "seen_darija_policy_v", "") != "2.0.0-darija"
         if needs_initial_tour:
             self._startup_upgrade_prompt_pending = True
             QTimer.singleShot(1000, self._show_tutorial)
         elif last_seen != changelog_version:
             self._startup_upgrade_prompt_pending = True
             QTimer.singleShot(1000, self._show_whats_new)
+        elif needs_darija_policy:
+            self._startup_upgrade_prompt_pending = True
+            QTimer.singleShot(1000, self._show_darija_policy_popup)
 
         # ── Improvement 3: Unified Toast Notification ───────────────────────────────────
         # Uses ToastNotification (aliased as InfoBar) globally
@@ -399,7 +494,7 @@ class MainWindow(FramelessWindow):
 
         # Center nav area inside TitleBar (structural update)
         self._nav_layout = QHBoxLayout(self.titleBar._center_nav_anchor)
-        self._nav_layout.setContentsMargins(0, 0, 0, 0); self._nav_layout.setSpacing(4)
+        self._nav_layout.setContentsMargins(0, 0, 0, 0); self._nav_layout.setSpacing(2)
         self._nav_layout.setAlignment(Qt.AlignCenter)
         
         self._stack = QStackedWidget()
@@ -448,6 +543,12 @@ class MainWindow(FramelessWindow):
         help_menu = GlassMenu(parent=help_button)
         help_menu.addAction(tr("nav.tutorial", self._language), self._show_tutorial)
         help_menu.addAction(tr("nav.whats_new", self._language), self._show_whats_new)
+        darija_label = {
+            "de": "Preise & Richtlinien (Darija)",
+            "fr": "Tarifs & Politique (Darija)",
+            "ar": "الأسعار وسياسة الاستعمال (بالدارجة)",
+        }.get(self._language, "Policy & Prices (Darija)")
+        help_menu.addAction(darija_label, lambda: self._show_darija_policy_popup(manual=True))
         help_menu.addSeparator()
         help_menu.addAction(tr("nav.contact", self._language), lambda: QDesktopServices.openUrl(
             QUrl("https://wa.me/212663007212?text=slm%20khoya%20khdmt%20b%20app%20dylk%20w%20bghit%20n%20supportik,")))
@@ -511,6 +612,7 @@ class MainWindow(FramelessWindow):
         self.dashboard_page.navigate_to_search.connect(lambda: self._switch(1))
         self.dashboard_page.navigate_to_results.connect(lambda: self._switch(2))
         self.dashboard_page.open_tutorial.connect(self._show_tutorial)
+        self.dashboard_page.open_activation_requested.connect(self.show_activation_dialog)
         # ── Improvement 2: rerun_requested ────────────────────────────────
         self.dashboard_page.rerun_requested.connect(self._on_rerun_requested)
 
@@ -572,8 +674,8 @@ class MainWindow(FramelessWindow):
 
         def _on_trial_limit(job_id=None, **kw):
             InfoBar.warning(
-                "Free trial limit reached (20/day)",
-                "Activate the full version for unlimited scraping.",
+                f"Free trial limit reached ({LicenseManager.get_trial_status()['total']}/day)",
+                "Activate ZUGZWANG Pro (CIH Bank / Simple / Attijariwafa bank) for unlimited access.",
                 duration=5000, parent=self.window()
             )
 
@@ -726,7 +828,9 @@ class MainWindow(FramelessWindow):
             self._tutorial_open = False
             self._active_tour = None
             self._mark_tutorial_seen()
-            if getattr(self, "_startup_upgrade_prompt_pending", False):
+            if (not LicenseManager.is_active()) and getattr(config_manager.settings, "seen_darija_policy_v", "") != "2.0.0-darija":
+                QTimer.singleShot(150, self._show_darija_policy_popup)
+            elif getattr(self, "_startup_upgrade_prompt_pending", False) and not LicenseManager.is_active():
                 QTimer.singleShot(150, self._show_startup_upgrade_prompt)
 
         tour.finished.connect(_on_tour_finished)
@@ -745,12 +849,25 @@ class MainWindow(FramelessWindow):
         config_manager.settings.last_seen_version = APP_VERSION
         config_manager.save()
         logger.info("[startup] What's New dialog closed")
-        if self._startup_upgrade_prompt_pending:
+        if (not LicenseManager.is_active()) and getattr(config_manager.settings, "seen_darija_policy_v", "") != "2.0.0-darija":
+            QTimer.singleShot(150, self._show_darija_policy_popup)
+        elif self._startup_upgrade_prompt_pending and not LicenseManager.is_active():
             logger.info("[startup] Scheduling startup upgrade prompt after What's New")
             QTimer.singleShot(150, self._show_startup_upgrade_prompt)
-        else:
+        elif not LicenseManager.is_active():
             logger.info("[startup] Starting 10-minute upgrade reminder timer after What's New")
             self._upgrade_prompt_timer.start()
+
+    def _show_darija_policy_popup(self, manual: bool = False):
+        if not manual and LicenseManager.is_active():
+            return
+        from .policy_darija_dialog import PolicyDarijaDialog
+        dialog = PolicyDarijaDialog(parent=self)
+        dialog.exec()
+        config_manager.settings.seen_darija_policy_v = "2.0.0-darija"
+        config_manager.flush()
+        if not manual and getattr(self, "_startup_upgrade_prompt_pending", False) and not LicenseManager.is_active():
+            QTimer.singleShot(150, self._show_startup_upgrade_prompt)
 
     def _show_ui_health_report(self):
         """Displays a real-time UI health diagnostic report."""
@@ -801,10 +918,6 @@ class MainWindow(FramelessWindow):
         if self._activation_prompt_open:
             logger.info("[startup] Startup upgrade prompt skipped because another activation dialog is already open")
             return
-            
-        def _show_support():
-            from .components import FeedbackDialog
-            FeedbackDialog(self).exec()
 
         if LicenseManager.is_active():
             self._startup_upgrade_prompt_pending = False
@@ -830,8 +943,6 @@ class MainWindow(FramelessWindow):
             else:
                 logger.info("[startup] License activated; upgrade reminder timer remains stopped")
                 self.refresh_license_state()
-            
-            _show_support()
 
     def _show_periodic_upgrade_prompt(self):
         if LicenseManager.is_active():
@@ -846,6 +957,8 @@ class MainWindow(FramelessWindow):
 
     def refresh_license_state(self):
         self.dashboard_page.refresh()
+        if hasattr(self.titleBar, "refresh_license"):
+            self.titleBar.refresh_license()
 
         settings_page = self._page_instances.get(5)
         if settings_page and hasattr(settings_page, "_update_license_display"):
@@ -996,9 +1109,6 @@ class MainWindow(FramelessWindow):
             self.titleBar.updateMaximizeButton(self.isMaximized())
 
     def closeEvent(self, event):
-        from .components import FeedbackDialog
-        FeedbackDialog(self).exec()
-
         logger.info(
             "[window] Main window closing (is_running=%s, activation_dialog_open=%s)",
             orchestrator.is_running,

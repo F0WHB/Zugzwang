@@ -244,14 +244,14 @@ class ToastNotification(QFrame):
         formatted_title = _clean_title(title) if title else ""
         self.title_lbl = ToastLabel(formatted_title, max_width=268)
         self.title_lbl.setStyleSheet(
-            f"color: {Theme.TEXT_PRIMARY}; font-family: -apple-system, 'SF Pro Text', 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_PRIMARY}; font-family: -apple-system, 'Google Sans', sans-serif; "
             "font-size: 15px; font-weight: 600;"
         )
 
         has_msg = bool(message and message.strip())
         self.msg_lbl = ToastLabel(message if has_msg else "", max_width=268)
         self.msg_lbl.setStyleSheet(
-            f"color: {Theme.TEXT_SECONDARY}; font-family: -apple-system, 'SF Pro Text', 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: -apple-system, 'Google Sans', sans-serif; "
             "font-size: 13px; font-weight: 400;"
         )
         self.msg_lbl.setVisible(has_msg)
@@ -293,7 +293,7 @@ class ToastNotification(QFrame):
                 background-color: transparent;
                 border: none;
                 color: {action_color};
-                font-family: -apple-system, 'SF Pro Text', 'PT Root UI', sans-serif;
+                font-family: -apple-system, 'Google Sans', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
                 padding: 0 4px;

@@ -122,7 +122,7 @@ class WhatsNewDialog(QDialog):
         close_btn.setStyleSheet(f"""
             QPushButton {{
                 background: transparent; border: none; color: {Theme.TEXT_SECONDARY};
-                font-family: 'SF Pro Display', sans-serif; font-size: 14px; font-weight: bold; padding: 0;
+                font-family: 'Google Sans', sans-serif; font-size: 14px; font-weight: bold; padding: 0;
             }}
             QPushButton:hover {{ color: {Theme.TEXT_PRIMARY}; }}
         """)
@@ -143,7 +143,7 @@ class WhatsNewDialog(QDialog):
         title_col.setSpacing(3)
         
         self.title_label = QLabel("What's New")
-        self.title_label.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Zariantz', '-apple-system', 'SF Pro Display', sans-serif; font-size: 24px; font-weight: 600; background: transparent; border: none;")
+        self.title_label.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', '-apple-system', 'Google Sans', sans-serif; font-size: 24px; font-weight: 600; background: transparent; border: none;")
         
         self.subtitle_label = QLabel(f"ZUGZWANG v{self.current_version}")
         self.subtitle_label.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'Menlo', monospace; font-size: 11px; background: transparent; border: none;")
@@ -233,22 +233,39 @@ class WhatsNewDialog(QDialog):
         div_foot.setStyleSheet(f"background: {Theme.BORDER_LIGHT}; border: none;")
         footer_layout.addWidget(div_foot)
 
-        # ── Supporter Footer ──────────────────────
+        # ── Pro & Morocco Offers Footer ──────────────────────
         support_box = QFrame()
         support_box.setStyleSheet(f"background: {Theme.ACCENT_SOFT}; border: 1px solid {Theme.ACCENT_BORDER}; border-radius: 8px;")
         sb_layout = QHBoxLayout(support_box)
         sb_layout.setContentsMargins(12, 10, 12, 10)
         sb_layout.setSpacing(10)
-        
-        sb_icon = QLabel("💖")
-        sb_icon.setStyleSheet("background: transparent; border: none; font-size: 14px;")
+
+        sb_icon = QLabel("PRO")
+        sb_icon.setAlignment(Qt.AlignCenter)
+        sb_icon.setFixedHeight(22)
+        sb_icon.setStyleSheet(
+            f"background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; border-radius: 5px; padding: 0 7px; font-size: 10px; font-weight: 600;"
+        )
         sb_layout.addWidget(sb_icon)
-        
-        sb_text = QLabel("ZUGZWANG is free and built with endless coffee.\nGot leads? Consider supporting the development!")
-        sb_text.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-size: 11px; font-family: 'PT Root UI', 'SF Pro Text', sans-serif; background: transparent; border: none;")
+
+        from ..core.pricing_config import PRICING_CONFIG, PAYMENT_METHODS, format_whatsapp_order_url
+        _pro1m = PRICING_CONFIG["plans"][1]
+        _pro = PRICING_CONFIG["plans"][2]
+        _life = PRICING_CONFIG["plans"][3]
+        _pack = PRICING_CONFIG["ultimate_pack"]
+        _pays = " · ".join(PAYMENT_METHODS)
+        sb_copy = (
+            f"Free: 5/يوم · شهر: {_pro1m['price']} DH · 3 شهور: {_pro['price']} DH · مدى الحياة: {_life['price']} DH · الباقة الكاملة: {_pack['price']} DH\n{_pays}"
+            if self._language == "ar"
+            else f"Free: 5/day · 1mo: {_pro1m['price']} DH · 3mo: {_pro['price']} DH · Lifetime: {_life['price']} DH · Ultimate Pack: {_pack['price']} DH\nPay via {_pays} (signed ZUG2 key)"
+        )
+        sb_text = QLabel(sb_copy)
+        sb_text.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-size: 11px; font-family: 'Google Sans', sans-serif; background: transparent; border: none;")
         sb_layout.addWidget(sb_text, 1)
-        
-        sb_btn = QPushButton("☕ Support")
+
+        from ..core.security import LicenseManager
+        _mid = LicenseManager.get_machine_id()
+        sb_btn = QPushButton("واتساب" if self._language == "ar" else "WhatsApp Pro")
         sb_btn.setCursor(Qt.PointingHandCursor)
         sb_btn.setStyleSheet(f"""
             QPushButton {{
@@ -257,21 +274,21 @@ class WhatsNewDialog(QDialog):
                 border: 1px solid {Theme.ACCENT_BORDER};
                 border-radius: 6px;
                 padding: 4px 10px;
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-weight: 600;
                 font-size: 10px;
             }}
             QPushButton:hover {{ background: {Theme.BTN_SEC_HOVER}; border: 1px solid {Theme.ACCENT_PRIMARY}; }}
         """)
-        sb_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://wa.me/212663007212?text=slm%20khoya%20khdmt%20b%20app%20dylk%20w%20bghit%20n%20supportik,")))
+        sb_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(format_whatsapp_order_url("pro", _mid))))
         sb_layout.addWidget(sb_btn)
-        
+
         footer_layout.addWidget(support_box)
 
         foot_row = QHBoxLayout()
         foot_row.setContentsMargins(0, 0, 0, 0)
         foot_row.setSpacing(0)
-        
+
         view_text = "عرض سجل التغييرات الكامل ←" if self._language == "ar" else "View full changelog →"
         view_full = QPushButton(view_text)
         view_full.setCursor(Qt.PointingHandCursor)
@@ -280,16 +297,16 @@ class WhatsNewDialog(QDialog):
                 background: transparent;
                 color: {Theme.TEXT_TERTIARY};
                 border: none;
-                font-family: 'Zariantz', '-apple-system', 'SF Pro Text', sans-serif;
+                font-family: 'Google Sans', '-apple-system', 'Google Sans', sans-serif;
                 font-size: 12px;
                 text-align: left;
                 padding: 0;
             }}
             QPushButton:hover {{ color: {Theme.TEXT_SECONDARY}; }}
         """)
-        view_full.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/whbexc/Zugzwang")))
+        view_full.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/F0WHB/Zugzwang/blob/main/CHANGELOG.md")))
         
-        got_it_text = "حسناً" if self._language == "ar" else "GOT IT"
+        got_it_text = "حسناً" if self._language == "ar" else "Got it"
         self.got_it_btn = QPushButton(got_it_text)
         self.got_it_btn.setCursor(Qt.PointingHandCursor)
         self.got_it_btn.setFixedHeight(34)
@@ -329,7 +346,7 @@ class WhatsNewDialog(QDialog):
         hdr.setSpacing(8)
 
         v_lbl = QLabel(data["version"] if self._language == "ar" else "v" + data["version"])
-        v_lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Zariantz', '-apple-system', 'SF Pro Display', sans-serif; font-size: 17px; font-weight: 500; background: transparent; border: none;")
+        v_lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', '-apple-system', 'Google Sans', sans-serif; font-size: 17px; font-weight: 500; background: transparent; border: none;")
         
         lbl_badge = None
         if data.get("label"):
@@ -340,11 +357,9 @@ class WhatsNewDialog(QDialog):
                     background: {Theme.ACCENT_SOFT};
                     border: 1px solid {Theme.ACCENT_BORDER};
                     color: {Theme.ACCENT_ACTIVE_TEXT};
-                    font-family: 'Zariantz', '-apple-system', 'SF Pro Semibold', sans-serif;
-                    font-size: 9px;
+                    font-family: 'Google Sans', '-apple-system', 'Google Sans', sans-serif;
+                    font-size: 10.5px;
                     font-weight: 600;
-                    letter-spacing: 1.4px;
-                    text-transform: uppercase;
                     border-radius: 5px;
                     padding: 2px 8px;
                     height: 18px;
@@ -353,7 +368,7 @@ class WhatsNewDialog(QDialog):
             lbl_badge.setFixedHeight(18)
         
         d_lbl = QLabel(data["date"])
-        d_lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'Zariantz', '-apple-system', 'SF Pro Text', sans-serif; font-size: 12px; background: transparent; border: none;")
+        d_lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', '-apple-system', 'Google Sans', sans-serif; font-size: 12px; background: transparent; border: none;")
         
         if self._is_rtl:
             hdr.addWidget(d_lbl, 0, Qt.AlignVCenter)
@@ -409,17 +424,15 @@ class WhatsNewDialog(QDialog):
                     border: 1px solid {rgba_border};
                     border-radius: 5px;
                     color: {c_clr};
-                    font-family: 'Zariantz', '-apple-system', 'SF Pro Semibold', sans-serif;
-                    font-size: 9px;
+                    font-family: 'Google Sans', '-apple-system', 'Google Sans', sans-serif;
+                    font-size: 10px;
                     font-weight: 600;
-                    letter-spacing: 1.2px;
-                    text-transform: uppercase;
                 }}
             """)
             
             txt = QLabel(change["text"])
             txt.setWordWrap(True)
-            txt.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Zariantz', '-apple-system', 'SF Pro Text', sans-serif; font-size: 14px; line-height: 1.45; background: transparent; border: none;")
+            txt.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', '-apple-system', 'Google Sans', sans-serif; font-size: 14px; line-height: 1.45; background: transparent; border: none;")
             if self._is_rtl:
                 txt.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             else:

@@ -594,6 +594,7 @@ class AppSettings:
     column_visibility: str = ""       # JSON: ResultsPage column visibility
     results_table_state: str = ""     # Hex: ResultsPage table header state
     last_seen_version: str = ""       # For "What's New" popup trigger
+    seen_darija_policy_v: str = ""    # For one-time Darija pricing/policy popup
     has_seen_tutorial: bool = False   # For first-time Step-by-Step Guide trigger
     default_export_dir: str = ""
     notify_job_completion: bool = True
@@ -640,7 +641,7 @@ class AppSettings:
     auto_backup: bool = True
     backup_dir: str = ""
 
-    app_version: str = "1.7.0"
+    app_version: str = "2.0.0"
     app_build: int = 0
 
 

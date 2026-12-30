@@ -106,7 +106,7 @@ class SearchHistoryDropdown(QFrame):
         Theme.bind(self._clear_btn, lambda: f"""
             QPushButton {{
                 background: transparent; border: none;
-                color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif;
+                color: {Theme.DANGER_TEXT}; font-family: 'Google Sans', sans-serif;
                 font-size: 12px; font-weight: 600; letter-spacing: 1.0px;
                 text-align: center;
             }}
@@ -174,7 +174,7 @@ class SearchHistoryDropdown(QFrame):
         if not self._entries:
             no_lbl = QLabel("  No recent searches")
             no_lbl.setFixedHeight(32)
-            no_lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-size: 12px; font-family: 'PT Root UI', sans-serif; background: transparent; border: none;")
+            no_lbl.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-size: 12px; font-family: 'Google Sans', sans-serif; background: transparent; border: none;")
             self._list_layout.addWidget(no_lbl)
             self._clear_btn.hide()
             return
@@ -216,7 +216,7 @@ class SearchHistoryDropdown(QFrame):
         if source:
             label_text += f"  ·  {source}"
         lbl = QLabel(label_text)
-        lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+        lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; background: transparent; border: none;")
         lbl.setToolTip(f"Re-apply this search configuration:\nRole: {job_title or 'Any'}\nCity: {city or 'Any'}\nSource: {source or 'Maps'}")
         hl.addWidget(lbl, 1)
 
@@ -224,10 +224,10 @@ class SearchHistoryDropdown(QFrame):
         item.mousePressEvent = lambda e, r=row: self._on_select(r)
 
         def on_enter(e, l=lbl):
-            l.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+            l.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; background: transparent; border: none;")
 
         def on_leave(e, l=lbl):
-            l.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+            l.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; background: transparent; border: none;")
             
         item.enterEvent = on_enter
         item.leaveEvent = on_leave
@@ -283,7 +283,7 @@ class SearchToggleTile(QWidget):
 
         label = QLabel(title)
         label.setAttribute(Qt.WA_TransparentForMouseEvents)
-        Theme.bind(label, lambda: f"QLabel {{ color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none; }} QLabel:disabled {{ color: {Theme.TEXT_TERTIARY}; }}")
+        Theme.bind(label, lambda: f"QLabel {{ color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none; }} QLabel:disabled {{ color: {Theme.TEXT_TERTIARY}; }}")
         layout.addWidget(label, 0, Qt.AlignVCenter)
         layout.addStretch(1)
 
@@ -407,9 +407,9 @@ class SearchPage(QWidget):
         self._pro_overlay = QFrame()
         self._pro_overlay.setObjectName("ProOverlay")
         Theme.bind(self._pro_overlay, lambda: (
-            "QFrame#ProOverlay { background: rgba(16, 24, 40, 205); border-radius: 12px; }"
+            f"QFrame#ProOverlay {{ background: rgba(20, 20, 21, 218); border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 12px; }}"
             if Theme.is_dark() else
-            "QFrame#ProOverlay { background: rgba(246, 248, 252, 225); border: 1px solid #E4E7EC; border-radius: 12px; }"
+            f"QFrame#ProOverlay {{ background: rgba(245, 245, 245, 225); border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 12px; }}"
         ))
         self._pro_overlay.setCursor(Qt.PointingHandCursor)
         self._pro_overlay.mousePressEvent = self._show_pro_warning
@@ -423,11 +423,11 @@ class SearchPage(QWidget):
         overlay_vbox.addWidget(lock_icon, 0, Qt.AlignHCenter)
         
         pro_label = QLabel(tr("tracking.pro.title", self._language))
-        Theme.bind(pro_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 16px; font-weight: 700; background: transparent; border: none;")
+        Theme.bind(pro_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 16px; font-weight: 700; background: transparent; border: none;")
         overlay_vbox.addWidget(pro_label, 0, Qt.AlignHCenter)
         
         pro_desc = QLabel(tr("tracking.pro.body", self._language))
-        Theme.bind(pro_desc, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none;")
+        Theme.bind(pro_desc, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 500; background: transparent; border: none;")
         overlay_vbox.addWidget(pro_desc, 0, Qt.AlignHCenter)
         
         coverage_layout.addWidget(self._pro_overlay)
@@ -443,7 +443,7 @@ class SearchPage(QWidget):
         self._launch_btn.setCursor(Qt.PointingHandCursor)
         Theme.bind(self._launch_btn, lambda: f"""
             QPushButton {{ color: {Theme.ACCENT_INK}; background: {Theme.ACCENT_PRIMARY}; padding: 0 24px; border: 1px solid {Theme.ACCENT_PRIMARY};
-                          border-radius: 9px; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; }}
+                          border-radius: 8px; font-size: 13px; font-weight: 600; }}
             QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}
             QPushButton:pressed {{ background: {Theme.ACCENT_PRESSED}; }}
             QPushButton:focus {{ border: 2px solid {Theme.ACCENT_BORDER}; }}
@@ -489,9 +489,9 @@ class SearchPage(QWidget):
         number = QLabel(str(step))
         number.setFixedSize(22, 22)
         number.setAlignment(Qt.AlignCenter)
-        Theme.bind(number, lambda: f"background: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; color: {Theme.TEXT_PRIMARY}; border-radius: 11px; font-weight: 700;")
-        heading = QLabel(title.upper())
-        Theme.bind(heading, lambda: f"background: transparent; color: {Theme.TEXT_SECONDARY}; font-size: 11px; font-weight: 700; letter-spacing: 1.4px;")
+        Theme.bind(number, lambda: f"background: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; color: {Theme.TEXT_PRIMARY}; border-radius: 6px; font-weight: 600; font-size: 11px;")
+        heading = QLabel(title)
+        Theme.bind(heading, lambda: f"background: transparent; color: {Theme.TEXT_SECONDARY}; font-size: 12.5px; font-weight: 600;")
         header.addWidget(number)
         header.addWidget(heading)
         header.addStretch()
@@ -537,11 +537,23 @@ class SearchPage(QWidget):
             layout.setContentsMargins(12, 9, 12, 9)
             layout.setSpacing(3)
             top = QHBoxLayout()
+            symbol_badge = QFrame()
+            symbol_badge.setFixedSize(28, 28)
+            sb_l = QVBoxLayout(symbol_badge)
+            sb_l.setContentsMargins(0, 0, 0, 0)
             symbol = IconWidget(icon)
-            symbol.setFixedSize(18, 18)
-            Theme.bind(symbol, lambda b=button, ic=symbol, i=icon: ic.setIcon(i.icon(color=QColor(Theme.ACCENT_ACTIVE_TEXT if b.isChecked() else Theme.TEXT_SECONDARY))))
-            button.toggled.connect(lambda _c, b=button, ic=symbol, i=icon: ic.setIcon(i.icon(color=QColor(Theme.ACCENT_ACTIVE_TEXT if b.isChecked() else Theme.TEXT_SECONDARY))))
-            top.addWidget(symbol)
+            symbol.setFixedSize(15, 15)
+            sb_l.addWidget(symbol, 0, Qt.AlignCenter)
+            def _sync_source_badge(b=button, bg=symbol_badge, ic=symbol, i=icon):
+                if b.isChecked():
+                    bg.setStyleSheet(f"background: {Theme.ACCENT_PRIMARY}; border-radius: 7px; border: none;")
+                    ic.setIcon(i.icon(color=QColor(Theme.ACCENT_INK)))
+                else:
+                    bg.setStyleSheet(f"background: {Theme.BG_SURFACE_2}; border-radius: 7px; border: none;")
+                    ic.setIcon(i.icon(color=QColor(Theme.TEXT_SECONDARY)))
+            Theme.bind(symbol_badge, _sync_source_badge)
+            button.toggled.connect(lambda _c, fn=_sync_source_badge: fn())
+            top.addWidget(symbol_badge)
             top.addStretch()
             mark = QLabel("✓")
             mark.setAlignment(Qt.AlignCenter)
@@ -551,15 +563,15 @@ class SearchPage(QWidget):
             button.toggled.connect(mark.setVisible)
             top.addWidget(mark)
             layout.addLayout(top)
-            name = QLabel(title.upper())
-            Theme.bind(name, lambda: f"background: transparent; color: {Theme.TEXT_PRIMARY}; font-size: 15px; font-weight: 700;")
+            name = QLabel(title)
+            Theme.bind(name, lambda: f"background: transparent; color: {Theme.TEXT_PRIMARY}; font-size: 14px; font-weight: 600;")
             detail = QLabel(description)
             detail.setWordWrap(True)
             detail.setAlignment(Qt.AlignLeading | Qt.AlignTop)
             Theme.bind(detail, lambda: f"background: transparent; color: {Theme.TEXT_SECONDARY}; font-size: 12px;")
             layout.addWidget(name)
             layout.addWidget(detail, 1)
-            for child in (symbol, mark, name, detail):
+            for child in (symbol_badge, symbol, mark, name, detail):
                 child.setAttribute(Qt.WA_TransparentForMouseEvents)
             self._source_group.addButton(button)
             self._source_buttons[key] = button
@@ -570,7 +582,8 @@ class SearchPage(QWidget):
 
     def _build_target_section(self) -> QWidget:
         container = QWidget()
-        container.setStyleSheet("QWidget { background: transparent; border: none; }")
+        container.setObjectName("SearchTargetContainer")
+        container.setStyleSheet("#SearchTargetContainer { background: transparent; border: none; }")
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
@@ -629,8 +642,9 @@ class SearchPage(QWidget):
 
         # Single compact 34px row matching Step 3 height when Offer Type is hidden
         self._quick_roles_wrap = QWidget()
+        self._quick_roles_wrap.setObjectName("QuickRolesWrap")
         self._quick_roles_wrap.setFixedHeight(36)
-        self._quick_roles_wrap.setStyleSheet("QWidget { background: transparent; border: none; }")
+        self._quick_roles_wrap.setStyleSheet("#QuickRolesWrap { background: transparent; border: none; }")
         self._quick_roles_row = QHBoxLayout(self._quick_roles_wrap)
         self._quick_roles_row.setContentsMargins(0, 4, 0, 0)
         self._quick_roles_row.setSpacing(8)
@@ -643,7 +657,8 @@ class SearchPage(QWidget):
 
         # Offer Type (Specific for Jobsuche)
         self._offer_type_container = QWidget()
-        self._offer_type_container.setStyleSheet("QWidget { background: transparent; border: none; }")
+        self._offer_type_container.setObjectName("OfferTypeContainer")
+        self._offer_type_container.setStyleSheet("#OfferTypeContainer { background: transparent; border: none; }")
         offer_vbox = QVBoxLayout(self._offer_type_container)
         offer_vbox.setContentsMargins(0, 0, 0, 0)
         offer_vbox.setSpacing(6)
@@ -674,7 +689,8 @@ class SearchPage(QWidget):
 
     def _build_advanced_section(self) -> QWidget:
         container = QWidget()
-        container.setStyleSheet("QWidget { background: transparent; border: none; }")
+        container.setObjectName("SearchAdvContainer")
+        container.setStyleSheet("#SearchAdvContainer { background: transparent; border: none; }")
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
@@ -787,7 +803,7 @@ class SearchPage(QWidget):
                 padding-left: 10px;
                 padding-top: 4px;
                 padding-bottom: 4px;
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
             }}
@@ -816,7 +832,7 @@ class SearchPage(QWidget):
                 padding-left: 10px;
                 padding-top: 4px;
                 padding-bottom: 4px;
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 13px;
                 font-weight: 500;
             }}
@@ -863,7 +879,7 @@ class SearchPage(QWidget):
                     border: 1px solid {Theme.BORDER_LIGHT};
                     border-radius: 13px;
                     color: {Theme.TEXT_SECONDARY};
-                    font-family: 'PT Root UI', sans-serif;
+                    font-family: 'Google Sans', sans-serif;
                     font-size: 11.5px;
                     font-weight: 500;
                     padding: 0 11px;
@@ -1027,7 +1043,7 @@ class SearchPage(QWidget):
                 self._limits_error.show()
                 field.setFocus()
                 return
-        from ..core.security import LicenseManager
+        from ..core.security import LicenseManager, MAX_FREE_TRIAL_SCRAPS
         is_active = LicenseManager.is_active()
         max_results = int(self._max_results_input.text())
         if not is_active:
@@ -1036,14 +1052,14 @@ class SearchPage(QWidget):
                 if not self.window().show_activation_dialog():
                     return
             
-            # Enforce strict 20-scrap limit for trial users silently
-            if max_results > 20 and not LicenseManager.is_active():
-                max_results = 20
-                self._max_results_input.setText("20")
+            # Enforce strict trial scrap limit silently
+            if max_results > MAX_FREE_TRIAL_SCRAPS and not LicenseManager.is_active():
+                max_results = MAX_FREE_TRIAL_SCRAPS
+                self._max_results_input.setText(str(MAX_FREE_TRIAL_SCRAPS))
                 from src.ui.toast_system import ToastNotification as InfoBar
                 ToastNotification.warning(
                     tr("search.dialog.trial.title", self._language),
-                    "Trial limit enforced. Max limits capped at 20.",
+                    f"Free limit enforced ({MAX_FREE_TRIAL_SCRAPS}/day). Upgrade to Pro for unlimited search.",
                     duration=3000,
                     parent=self.window()
                 )

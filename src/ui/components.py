@@ -33,17 +33,18 @@ class StatCard(QFrame):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(4)
 
-        self._title_lbl = QLabel(title.upper())
+        self._title_lbl = QLabel(title)
         self._title_lbl.setObjectName("CardTitle")
-        self._title_lbl.setStyleSheet("background: transparent; border: none;")
+        self._title_lbl.setWordWrap(True)
+        Theme.bind(self._title_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; font-weight: 500; background: transparent; border: none;")
 
         self._value_lbl = QLabel(value)
         self._value_lbl.setObjectName("CardValue")
-        Theme.bind(self._value_lbl, lambda: f"color: {self._color or Theme.TEXT_PRIMARY}; background: transparent; border: none;")
+        Theme.bind(self._value_lbl, lambda: f"color: {self._color or Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; background: transparent; border: none;")
 
         self._sub_lbl = QLabel(subtitle)
         self._sub_lbl.setObjectName("CardSub")
-        self._sub_lbl.setStyleSheet("background: transparent; border: none;")
+        Theme.bind(self._sub_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; background: transparent; border: none;")
 
         layout.addWidget(self._title_lbl)
         layout.addWidget(self._value_lbl)
@@ -62,27 +63,32 @@ class SectionCard(QFrame):
     def __init__(self, title: str = "", subtitle: str = ""):
         super().__init__()
         self.setObjectName("SectionCard")
+        Theme.bind(self, lambda: f"QFrame#SectionCard {{ background: {Theme.BG_ZINC}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 12px; }}")
 
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(20, 20, 20, 20)
         self._layout.setSpacing(16)
 
         self._header = QWidget()
+        self._header.setStyleSheet("background: transparent; border: none;")
         self._header_layout = QHBoxLayout(self._header)
         self._header_layout.setContentsMargins(0, 0, 0, 0)
         self._header_layout.setSpacing(10)
 
         self._title_wrap = QWidget()
+        self._title_wrap.setStyleSheet("background: transparent; border: none;")
         title_layout = QVBoxLayout(self._title_wrap)
         title_layout.setContentsMargins(0, 0, 0, 0)
         title_layout.setSpacing(2)
 
         self._title_label = QLabel(title)
         self._title_label.setObjectName("SectionCardTitle")
+        Theme.bind(self._title_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 13.5px; font-weight: 600; background: transparent; border: none;")
         title_layout.addWidget(self._title_label)
 
         self._subtitle_label = QLabel(subtitle)
         self._subtitle_label.setObjectName("SectionCardSubtitle")
+        Theme.bind(self._subtitle_label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 12px; background: transparent; border: none;")
         self._subtitle_label.setVisible(bool(subtitle))
         title_layout.addWidget(self._subtitle_label)
 
@@ -348,12 +354,12 @@ class ZugzwangDialog(QDialog):
         
         self.title_label = QLabel(title)
 
-        Theme.bind(self.title_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 16px; font-weight: 700; background: transparent; border: none;")
+        Theme.bind(self.title_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 16px; font-weight: 700; background: transparent; border: none;")
         self.title_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.title_label)
         
         self.message_label = QLabel(message)
-        Theme.bind(self.message_label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none; line-height: 1.35;")
+        Theme.bind(self.message_label, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none; line-height: 1.35;")
         self.message_label.setAlignment(Qt.AlignCenter)
         self.message_label.setWordWrap(True)
         layout.addWidget(self.message_label, 1)
@@ -375,7 +381,7 @@ class ZugzwangDialog(QDialog):
                     color: {Theme.BTN_SEC_TEXT};
                     border: 1px solid {Theme.BTN_SEC_BORDER};
                     border-radius: 8px;
-                    font-family: 'SF Pro Text', 'PT Root UI', sans-serif;
+                    font-family: 'Google Sans', sans-serif;
                     font-size: 13px;
                     font-weight: 500;
                 }}
@@ -403,7 +409,7 @@ class ZugzwangDialog(QDialog):
                     color: {fg};
                     border: none;
                     border-radius: 8px;
-                    font-family: 'SF Pro Text', 'PT Root UI', sans-serif;
+                    font-family: 'Google Sans', sans-serif;
                     font-size: 13px;
                     font-weight: 700;
                 }}
@@ -491,7 +497,7 @@ class FeedbackDialog(QDialog):
         self.icon_lbl.setAlignment(Qt.AlignCenter)
         
         self.title_label = QLabel(tr("whatsnew.support.title", parent._language if hasattr(parent, '_language') else 'en'))
-        Theme.bind(self.title_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: '-apple-system', 'SF Pro Display', sans-serif; font-size: 17px; font-weight: 600;")
+        Theme.bind(self.title_label, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: '-apple-system', 'Google Sans', sans-serif; font-size: 17px; font-weight: 600;")
         self.title_label.setAlignment(Qt.AlignCenter)
         
         self.message_label = QLabel("I built this solo — your support keeps the scrapers running and updates coming.")
@@ -509,7 +515,7 @@ class FeedbackDialog(QDialog):
         
         # Support Section
         support_title = QLabel(tr("whatsnew.support.direct", parent._language if hasattr(parent, '_language') else 'en'))
-        Theme.bind(support_title, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;")
+        Theme.bind(support_title, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600;")
         support_title.setAlignment(Qt.AlignCenter)
         layout.addWidget(support_title)
         layout.addSpacing(12)
@@ -523,7 +529,7 @@ class FeedbackDialog(QDialog):
                 border: 1px solid {Theme.ACCENT_PRIMARY};
                 border-radius: 10px;
                 color: {Theme.ACCENT_INK};
-                font-family: '-apple-system', 'SF Pro Text', sans-serif;
+                font-family: '-apple-system', 'Google Sans', sans-serif;
                 font-size: 15px;
                 font-weight: 600;
                 letter-spacing: normal;
@@ -583,7 +589,7 @@ class FeedbackDialog(QDialog):
         
         # Social Section
         share_title = QLabel(tr("whatsnew.support.promote", parent._language if hasattr(parent, '_language') else 'en'))
-        Theme.bind(share_title, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;")
+        Theme.bind(share_title, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600;")
         share_title.setAlignment(Qt.AlignCenter)
         layout.addWidget(share_title)
         layout.addSpacing(12)
@@ -822,7 +828,7 @@ class MacComboBoxDelegate(QStyledItemDelegate):
         text_color = accent if is_current else (QColor(Theme.TEXT_PRIMARY) if is_hovered else QColor(Theme.TEXT_SECONDARY))
 
         font = option.font
-        font.setFamily("PT Root UI")
+        font.setFamily("Google Sans")
         font.setPointSize(13)
         font.setWeight(QFont.DemiBold if is_current else QFont.Normal)
         painter.setFont(font)
@@ -965,11 +971,11 @@ class EmptyStateWidget(QWidget):
         layout.addWidget(icon_lbl, 0, Qt.AlignHCenter)
 
         title_lbl = QLabel(title)
-        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 16px; font-weight: 600; border: none;")
+        Theme.bind(title_lbl, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 16px; font-weight: 600; border: none;")
         layout.addWidget(title_lbl, 0, Qt.AlignHCenter)
 
         desc_lbl = QLabel(description)
-        Theme.bind(desc_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; border: none;")
+        Theme.bind(desc_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; border: none;")
         desc_lbl.setWordWrap(True)
         desc_lbl.setAlignment(Qt.AlignCenter)
         layout.addWidget(desc_lbl, 0, Qt.AlignHCenter)
@@ -983,12 +989,12 @@ class EmptyStateWidget(QWidget):
 
             if not button_icon:
                 Theme.bind(btn, lambda: f"""
-                    QPushButton {{ background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; border: none; border-radius: 8px; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 700; padding: 0 24px; }}
+                    QPushButton {{ background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; border: none; border-radius: 8px; font-family: 'Google Sans', sans-serif; font-size: 12px; font-weight: 700; padding: 0 24px; }}
                     QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; }}
                 """)
             else:
                 Theme.bind(btn, lambda: f"""
-                    QPushButton {{ background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; border: none; border-radius: 8px; font-family: 'PT Root UI', sans-serif; font-size: 12px; font-weight: 700; padding: 0 16px 0 36px; text-align: left; }}
+                    QPushButton {{ background: {Theme.ACCENT_PRIMARY}; color: {Theme.ACCENT_INK}; border: none; border-radius: 8px; font-family: 'Google Sans', sans-serif; font-size: 12px; font-weight: 700; padding: 0 16px 0 36px; text-align: left; }}
                     QPushButton:hover {{ background: {Theme.ACCENT_HOVER}; }}
                 """)
                 btn_icon = IconWidget(button_icon, btn)
@@ -1034,7 +1040,7 @@ class ZugzwangDropdownItem(QWidget):
             color = Theme.DANGER_TEXT
         else:
             color = Theme.TEXT_SECONDARY
-        self.label.setStyleSheet(f"color: {color}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
+        self.label.setStyleSheet(f"color: {color}; font-family: 'Google Sans', -apple-system, sans-serif; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
         layout.addWidget(self.label)
 
         layout.addStretch()
@@ -1042,7 +1048,7 @@ class ZugzwangDropdownItem(QWidget):
         if description:
             self.desc_label = QLabel(description)
             desc_color = Theme.TEXT_TERTIARY if not is_disabled else Theme.BTN_DISABLED_TEXT
-            self.desc_label.setStyleSheet(f"color: {desc_color}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 12px; background: transparent; border: none;")
+            self.desc_label.setStyleSheet(f"color: {desc_color}; font-family: 'Google Sans', -apple-system, sans-serif; font-size: 12px; background: transparent; border: none;")
             layout.addWidget(self.desc_label)
         else:
             self.desc_label = None
@@ -1059,7 +1065,7 @@ class ZugzwangDropdownItem(QWidget):
 
     def _update_style(self, hovering: bool):
         if self.is_disabled:
-            self.label.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
+            self.label.setStyleSheet(f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', -apple-system, sans-serif; font-size: 13px; font-weight: 400; background: transparent; border: none;")
             self.setStyleSheet("background: transparent; border: none; margin: 2px 4px;")
             return
         weight = "600" if self.is_selected else "400"
@@ -1067,10 +1073,10 @@ class ZugzwangDropdownItem(QWidget):
             text_color = Theme.DANGER if hovering else Theme.DANGER_TEXT
         else:
             text_color = Theme.TEXT_PRIMARY if hovering else (Theme.ACCENT_ACTIVE_TEXT if self.is_selected else Theme.TEXT_SECONDARY)
-        self.label.setStyleSheet(f"color: {text_color}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
+        self.label.setStyleSheet(f"color: {text_color}; font-family: 'Google Sans', -apple-system, sans-serif; font-size: 13px; font-weight: {weight}; background: transparent; border: none;")
         if self.desc_label:
             desc_color = Theme.TEXT_SECONDARY if hovering else Theme.TEXT_TERTIARY
-            self.desc_label.setStyleSheet(f"color: {desc_color}; font-family: 'PT Root UI', -apple-system, sans-serif; font-size: 12px; background: transparent; border: none;")
+            self.desc_label.setStyleSheet(f"color: {desc_color}; font-family: 'Google Sans', -apple-system, sans-serif; font-size: 12px; background: transparent; border: none;")
         self.setStyleSheet("background: transparent; border: none; margin: 2px 4px;")
 
     def enterEvent(self, event):
@@ -1201,7 +1207,7 @@ class ZugzwangDropdown(QPushButton):
                 border: 1px solid {border_color};
                 border-radius: 8px;
                 color: {color};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 14px;
                 font-weight: 500;
                 padding: 0 12px;
@@ -1392,7 +1398,7 @@ class ZugzwangDropdown(QPushButton):
                 border: 1px solid {border_color};
                 border-radius: 8px;
                 color: {color};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 14px;
                 font-weight: 500;
                 padding: 0 12px;
@@ -1548,7 +1554,7 @@ class GlassMenu(QMenu):
                 padding: 6px 12px;
                 border-radius: 6px;
                 color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI';
+                font-family: 'Google Sans';
                 font-size: 13px;
                 margin: 2px 4px;
             }}
@@ -1582,7 +1588,7 @@ class GlassToolTip(QWidget):
                 border-radius: 7px;
                 padding: 5px 10px;
                 color: {Theme.TOOLTIP_TEXT};
-                font-family: 'PT Root UI', sans-serif;
+                font-family: 'Google Sans', sans-serif;
                 font-size: 12px;
                 font-weight: 500;
             }}

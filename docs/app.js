@@ -293,17 +293,17 @@
     try {
       const userAgent = window.navigator.userAgent || '';
       const platform = window.navigator.platform || '';
-      let osLabel = 'Download Free App';
+      let osLabel = 'Download App (v2.0.0)';
       let targetHref = '#downloads';
 
       if (/Macintosh|MacIntel|MacPPC|Mac68K/i.test(platform) || /Mac OS X/i.test(userAgent)) {
-        osLabel = 'Download for Mac (v1.7.0)';
+        osLabel = 'Download for Mac (v2.0.0)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       } else if (/Win32|Win64|Windows|WinCE/i.test(platform) || /Windows NT/i.test(userAgent)) {
-        osLabel = 'Download for Windows (v1.7.0)';
+        osLabel = 'Download for Windows (v2.0.0)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       } else if (/Linux/i.test(platform) || /Linux/i.test(userAgent)) {
-        osLabel = 'Download for Linux (v1.7.0)';
+        osLabel = 'Download for Linux (v2.0.0)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       }
 
@@ -479,7 +479,7 @@
       .catch(() => {});
   }
 
-  // 12. Light / Dark Theme Switcher (Light default aligned with v1.7.0)
+  // 12. Light / Dark Theme Switcher (Aligned with ZUGZWANG v2.0.0 One Light / Graphite Dark)
   function initSiteTheme() {
     const btn = document.getElementById('site-theme-toggle');
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -505,9 +505,133 @@
     }
   }
 
+  // 10. Centralized SaaS Pricing & Promotional Section Renderer
+  function initPricingSection() {
+    const cfg = window.ZUGZWANG_PRICING_CONFIG;
+    if (!cfg) return;
+
+    const launchWrap = document.getElementById('pricing-launch-wrap');
+    const launchBadge = document.getElementById('pricing-launch-badge');
+    if (launchWrap && launchBadge) {
+      if (cfg.launchOffer && cfg.launchOffer.enabled && cfg.launchOffer.badge) {
+        launchBadge.textContent = cfg.launchOffer.badge;
+        launchWrap.style.display = '';
+      } else {
+        launchWrap.style.display = 'none';
+      }
+    }
+
+    const headlineEl = document.getElementById('pricing-main-headline');
+    if (headlineEl && cfg.headline) headlineEl.textContent = cfg.headline;
+
+    const subEl = document.getElementById('pricing-main-subheadline');
+    if (subEl && cfg.subheadline) subEl.textContent = cfg.subheadline;
+
+    const heroProCta = document.getElementById('pricing-hero-pro-cta');
+    if (heroProCta) heroProCta.href = cfg.buildWhatsappUrl('pro', '');
+
+    const benefitsEl = document.getElementById('pricing-core-benefits');
+    if (benefitsEl && Array.isArray(cfg.coreBenefits)) {
+      benefitsEl.innerHTML = cfg.coreBenefits
+        .map(
+          (text) => `
+          <div class="pricing-benefit-item">
+            <span class="pricing-benefit-icon" aria-hidden="true">✓</span>
+            <span>${text}</span>
+          </div>`
+        )
+        .join('');
+    }
+
+    const gridEl = document.getElementById('pricing-cards-grid');
+    if (gridEl && Array.isArray(cfg.plans)) {
+      gridEl.innerHTML = cfg.plans
+        .map((plan) => {
+          const isPro = Boolean(plan.featured);
+          const isFree = plan.id === 'free';
+          const badgeHtml = plan.badge
+            ? `<span class="pricing-plan-badge">${plan.badge}</span>`
+            : '';
+          const savingsHtml = plan.savings
+            ? `<div class="pricing-savings-tag">${plan.savings}</div>`
+            : `<div class="pricing-savings-spacer" aria-hidden="true"></div>`;
+          const featuresHtml = (plan.features || [])
+            .map((f) => `<li><span class="pricing-check">✓</span><span>${f}</span></li>`)
+            .join('');
+          const href = isFree ? '#downloads' : cfg.buildWhatsappUrl(plan.id, '');
+          const targetAttr = isFree ? '' : ' target="_blank" rel="noopener"';
+          const btnClass = isPro ? 'btn-primary pricing-card-btn' : 'btn-ghost pricing-card-btn';
+          return `
+            <article class="pricing-card ${isPro ? 'is-featured' : ''}">
+              <div class="pricing-card-top">
+                <span class="pricing-plan-name" dir="ltr">${plan.name}</span>
+                ${badgeHtml}
+              </div>
+              <div class="pricing-price-row">
+                <span class="pricing-price-amount" dir="ltr">${plan.price} ${plan.currency}</span>
+                <span class="pricing-price-period">${plan.period}</span>
+              </div>
+              ${savingsHtml}
+              <ul class="pricing-features">${featuresHtml}</ul>
+              <a class="${btnClass}" href="${href}"${targetAttr}>${plan.cta}</a>
+            </article>`;
+        })
+        .join('');
+    }
+
+    const packSlot = document.getElementById('pricing-pack-slot');
+    if (packSlot && cfg.ultimatePack) {
+      const pack = cfg.ultimatePack;
+      const chipsHtml = (pack.features || [])
+        .map((f) => `<span class="pricing-pack-chip"><span class="pricing-check">✓</span><span>${f}</span></span>`)
+        .join('');
+      packSlot.innerHTML = `
+        <article class="pricing-pack-card">
+          <div class="pricing-pack-main">
+            <div class="pricing-pack-head">
+              <span class="pricing-pack-name" dir="ltr">${pack.name}</span>
+              <span class="pricing-pack-badge">${pack.badge}</span>
+            </div>
+            <h3 class="pricing-pack-subtitle">${pack.subtitle}</h3>
+            <p class="pricing-pack-desc">${pack.description}</p>
+            <div class="pricing-pack-chips">${chipsHtml}</div>
+          </div>
+          <div class="pricing-pack-aside">
+            <div class="pricing-pack-price" dir="ltr">${pack.price} ${pack.currency}</div>
+            <div class="pricing-pack-period">${pack.period}</div>
+            <a class="pricing-pack-btn" href="${cfg.buildWhatsappUrl('pack', '')}" target="_blank" rel="noopener">${pack.cta}</a>
+          </div>
+        </article>`;
+    }
+
+    const compBody = document.getElementById('pricing-comparison-body');
+    if (compBody && Array.isArray(cfg.comparison)) {
+      compBody.innerHTML = cfg.comparison
+        .map(
+          (row) => `
+          <tr>
+            <td>${row.label}</td>
+            <td>${row.free}</td>
+            <td>${row.pro}</td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    const savText = document.getElementById('pricing-savings-text');
+    if (savText && cfg.savingsExplanation) savText.textContent = cfg.savingsExplanation;
+
+    const payNote = document.getElementById('pricing-payment-note');
+    if (payNote && cfg.launchOffer) {
+      const methods = Array.isArray(cfg.paymentMethods) ? cfg.paymentMethods.join(' · ') : '';
+      payNote.innerHTML = `<strong>طرق الدفع المتاحة:</strong> <span dir="ltr">${methods}</span><br />${cfg.launchOffer.note || ''}`;
+    }
+  }
+
   // Initialize on load
   function initAll() {
     initSiteTheme();
+    initPricingSection();
     highlightRecommendedDownload();
     initHeroTabs();
     initFaq();

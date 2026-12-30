@@ -37,7 +37,7 @@ from .models import AppSettings
 logger = logging.getLogger(__name__)
 
 APP_NAME = "ZUGZWANG"
-APP_VERSION = "1.7.0"
+APP_VERSION = "2.0.0"
 APP_BUILD = 0
 APP_AUTHOR = "ZUGZWANG"
 
@@ -275,6 +275,7 @@ class ConfigManager(QObject):
             "last_search_latest_offers_only": settings.last_search_latest_offers_only,
             "has_seen_tutorial": settings.has_seen_tutorial,
             "last_seen_version": settings.last_seen_version,
+            "seen_darija_policy_v": settings.seen_darija_policy_v,
             "column_visibility": settings.column_visibility,
             "results_table_state": settings.results_table_state,
         }
@@ -545,6 +546,7 @@ class ConfigManager(QObject):
         last_date = self._settings.trial_last_reset_date
         seen_tutorial = self._settings.has_seen_tutorial
         last_seen_ver = self._settings.last_seen_version
+        seen_darija = self._settings.seen_darija_policy_v
         
         # Reset to new AppSettings instance
         self._settings = AppSettings(app_version=APP_VERSION, app_build=APP_BUILD)
@@ -554,6 +556,7 @@ class ConfigManager(QObject):
         self._settings.trial_last_reset_date = last_date
         self._settings.has_seen_tutorial = seen_tutorial
         self._settings.last_seen_version = last_seen_ver
+        self._settings.seen_darija_policy_v = seen_darija
         
         self.save()
 

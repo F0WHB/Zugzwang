@@ -54,7 +54,12 @@ from ..core.config import (
 )
 from ..core.logger import get_logger
 from ..core.models import LeadRecord, SearchConfig, SourceType
-from ..core.security import LicenseManager
+from ..core.security import (
+    LicenseManager,
+    MAX_FREE_TRIAL_EMAILS,
+    MAX_FREE_TRIAL_PDFS,
+    MAX_FREE_TRIAL_SCRAPS,
+)
 from .bewerbung_pdf_service import (
     clean_street_address,
     export_bewerbungsmappe,
@@ -467,24 +472,20 @@ class WebMailerService:
             self._log("INFO", "Updated workspace passcode protection" if act != "clear" else "Removed custom workspace passcode")
             return self.get_security_status()
 
+    def _license_target_id(self) -> Optional[str]:
+        if self.owner_email:
+            return LicenseManager.web_account_id(self.owner_email)
+        return None
+
     def is_license_active(self) -> bool:
-        if self.workspace_id == "default":
-            return LicenseManager.is_active()
-        s = self._cm.settings
-        if not getattr(s, "is_activated", False) or not getattr(s, "license_key", ""):
-            return False
-        mid = LicenseManager.get_machine_id()
-        clean = LicenseManager._normalize_key(s.license_key)
-        expected = (
-            LicenseManager._normalize_key(LicenseManager.generate_license_key(mid)),
-            LicenseManager._normalize_key(LicenseManager.generate_admin_override_key(mid)),
-        )
-        return clean in expected
+        return LicenseManager.is_active(bound_id=self._license_target_id(), cm=self._cm)
 
     def get_security_status(self) -> dict[str, Any]:
-        mid = LicenseManager.get_machine_id()
+        target_id = self._license_target_id()
+        mid = target_id or LicenseManager.get_machine_id()
         active = self.is_license_active()
-        lk = str(getattr(config_manager.settings, "license_key", "") or "")
+        lk = str(getattr(self._cm.settings, "license_key", "") or "")
+        lic_info = LicenseManager.get_license_info(lk) if (active and lk) else {}
         return {
             "multiuser": is_multiuser_enabled(),
             "user_email": self.owner_email or "",
@@ -493,35 +494,27 @@ class WebMailerService:
             "pin_mode": self.pin_mode(),
             "env_pin_active": bool(os.environ.get("ZUGZWANG_WEB_PIN", "").strip()),
             "machine_id": mid,
+            "id_label": "Account ID" if target_id else "Machine ID",
             "is_activated": active,
-            "license_key_masked": f"{lk[:8]}••••" if (active and lk) else "",
-            "trial_search": LicenseManager.get_trial_status(),
-            "trial_pdf": LicenseManager.get_pdf_trial_status(),
-            "trial_email": LicenseManager.get_email_trial_status(),
+            "license_plan": lic_info.get("plan", ""),
+            "license_key_masked": f"{lk[:9]}••••" if (active and lk) else "",
+            "trial_search": LicenseManager.get_trial_status(bound_id=target_id, cm=self._cm),
+            "trial_pdf": LicenseManager.get_pdf_trial_status(bound_id=target_id, cm=self._cm),
+            "trial_email": LicenseManager.get_email_trial_status(bound_id=target_id, cm=self._cm),
         }
 
     def activate_license(self, key: str) -> tuple[bool, str, dict[str, Any]]:
         clean = (key or "").strip()
         if not clean:
             return False, "Enter a ZUGZWANG license key.", self.get_security_status()
-        if self.workspace_id != "default":
-            mid = LicenseManager.get_machine_id()
-            norm = LicenseManager._normalize_key(clean)
-            expected = (
-                LicenseManager._normalize_key(LicenseManager.generate_license_key(mid)),
-                LicenseManager._normalize_key(LicenseManager.generate_admin_override_key(mid)),
-            )
-            ok = norm in expected
-            if ok:
-                self._cm.update(license_key=clean, is_activated=True)
-                self._cm.flush()
-        else:
-            ok = LicenseManager.activate(clean)
+        target_id = self._license_target_id()
+        ok = LicenseManager.activate(clean, bound_id=target_id, cm=self._cm)
         if ok:
-            self._log("SUCCESS", "ZUGZWANG license activated (Pro unlimited unlocked)")
-            return True, "License activated! Unlimited Pro mode unlocked.", self.get_security_status()
-        self._log("WARNING", "Invalid license key activation attempt")
-        return False, "Invalid license key for this Machine ID.", self.get_security_status()
+            plan = LicenseManager.get_license_info(clean).get("plan", "Pro")
+            self._log("SUCCESS", f"ZUGZWANG license activated ({plan})")
+            return True, f"License activated! {plan} unlocked.", self.get_security_status()
+        self._log("WARNING", "Invalid or expired license key activation attempt")
+        return False, "Invalid or expired license key for this Account / Machine ID.", self.get_security_status()
 
     def _load_web_cfg(self) -> dict[str, Any]:
         p = self._web_cfg_path()
@@ -1260,9 +1253,10 @@ class WebMailerService:
         radius: int = 25,
         published_days: int = 0,
     ) -> dict[str, Any]:
-        if not LicenseManager.can_extract():
-            raise ValueError("Daily free trial search quota reached (20/day). Activate a ZUGZWANG License Key in Settings.")
-        trial_cap = None if self.is_license_active() else LicenseManager.get_trial_status()["remaining"]
+        target_id = self._license_target_id()
+        if not LicenseManager.can_extract(bound_id=target_id, cm=self._cm):
+            raise ValueError(f"Daily free trial search quota reached ({MAX_FREE_TRIAL_SCRAPS}/day). Activate ZUGZWANG Pro in Settings.")
+        trial_cap = None if self.is_license_active() else LicenseManager.get_trial_status(bound_id=target_id, cm=self._cm)["remaining"]
         req_limit = max(1, min(1000, int(max_results or 30)))
         if trial_cap is not None:
             req_limit = max(1, min(req_limit, trial_cap))
@@ -1278,8 +1272,9 @@ class WebMailerService:
         )
         client = JobsucheAPIClient()
         records = asyncio.run(client.fetch_records(cfg, include_details=True))
+        target_id = self._license_target_id()
         for _ in records:
-            LicenseManager.record_extraction()
+            LicenseManager.record_extraction(bound_id=target_id, cm=self._cm)
         leads = self._persist_and_serialize(records, limit=1000)
         found_mail = sum(1 for r in records if r.email)
         self._record_search("Jobsuche", f"{cfg.job_title} · {cfg.city}".strip(" ·"), len(records), found_mail)
@@ -1297,11 +1292,12 @@ class WebMailerService:
         ci = city.strip()
         if not kw:
             raise ValueError("Search keyword is required")
-        if not LicenseManager.can_extract():
-            raise ValueError("Daily free trial search quota reached (20/day). Activate a ZUGZWANG License Key in Settings.")
+        target_id = self._license_target_id()
+        if not LicenseManager.can_extract(bound_id=target_id, cm=self._cm):
+            raise ValueError(f"Daily free trial search quota reached ({MAX_FREE_TRIAL_SCRAPS}/day). Activate ZUGZWANG Pro in Settings.")
         limit = max(1, min(200, int(max_results or 25)))
         if not self.is_license_active():
-            limit = max(1, min(limit, LicenseManager.get_trial_status()["remaining"]))
+            limit = max(1, min(limit, LicenseManager.get_trial_status(bound_id=target_id, cm=self._cm)["remaining"]))
         headers = {
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
             "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
@@ -1397,8 +1393,9 @@ class WebMailerService:
                 return [r for r in parsed if r is not None]
 
         records = asyncio.run(_runner())
+        target_id = self._license_target_id()
         for _ in records:
-            LicenseManager.record_extraction()
+            LicenseManager.record_extraction(bound_id=target_id, cm=self._cm)
         leads = self._persist_and_serialize(records, limit=100)
         found_mail = sum(1 for r in records if r.email)
         self._record_search("Das Örtliche", f"{kw} · {ci}".strip(" ·"), len(records), found_mail)
@@ -1410,18 +1407,20 @@ class WebMailerService:
     ) -> int:
         if not keyword.strip():
             raise ValueError("Search keyword is required")
-        if not LicenseManager.can_extract():
-            raise ValueError("Daily free trial search quota reached (20/day). Activate a ZUGZWANG License Key in Settings.")
+        target_id = self._license_target_id()
+        if not LicenseManager.can_extract(bound_id=target_id, cm=self._cm):
+            raise ValueError(f"Daily free trial search quota reached ({MAX_FREE_TRIAL_SCRAPS}/day). Activate ZUGZWANG Pro in Settings.")
         limit = max(1, min(hard_cap, int(max_results or default_max)))
         if not self.is_license_active():
-            limit = max(1, min(limit, LicenseManager.get_trial_status()["remaining"]))
+            limit = max(1, min(limit, LicenseManager.get_trial_status(bound_id=target_id, cm=self._cm)["remaining"]))
         return limit
 
     def _finalize_search(
         self, source_label: str, query_label: str, records: list[LeadRecord], persist_limit: int = 200
     ) -> dict[str, Any]:
+        target_id = self._license_target_id()
         for _ in records:
-            LicenseManager.record_extraction()
+            LicenseManager.record_extraction(bound_id=target_id, cm=self._cm)
         leads = self._persist_and_serialize(records, limit=persist_limit)
         found_mail = sum(1 for r in records if r.email)
         self._record_search(source_label, query_label, len(records), found_mail)
@@ -2278,15 +2277,16 @@ class WebMailerService:
         }
 
     def crawl_websites(self, urls_text: str, also_queue: bool = False) -> dict[str, Any]:
-        if not LicenseManager.can_extract():
-            raise ValueError("Daily free trial crawler quota reached (20/day). Activate a ZUGZWANG License Key in Settings.")
+        target_id = self._license_target_id()
+        if not LicenseManager.can_extract(bound_id=target_id, cm=self._cm):
+            raise ValueError(f"Daily free trial crawler quota reached ({MAX_FREE_TRIAL_SCRAPS}/day). Activate ZUGZWANG Pro in Settings.")
         tokens = [t.strip() for t in re.split(r"[\s,;]+", urls_text or "") if t.strip()]
         seen_urls: list[str] = []
         for t in tokens:
             nu = normalize_website(t)
             if nu and nu not in seen_urls:
                 seen_urls.append(nu)
-        max_urls = 30 if LicenseManager.is_active() else max(1, min(30, LicenseManager.get_trial_status()["remaining"]))
+        max_urls = 30 if self.is_license_active() else max(1, min(30, LicenseManager.get_trial_status(bound_id=target_id, cm=self._cm)["remaining"]))
         seen_urls = seen_urls[:max_urls]
         if not seen_urls:
             return {"count": 0, "found_emails": 0, "queued": 0, "leads": []}
@@ -2318,8 +2318,9 @@ class WebMailerService:
             ).normalize()
             records.append(rec)
 
+        target_id = self._license_target_id()
         for _ in records:
-            LicenseManager.record_extraction()
+            LicenseManager.record_extraction(bound_id=target_id, cm=self._cm)
         leads = self._persist_and_serialize(records, limit=100)
         queued = self.queue_add_records(records) if (also_queue and records) else 0
         found_cnt = sum(1 for r in records if r.email)
@@ -3172,8 +3173,9 @@ class WebMailerService:
             pending = [q for q in self._queue if q.status != "sent"]
             if not pending:
                 return False, "No unsent recipients in the queue."
-            if not LicenseManager.can_send_email(1):
-                return False, "Daily free trial email limit (20/day) reached. Activate a ZUGZWANG License Key in Settings."
+            target_id = self._license_target_id()
+            if not LicenseManager.can_send_email(1, bound_id=target_id, cm=self._cm):
+                return False, f"Daily free trial email limit ({MAX_FREE_TRIAL_EMAILS}/day) reached. Activate ZUGZWANG Pro in Settings."
             provider = self._web_cfg.get("delivery_provider", "smtp")
             if provider == "resend":
                 if not self._decrypted_resend_key().strip():
@@ -3201,8 +3203,9 @@ class WebMailerService:
                 cfg_bs = int(self._web_cfg.get("batch_size", 0) or 0)
                 targets = pending[:cfg_bs] if cfg_bs > 0 else pending
 
-            if not LicenseManager.is_active():
-                rem = LicenseManager.get_email_trial_status()["remaining"]
+            target_id = self._license_target_id()
+            if not self.is_license_active():
+                rem = LicenseManager.get_email_trial_status(bound_id=target_id, cm=self._cm)["remaining"]
                 targets = targets[:rem]
 
             self._stop_event.clear()
@@ -3311,9 +3314,10 @@ class WebMailerService:
                             record_account_send(current_acc.email)
 
                         sent_on_current += 1
-                        LicenseManager.record_email_send(1)
+                        target_id = self._license_target_id()
+                        LicenseManager.record_email_send(1, bound_id=target_id, cm=self._cm)
                         if bool(self._web_cfg.get("auto_generate_pdf", True)):
-                            LicenseManager.record_pdf_export(1)
+                            LicenseManager.record_pdf_export(1, bound_id=target_id, cm=self._cm)
                         with self._lock:
                             rec.status = "sent"
                             rec.error = ""

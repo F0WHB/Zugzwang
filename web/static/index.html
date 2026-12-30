@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#F6F8FC" />
+  <meta name="theme-color" content="#F5F5F5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>ZUGZWANG — Job Application Workspace</title>
@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     (function () {
       try {
@@ -20,14 +20,14 @@
         if (t === "dark") {
           document.documentElement.dataset.theme = "dark";
           var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute("content", "#101828");
+          if (m) m.setAttribute("content", "#101010");
         } else {
           document.documentElement.dataset.theme = "light";
         }
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=4.0.1" />
+  <link rel="stylesheet" href="/styles.css?v=4.2.0" />
 </head>
 <body>
   <!-- Auth Overlay (shown only when ZUGZWANG_WEB_PIN is set and session is locked) -->
@@ -79,8 +79,8 @@
         </div>
         <div class="preview-meta-box">
           <div><span class="label-cap">TO</span> <code id="previewToVal">—</code></div>
-          <div><span class="label-cap">SUBJECT</span> <strong id="previewSubjVal">—</strong></div>
-          <div><span class="label-cap">ATTACHMENTS</span> <span id="previewAttachVal" class="muted small">None</span></div>
+          <div><span class="label-cap">Subject</span> <strong id="previewSubjVal">—</strong></div>
+          <div><span class="label-cap">Attachments</span> <span id="previewAttachVal" class="muted small">None</span></div>
         </div>
         <pre id="previewBodyVal" class="preview-body-box"></pre>
         <div class="row-end gap-sm">
@@ -415,6 +415,45 @@
     </div>
   </div>
 
+  <!-- Policy & Plan Update Popup b Darija / Arabic RTL SaaS Pricing (v2.0.0) -->
+  <div id="policyUpdateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="policyModalTitle">
+    <div class="modal-card modal-pricing-xl" dir="rtl" lang="ar" style="text-align:right;">
+      <div class="modal-head">
+        <div>
+          <span id="policyLaunchBadge" class="pricing-web-launch-badge" style="margin-bottom:6px;">عرض الإطلاق</span>
+          <h3 id="policyModalTitle" style="font-size:18px;line-height:1.35;">ZUGZWANG — فرص أكثر، وقت أقل، وتقديمات بلا حدود.</h3>
+          <p id="policyModalSubhead" class="muted tiny" style="margin-top:4px;">منصة متكاملة لأتمتة التقديم على عروض Ausbildung في ألمانيا.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="policyUpdateModal">إغلاق</button>
+      </div>
+      <div class="stack gap-sm">
+        <div id="policyBenefitsRow" class="pricing-web-benefits"></div>
+        <div id="policyPlansGrid" class="pricing-web-grid"></div>
+        <div id="policyUltimatePackSlot"></div>
+
+        <div class="pricing-web-meta-grid">
+          <div class="quota-pill" style="display:block;padding:10px 12px;">
+            <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">مقارنة سريعة: Free مقابل Pro</div>
+            <div id="policyCompareList" class="stack gap-xs muted tiny"></div>
+          </div>
+          <div class="quota-pill" style="display:block;padding:10px 12px;">
+            <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">تفعيل الجهاز والدفع المحلي</div>
+            <div id="policySavingsCopy" class="muted tiny" style="line-height:1.5;margin-bottom:6px;"></div>
+            <div class="muted tiny" style="line-height:1.5;">
+              <strong id="policyModalIdLabel">Account ID</strong>: <code id="policyModalAccountId" dir="ltr">—</code> · الدفع عبر <span id="policyPayMethods" dir="ltr">CIH Bank · Simple · Attijariwafa bank</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="row-end gap-sm" style="flex-wrap:wrap;margin-top:4px;">
+          <button id="policyModalAckBtn" type="button" class="btn btn-secondary btn-sm">متابعة المجاني (5/يوم)</button>
+          <button id="policyModalGoLicenseBtn" type="button" class="btn btn-secondary btn-sm">إدخال مفتاح التفعيل</button>
+          <a id="policyWaLink" class="btn btn-primary btn-sm" href="https://wa.me/212663007212" target="_blank" rel="noopener noreferrer">ابدأ الآن مع Pro ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- App Shell -->
   <header class="topbar">
     <div class="topbar-inner">
@@ -465,7 +504,7 @@
             </div>
             <div class="status-menu-row">
               <span class="muted small">Edition</span>
-              <span id="versionBadge" class="badge">v1.7.0</span>
+              <span id="versionBadge" class="badge">v2.0.0</span>
             </div>
             <div class="status-menu-divider"></div>
             <button id="menuSettingsBtn" type="button" class="status-menu-item" data-jump-tab="settings" title="Open workspace, email, and backup settings">
@@ -1030,21 +1069,21 @@
 
             <div class="contact-card">
               <div class="contact-row">
-                <div><div class="label-cap">EMAIL</div><div id="inspEmail" class="text-emerald mono small">—</div></div>
+                <div><div class="label-cap">Email</div><div id="inspEmail" class="text-emerald mono small">—</div></div>
                 <button type="button" class="btn btn-ghost btn-xs" data-copy-el="inspEmail">Copy</button>
               </div>
               <div class="contact-row">
-                <div><div class="label-cap">PHONE</div><div id="inspPhone" class="small">—</div></div>
+                <div><div class="label-cap">Phone</div><div id="inspPhone" class="small">—</div></div>
                 <button type="button" class="btn btn-ghost btn-xs" data-copy-el="inspPhone">Copy</button>
               </div>
               <div class="contact-row">
-                <div><div class="label-cap">CONTACT PERSON</div><div id="inspContact" class="small">—</div></div>
+                <div><div class="label-cap">Contact person</div><div id="inspContact" class="small">—</div></div>
               </div>
               <div class="contact-row">
-                <div><div class="label-cap">WEBSITE</div><div id="inspWebsite" class="small muted">—</div></div>
+                <div><div class="label-cap">Website</div><div id="inspWebsite" class="small muted">—</div></div>
               </div>
               <div class="contact-row">
-                <div><div class="label-cap">ADDRESS</div><div id="inspAddress" class="small">—</div></div>
+                <div><div class="label-cap">Address</div><div id="inspAddress" class="small">—</div></div>
               </div>
             </div>
 
@@ -1540,14 +1579,25 @@
               <div id="licenseBoxSection" class="drawer-box stack gap-sm" style="padding:12px;">
                 <div class="row-xs" style="justify-content:space-between;">
                   <strong style="font-size:12.5px;">ZUGZWANG License</strong>
-                  <button id="copyMachineIdBtn" type="button" class="btn btn-ghost btn-xs" title="Copy Machine ID">
-                    ID: <span id="secMachineId" class="mono">…</span>
+                  <button id="copyMachineIdBtn" type="button" class="btn btn-ghost btn-xs" title="Copy License ID">
+                    <span id="secIdLabel">ID</span>: <span id="secMachineId" class="mono">…</span>
                   </button>
                 </div>
                 <div id="trialQuotasRow" class="quota-grid"></div>
-                <div id="secLicenseActivateWrap" class="row-xs">
-                  <input id="secLicenseKeyInput" type="text" placeholder="ZUG-XXXX-XXXX-XXXX" class="mono" style="flex:1 1 180px;" />
-                  <button id="activateLicenseBtn" type="button" class="btn btn-primary btn-sm">Activate</button>
+                <div id="secLicenseActivateWrap" class="stack gap-xs">
+                  <div class="row-xs">
+                    <input id="secLicenseKeyInput" type="text" placeholder="ZUG2-L-... or ZUG2-M..." class="mono" style="flex:1 1 180px;" />
+                    <button id="activateLicenseBtn" type="button" class="btn btn-primary btn-sm">Activate</button>
+                  </div>
+                  <div id="secLicensePlansLine" class="muted tiny" style="line-height:1.45;">
+                    <strong>Maroc (CIH Bank · Simple · Attijariwafa bank):</strong> FREE <strong>0 DH</strong> (5/يوم) · 1M <strong>149 DH</strong> · 3M <strong>199 DH</strong> · LIFETIME <strong>399 DH</strong> · ULTIMATE PACK <strong>499 DH</strong>
+                  </div>
+                  <div class="row-xs" style="flex-wrap:wrap;">
+                    <a id="waOrder1mLink" href="https://wa.me/212663007212" target="_blank" rel="noopener" class="btn btn-secondary btn-xs">شهر واحد (149 DH)</a>
+                    <a id="waOrderProLink" href="https://wa.me/212663007212" target="_blank" rel="noopener" class="btn btn-primary btn-xs">3 أشهر (199 DH)</a>
+                    <a id="waOrderLifetimeLink" href="https://wa.me/212663007212" target="_blank" rel="noopener" class="btn btn-secondary btn-xs">مدى الحياة (399 DH)</a>
+                    <a id="waOrderPackLink" href="https://wa.me/212663007212" target="_blank" rel="noopener" class="btn btn-secondary btn-xs">الباقة الكاملة (499 DH)</a>
+                  </div>
                 </div>
                 <p id="secLicenseActivatedInfo" class="muted tiny hidden"></p>
               </div>
@@ -1555,7 +1605,7 @@
 
             <div class="card cockpit-card stack gap-sm">
               <div class="cockpit-head">
-                <div class="step-label"><span class="step-num">4</span> STORAGE &amp; BACKUP</div>
+                <div class="step-label">Storage and backup</div>
                 <span class="muted tiny">JSON Snapshot</span>
               </div>
 
@@ -1584,6 +1634,7 @@
     </section>
   </main>
 
-  <script src="/app.js?v=4.0.1"></script>
+  <script src="/pricing-config.js?v=2.0.0"></script>
+  <script src="/app.js?v=2.0.0"></script>
 </body>
 </html>

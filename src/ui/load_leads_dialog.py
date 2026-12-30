@@ -50,14 +50,14 @@ class LoadLeadsDialog(QDialog):
         # Header
         title = QLabel("Load From Leads")
         title.setStyleSheet(
-            f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 20px; font-weight: 700; background: transparent; border: none;"
         )
         layout.addWidget(title)
 
         sub = QLabel("Filter your lead database to select recipient emails.")
         sub.setStyleSheet(
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 12px; background: transparent; border: none;"
         )
         sub.setWordWrap(True)
@@ -88,7 +88,7 @@ class LoadLeadsDialog(QDialog):
             QLineEdit {{
                 background: {Theme.BG_INPUT}; border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 8px; color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI', sans-serif; font-size: 13px;
+                font-family: 'Google Sans', sans-serif; font-size: 13px;
                 padding: 0 12px;
             }}
             QLineEdit:focus {{ border-color: {Theme.ACCENT_PRIMARY}; }}
@@ -105,7 +105,7 @@ class LoadLeadsDialog(QDialog):
         self._email_switch.toggled.connect(self._update_count)
         self._email_only_row.addWidget(self._email_switch)
         email_lbl = QLabel("Leads with email only")
-        email_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+        email_lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; background: transparent; border: none;")
         self._email_only_row.addWidget(email_lbl)
         self._email_only_row.addStretch(1)
         layout.addLayout(self._email_only_row)
@@ -113,7 +113,7 @@ class LoadLeadsDialog(QDialog):
         # Count preview
         self._count_lbl = QLabel("Counting…")
         self._count_lbl.setStyleSheet(
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 12px; font-weight: 600; background: transparent; border: none;"
         )
         layout.addWidget(self._count_lbl)
@@ -152,7 +152,7 @@ class LoadLeadsDialog(QDialog):
     def _field_label(self, text: str) -> QLabel:
         lbl = QLabel(text)
         lbl.setStyleSheet(
-            f"color: {Theme.TEXT_TERTIARY}; font-family: 'PT Root UI', sans-serif; "
+            f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; "
             "font-size: 10px; font-weight: 600; letter-spacing: 1px; "
             "background: transparent; border: none;"
         )
@@ -163,7 +163,7 @@ class LoadLeadsDialog(QDialog):
             QComboBox {{
                 background: {Theme.BG_INPUT}; border: 1px solid {Theme.BORDER_LIGHT};
                 border-radius: 8px; color: {Theme.TEXT_PRIMARY};
-                font-family: 'PT Root UI', sans-serif; font-size: 13px;
+                font-family: 'Google Sans', sans-serif; font-size: 13px;
                 padding: 0 12px;
             }}
             QComboBox::drop-down {{ border: none; width: 24px; }}
@@ -177,14 +177,14 @@ class LoadLeadsDialog(QDialog):
             if total == 0:
                 self._count_lbl.setText("No matching leads found")
                 self._count_lbl.setStyleSheet(
-                    f"color: {Theme.DANGER_TEXT}; font-family: 'PT Root UI', sans-serif; "
+                    f"color: {Theme.DANGER_TEXT}; font-family: 'Google Sans', sans-serif; "
                     "font-size: 12px; font-weight: 600; background: transparent; border: none;"
                 )
                 self._load_btn.setEnabled(False)
             else:
                 self._count_lbl.setText(f"{total} lead{'' if total == 1 else 's'} will be loaded")
                 self._count_lbl.setStyleSheet(
-                    f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'PT Root UI', sans-serif; "
+                    f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'Google Sans', sans-serif; "
                     "font-size: 12px; font-weight: 600; background: transparent; border: none;"
                 )
                 self._load_btn.setEnabled(True)

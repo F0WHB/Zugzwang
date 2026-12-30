@@ -366,11 +366,11 @@ class GoogleMapsScraper:
                     continue
 
                 if not LicenseManager.can_extract():
-                    logger.warning(f"[{self.job_id}] Free trial limit reached (20/day). Stopping.")
+                    logger.warning(f"[{self.job_id}] Free trial limit reached (5/day). Stopping.")
                     event_bus.emit(
                         event_bus.JOB_LOG,
                         job_id=self.job_id,
-                        message="Free trial limit reached (20 scraps/day). Please upgrade to Professional.",
+                        message="Free trial limit reached (5 scraps/day). Please upgrade to Pro.",
                         level="WARNING",
                     )
                     event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)
@@ -417,11 +417,11 @@ class GoogleMapsScraper:
                         continue
 
                     if not LicenseManager.can_extract():
-                        logger.warning(f"[{self.job_id}] Free trial limit reached (20/day). Stopping.")
+                        logger.warning(f"[{self.job_id}] Free trial limit reached (5/day). Stopping.")
                         event_bus.emit(
                             event_bus.JOB_LOG,
                             job_id=self.job_id,
-                            message="Free trial limit reached (20 scraps/day). Please upgrade to Professional.",
+                            message="Free trial limit reached (5 scraps/day). Please upgrade to Pro.",
                             level="WARNING",
                         )
                         event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)
@@ -444,11 +444,11 @@ class GoogleMapsScraper:
                             break
                             
                         if not LicenseManager.can_extract():
-                            logger.warning(f"[{self.job_id}] Free trial limit reached (20/day). Stopping.")
+                            logger.warning(f"[{self.job_id}] Free trial limit reached (5/day). Stopping.")
                             event_bus.emit(
                                 event_bus.JOB_LOG,
                                 job_id=self.job_id,
-                                message="Free trial limit reached (20 scraps/day). Please upgrade to Professional.",
+                                message="Free trial limit reached (5 scraps/day). Please upgrade to Pro.",
                                 level="WARNING",
                             )
                             event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)

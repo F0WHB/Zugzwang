@@ -9,12 +9,14 @@ import json
 import time
 from collections import deque
 
-from PySide6.QtCore import Qt, Signal, QTimer, QPropertyAnimation, QEasingCurve, QSize
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt, Signal, QTimer, QPropertyAnimation, QEasingCurve, QSize, QUrl
+from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -46,27 +48,33 @@ class DashboardMetricCard(QFrame):
 
     def __init__(self, icon: FluentIcon, title: str, value: str = "0", meta: str = "", color: str | None = None, parent=None):
         super().__init__(parent)
+        self._icon_enum = icon
         self._accent_role = color  # None, "neutral", "accent", "success", "warn", "danger"
-        self.setFixedHeight(106)
+        self.setFixedHeight(122)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setObjectName("DashboardMetricCard")
 
         self.main_layout = QVBoxLayout(self)
-        self.main_layout.setContentsMargins(16, 16, 16, 16)
-        self.main_layout.setSpacing(6)
+        self.main_layout.setContentsMargins(16, 14, 16, 14)
+        self.main_layout.setSpacing(2)
 
         top_row = QHBoxLayout()
         top_row.setContentsMargins(0, 0, 0, 0)
 
+        self.iconBadge = QFrame()
+        self.iconBadge.setFixedSize(28, 28)
+        icon_l = QVBoxLayout(self.iconBadge)
+        icon_l.setContentsMargins(0, 0, 0, 0)
         self.iconWidget = IconWidget(icon)
-        self.iconWidget.setFixedSize(20, 20)
-        top_row.addWidget(self.iconWidget)
+        self.iconWidget.setFixedSize(15, 15)
+        icon_l.addWidget(self.iconWidget, 0, Qt.AlignCenter)
+        top_row.addWidget(self.iconBadge)
         top_row.addStretch(1)
 
         self.metaLabelWrapper = QFrame()
         l_wrap = QHBoxLayout(self.metaLabelWrapper)
         l_wrap.setContentsMargins(8, 2, 8, 2)
-        self.metaLabel = QLabel(meta.upper())
+        self.metaLabel = QLabel(meta)
         l_wrap.addWidget(self.metaLabel)
 
         top_row.addWidget(self.metaLabelWrapper)
@@ -77,7 +85,7 @@ class DashboardMetricCard(QFrame):
         self.valueLabel = QLabel(value)
         self.main_layout.addWidget(self.valueLabel)
 
-        self.titleLabel = QLabel(title.upper())
+        self.titleLabel = QLabel(title)
         self.main_layout.addWidget(self.titleLabel)
 
         Theme.bind(self, lambda: self._apply_card_theme())
@@ -96,27 +104,45 @@ class DashboardMetricCard(QFrame):
             return r
         return Theme.TEXT_SECONDARY
 
+    def _resolved_soft_bg(self) -> str:
+        r = str(self._accent_role or "neutral")
+        if r == "success" or r == "#30D158":
+            return Theme.SUCCESS_SOFT_HEX
+        if r == "warn" or r == "#FF9F0A":
+            return Theme.WARNING_SOFT
+        if r == "danger" or r == "#FF453A":
+            return Theme.DANGER_SOFT
+        if r == "accent" or r in ("#0A84FF", "#5E5CE6"):
+            return Theme.ACCENT_SOFT
+        return Theme.BG_SURFACE_2
+
     def _apply_card_theme(self):
         acc = self._resolved_accent()
+        soft = self._resolved_soft_bg()
         self.setStyleSheet(
             f"QFrame#DashboardMetricCard {{ "
             f"background: {Theme.BG_ZINC}; "
             f"border: 1px solid {Theme.BORDER_LIGHT}; "
             f"border-radius: 12px; "
+            f"}} "
+            f"QFrame#DashboardMetricCard:hover {{ "
+            f"border-color: {Theme.BORDER_STRONG}; "
             f"}}"
         )
-        self.iconWidget.setStyleSheet(f"color: {Theme.TEXT_SECONDARY};")
+        self.iconBadge.setStyleSheet(f"background: {soft}; border: none; border-radius: 7px;")
+        self.iconWidget.setIcon(self._icon_enum.icon(color=QColor(acc)))
+        self.iconWidget.setStyleSheet("background: transparent; border: none;")
         self.metaLabelWrapper.setStyleSheet(
-            f"background: transparent; border: 1px solid {acc}; border-radius: 8px;"
+            f"background: {soft}; border: none; border-radius: 10px;"
         )
         self.metaLabel.setStyleSheet(
-            f"color: {acc}; font-family: 'Menlo', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; background: transparent; border: none;"
+            f"color: {acc}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0px; background: transparent; border: none;"
         )
         self.valueLabel.setStyleSheet(
-            f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 32px; font-weight: 700; background: transparent; border: none;"
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 28px; font-weight: 600; background: transparent; border: none;"
         )
         self.titleLabel.setStyleSheet(
-            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Menlo', monospace; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; background: transparent; border: none;"
+            f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 12px; font-weight: 500; letter-spacing: 0px; background: transparent; border: none;"
         )
 
     def enterEvent(self, event):
@@ -129,7 +155,7 @@ class DashboardMetricCard(QFrame):
         self.valueLabel.setText(str(value))
 
     def set_meta(self, meta: str):
-        self.metaLabel.setText(str(meta).upper())
+        self.metaLabel.setText(str(meta))
 
     def set_meta_color(self, color: str):
         if self._accent_role == color:
@@ -138,14 +164,14 @@ class DashboardMetricCard(QFrame):
         self._apply_card_theme()
 
     def set_title(self, title: str):
-        self.titleLabel.setText(str(title).upper())
+        self.titleLabel.setText(str(title))
 
 class TrialStatusCard(DashboardMetricCard):
     """Special card for free trial users."""
     def __init__(self, language: str, parent=None):
         self._language = language
         super().__init__(
-            FluentIcon.HISTORY, tr("dashboard.metric.trial", self._language), "0", "0 / 20",
+            FluentIcon.HISTORY, tr("dashboard.metric.trial", self._language), "0", "0 / 5",
             color="danger", parent=parent
         )
         self.setToolTip(tr("dashboard.metric.trial.tip", self._language))
@@ -153,13 +179,14 @@ class TrialStatusCard(DashboardMetricCard):
         
     def _refresh(self):
         status = LicenseManager.get_trial_status()
+        total = max(1, int(status.get('total', 5) or 5))
         self.set_value(f"{status['remaining']}")
-        self.set_meta(f"{status['used']} / {status['total']}")
+        self.set_meta(f"{status['used']} / {total}")
         
         used = status.get('used', 0)
-        if used < 15:
+        if used < max(1, total - 1):
             self.set_meta_color("neutral")
-        elif used < 20:
+        elif used < total:
             self.set_meta_color("warn")
         else:
             self.set_meta_color("danger")
@@ -168,6 +195,293 @@ class TrialStatusCard(DashboardMetricCard):
             self.hide()
         else:
             self.show()
+
+
+class ProDarijaAdBanner(QFrame):
+    """Permanent SaaS promo banner shown on Dashboard for Free-tier users."""
+
+    activate_requested = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from ..core.pricing_config import PRICING_CONFIG, get_plan, PAYMENT_METHODS, format_whatsapp_order_url, ltr
+        self._cfg = PRICING_CONFIG
+        self._get_plan = get_plan
+        self._payments_str = " · ".join(PAYMENT_METHODS)
+        self._wa_url_fn = format_whatsapp_order_url
+
+        self.setObjectName("ProDarijaAdBanner")
+        self.setLayoutDirection(Qt.RightToLeft)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 14, 18, 14)
+        root.setSpacing(10)
+
+        # Top row: Launch Offer badge + headline + close
+        top = QHBoxLayout()
+        top.setSpacing(8)
+
+        launch = self._cfg.get("launch_offer", {})
+        self._badge = QLabel(f"\u200f{launch.get('badge_ar', 'عرض الإطلاق')}")
+        self._badge.setVisible(bool(launch.get("enabled")))
+        top.addWidget(self._badge, 0, Qt.AlignVCenter)
+
+        pro_plan = self._get_plan("pro")
+        pro_period_inline = str(pro_plan["period_ar"]).lstrip("/ ").strip()
+        self._price_chip = QLabel(
+            f"\u200f{pro_plan['badge_ar']} · \u2066{pro_plan['price']} {pro_plan['currency']}\u2069 · {pro_period_inline}"
+        )
+        top.addWidget(self._price_chip, 0, Qt.AlignVCenter)
+
+        self._headline = QLabel(f"\u200f{self._cfg['headline']}")
+        self._headline.setWordWrap(True)
+        self._headline.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
+        top.addWidget(self._headline, 1, Qt.AlignVCenter)
+        root.addLayout(top)
+
+        self._benefit_labels: list[QLabel] = []
+
+        # Compact 3-Plan SaaS comparison cards (FREE · PRO Focal · LIFETIME)
+        plans_row = QHBoxLayout()
+        plans_row.setSpacing(10)
+        self._plan_cards: list[tuple[QFrame, bool]] = []
+        self._plan_titles: list[QLabel] = []
+        self._plan_prices: list[QLabel] = []
+        self._plan_notes: list[QLabel] = []
+        for plan in self._cfg["plans"]:
+            is_feat = bool(plan.get("featured"))
+            card = QFrame()
+            cl = QVBoxLayout(card)
+            cl.setContentsMargins(12, 8, 12, 8)
+            cl.setSpacing(2)
+
+            head_l = QHBoxLayout()
+            head_l.setSpacing(6)
+            p_name = QLabel(plan["name"])
+            p_name.setLayoutDirection(Qt.LeftToRight)
+            self._plan_titles.append(p_name)
+            head_l.addWidget(p_name, 0, Qt.AlignVCenter)
+            head_l.addStretch(1)
+            if plan.get("badge_ar"):
+                p_badge = QLabel(f"\u200f{plan['badge_ar']}")
+                p_badge.setStyleSheet(
+                    f"background: {Theme.ACCENT_SOFT if is_feat else Theme.SUCCESS_SOFT_HEX}; "
+                    f"color: {Theme.ACCENT_ACTIVE_TEXT if is_feat else Theme.SUCCESS}; "
+                    "border: none; border-radius: 5px; padding: 1px 7px; font-size: 10px; font-weight: 700;"
+                )
+                head_l.addWidget(p_badge, 0, Qt.AlignVCenter)
+            cl.addLayout(head_l)
+
+            period_inline = str(plan["period_ar"]).lstrip("/ ").strip()
+            p_price = QLabel(f"\u200f\u2066{plan['price']} {plan['currency']}\u2069 · {period_inline}")
+            p_price.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
+            self._plan_prices.append(p_price)
+            cl.addWidget(p_price)
+
+            summary = (
+                "\u200f5 بحث \u200f· 5 ملفات \u2066PDF\u2069 \u200f· 5 إيميلات يومياً"
+                if plan["id"] == "free"
+                else (plan.get("savings_ar") or " · ".join(plan["features_ar"][:2]))
+            )
+            p_note = QLabel(f"\u200f{summary}")
+            p_note.setWordWrap(True)
+            p_note.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
+            self._plan_notes.append(p_note)
+            cl.addWidget(p_note)
+
+            self._plan_cards.append((card, is_feat))
+            plans_row.addWidget(card, 1)
+        root.addLayout(plans_row)
+
+        # Horizontal 4th Offer: ULTIMATE PACK — 500 DH
+        pack = self._cfg["ultimate_pack"]
+        self._pack_strip = QFrame()
+        pack_l = QHBoxLayout(self._pack_strip)
+        pack_l.setContentsMargins(12, 8, 12, 8)
+        pack_l.setSpacing(10)
+
+        self._pack_tag = QLabel(pack["name"])
+        self._pack_badge = QLabel(f"\u200f{pack['badge_ar']}")
+        self._pack_price = QLabel(f"\u2066{pack['price']} {pack['currency']}\u2069")
+        self._pack_desc = QLabel(
+            f"\u200f{pack['subtitle_ar']} — {ltr('CV Lebenslauf')} و {ltr('Anschreiben')} وإعداد {ltr('Gmail App Password')}"
+        )
+        self._pack_desc.setWordWrap(True)
+        self._pack_desc.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
+        self._pack_cta = QPushButton(f"\u200f{pack['cta_ar']}")
+        self._pack_cta.setFixedHeight(28)
+        self._pack_cta.setCursor(Qt.PointingHandCursor)
+        self._pack_cta.clicked.connect(self._open_pack_whatsapp)
+
+        pack_l.addWidget(self._pack_tag, 0, Qt.AlignVCenter)
+        pack_l.addWidget(self._pack_badge, 0, Qt.AlignVCenter)
+        pack_l.addWidget(self._pack_price, 0, Qt.AlignVCenter)
+        pack_l.addWidget(self._pack_desc, 1, Qt.AlignVCenter)
+        pack_l.addWidget(self._pack_cta, 0, Qt.AlignVCenter)
+        root.addWidget(self._pack_strip)
+
+        # Social-share free bonus callout (20 emails/day)
+        self._share_strip = QFrame()
+        share_l = QHBoxLayout(self._share_strip)
+        share_l.setContentsMargins(12, 7, 12, 7)
+        share_l.setSpacing(10)
+
+        self._share_lbl = QLabel(
+            f"\u200fبغيتي 20 إيميل فالنّهار فابور؟ بارطاجي التطبيق وشارك تجربتك فالسوشيال ميديا ({ltr('Facebook')} و {ltr('Instagram')} و {ltr('TikTok')}) وصيفط السكرين فواتساب"
+        )
+        self._share_lbl.setWordWrap(True)
+        self._share_lbl.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
+        share_l.addWidget(self._share_lbl, 1, Qt.AlignVCenter)
+
+        self._share_btn = QPushButton("\u200fصيفط السكرين وخذ 20/اليوم")
+        self._share_btn.setFixedHeight(28)
+        self._share_btn.setCursor(Qt.PointingHandCursor)
+        self._share_btn.clicked.connect(self._open_share_claim)
+        share_l.addWidget(self._share_btn, 0, Qt.AlignVCenter)
+        root.addWidget(self._share_strip)
+
+        # Footer: savings summary + payment methods + primary/secondary CTAs
+        footer = QHBoxLayout()
+        footer.setSpacing(10)
+
+        pay_ar = f"{ltr('CIH Bank')} و {ltr('Simple')} و {ltr('Attijariwafa bank')}"
+        self._tiers_lbl = QLabel(
+            f"\u200fالدفع عبر {pay_ar}  \u200f·  توفير أكبر في خطة 3 أشهر أو مدى الحياة"
+        )
+        self._tiers_lbl.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
+        footer.addWidget(self._tiers_lbl, 1, Qt.AlignVCenter)
+
+        self._cta_btn = QPushButton("تفعيل المفتاح أو الترقية")
+        self._cta_btn.setLayoutDirection(Qt.RightToLeft)
+        self._cta_btn.setFixedHeight(32)
+        self._cta_btn.setCursor(Qt.PointingHandCursor)
+        self._cta_btn.clicked.connect(self.activate_requested.emit)
+        footer.addWidget(self._cta_btn, 0, Qt.AlignVCenter)
+
+        root.addLayout(footer)
+        Theme.bind(self, self._apply_theme)
+
+    def _open_whatsapp(self):
+        mid = LicenseManager.get_machine_id()
+        QDesktopServices.openUrl(QUrl(self._wa_url_fn("pro", mid)))
+
+    def _open_pack_whatsapp(self):
+        mid = LicenseManager.get_machine_id()
+        QDesktopServices.openUrl(QUrl(self._wa_url_fn("pack", mid)))
+
+    def _open_share_claim(self):
+        from urllib.parse import quote
+        mid = LicenseManager.get_machine_id()
+        msg = (
+            "Salam khoya, bartajit ZUGZWANG w charkat tajribti f social media "
+            "bash nakhod 20 emails/nhar fabour. Hada screenshot + "
+            f"Machine ID: {mid}"
+        )
+        QDesktopServices.openUrl(QUrl(f"https://wa.me/212663007212?text={quote(msg)}"))
+
+    def _apply_theme(self):
+        is_dark = (Theme.MODE == "dark")
+        self.setStyleSheet(
+            f"QFrame#ProDarijaAdBanner {{ "
+            f"background: {Theme.BG_ZINC}; "
+            f"border: 1px solid {Theme.BORDER_LIGHT}; "
+            f"border-radius: 12px; "
+            f"}}"
+        )
+        self._badge.setStyleSheet(
+            f"background: {Theme.SUCCESS_SOFT_HEX}; color: {Theme.SUCCESS}; "
+            f"border: 1px solid {Theme.SUCCESS_BORDER}; border-radius: 6px; padding: 3px 9px; "
+            f"font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 700;"
+        )
+        self._price_chip.setStyleSheet(
+            f"background: {Theme.ACCENT_SOFT}; color: {Theme.ACCENT_ACTIVE_TEXT}; "
+            f"border: none; border-radius: 6px; padding: 3px 9px; "
+            f"font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 700;"
+        )
+        self._headline.setStyleSheet(
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; "
+            f"font-size: 14px; font-weight: 700; background: transparent; border: none;"
+        )
+        for lbl in self._benefit_labels:
+            lbl.setStyleSheet(
+                f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; "
+                f"font-size: 11.5px; font-weight: 500; background: transparent; border: none;"
+            )
+        for card, is_feat in self._plan_cards:
+            if is_feat:
+                border = Theme.ACCENT_PRIMARY
+                bg = Theme.BG_SURFACE_2 if is_dark else Theme.ACCENT_SOFT
+                bw = "1.5px"
+            else:
+                border = Theme.BORDER_LIGHT
+                bg = Theme.BG_INPUT if is_dark else Theme.BG_INPUT_ALT
+                bw = "1px"
+            card.setStyleSheet(f"QFrame {{ background: {bg}; border: {bw} solid {border}; border-radius: 9px; }}")
+        for lbl in self._plan_titles:
+            lbl.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 700; background: transparent; border: none;")
+        for lbl in self._plan_prices:
+            lbl.setStyleSheet(f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 14px; font-weight: 700; background: transparent; border: none;")
+        for lbl in self._plan_notes:
+            lbl.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+        self._tiers_lbl.setStyleSheet(
+            f"color: {Theme.TEXT_TERTIARY}; font-family: 'Google Sans', sans-serif; "
+            f"font-size: 11.5px; font-weight: 600; background: transparent; border: none;"
+        )
+        self._cta_btn.setStyleSheet(
+            Theme.zugzwang_primary_button(radius=8)
+            + "QPushButton { padding: 0 14px; font-size: 12px; }"
+        )
+        self._share_strip.setStyleSheet(
+            f"QFrame {{ background: {Theme.BG_INPUT if is_dark else Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_LIGHT}; border-radius: 8px; }}"
+        )
+        self._share_lbl.setStyleSheet(
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; "
+            f"font-size: 11.5px; font-weight: 600; background: transparent; border: none;"
+        )
+        self._share_btn.setStyleSheet(
+            f"QPushButton {{ background: {Theme.SUCCESS_SOFT_HEX}; color: {Theme.SUCCESS}; border: 1px solid {Theme.SUCCESS_BORDER}; "
+            f"border-radius: 7px; font-family: 'Google Sans', sans-serif; font-size: 11.5px; font-weight: 700; padding: 0 10px; }} "
+            f"QPushButton:hover {{ background: {Theme.ACCENT_SOFT}; color: {Theme.ACCENT_ACTIVE_TEXT}; border-color: {Theme.ACCENT_BORDER}; }}"
+        )
+        if is_dark:
+            self._pack_strip.setStyleSheet(
+                f"QFrame {{ background: {Theme.BG_SURFACE_2}; border: 1px solid {Theme.BORDER_STRONG}; border-radius: 9px; }}"
+            )
+            self._pack_tag.setStyleSheet(
+                f"color: {Theme.WARNING}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 700; background: transparent; border: none;"
+            )
+            self._pack_badge.setStyleSheet(
+                f"background: {Theme.WARNING_SOFT}; color: {Theme.WARNING}; border: none; "
+                f"border-radius: 5px; padding: 2px 7px; font-family: 'Google Sans', sans-serif; font-size: 10px; font-weight: 700;"
+            )
+            self._pack_cta.setStyleSheet(
+                f"QPushButton {{ background: {Theme.BG_ZINC}; color: {Theme.WARNING}; border: 1px solid {Theme.WARNING}; border-radius: 7px; "
+                f"font-family: 'Google Sans', sans-serif; font-size: 11.5px; font-weight: 700; padding: 0 12px; }} "
+                f"QPushButton:hover {{ background: {Theme.WARNING}; color: #141415; }}"
+            )
+        else:
+            self._pack_strip.setStyleSheet(
+                f"QFrame {{ background: {Theme.WARNING_SOFT}; border: 1px solid {Theme.WARNING}; border-radius: 9px; }}"
+            )
+            self._pack_tag.setStyleSheet(
+                f"color: {Theme.WARNING}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 700; background: transparent; border: none;"
+            )
+            self._pack_badge.setStyleSheet(
+                f"background: {Theme.BG_ZINC}; color: {Theme.WARNING}; border: 1px solid {Theme.WARNING}; "
+                f"border-radius: 5px; padding: 1px 7px; font-family: 'Google Sans', sans-serif; font-size: 10px; font-weight: 700;"
+            )
+            self._pack_cta.setStyleSheet(
+                f"QPushButton {{ background: {Theme.WARNING}; color: #FFFFFF; border: none; border-radius: 7px; "
+                f"font-family: 'Google Sans', sans-serif; font-size: 11.5px; font-weight: 700; padding: 0 11px; }} "
+                f"QPushButton:hover {{ background: {Theme.WARNING_HOVER}; }}"
+            )
+        self._pack_price.setStyleSheet(
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 13.5px; font-weight: 700; background: transparent; border: none;"
+        )
+        self._pack_desc.setStyleSheet(
+            f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 11.5px; font-weight: 600; background: transparent; border: none;"
+        )
 
 
 class JobTableRow(QFrame):
@@ -213,14 +527,26 @@ class JobTableRow(QFrame):
             icon_type = FluentIcon.GAME
             icon_role = "warn"
 
+        icon_badge = QFrame()
+        icon_badge.setFixedSize(34, 34)
+        ib_l = QVBoxLayout(icon_badge)
+        ib_l.setContentsMargins(0, 0, 0, 0)
         icon_widget = IconWidget(icon_type)
-        icon_widget.setFixedSize(20, 20)
+        icon_widget.setFixedSize(16, 16)
+        ib_l.addWidget(icon_widget, 0, Qt.AlignCenter)
         def _icon_style():
-            c = Theme.SUCCESS if icon_role == "success" else (Theme.WARNING if icon_role == "warn" else Theme.ACCENT_PRIMARY)
-            return f"color: {c}; background: transparent; border: none;"
+            if icon_role == "success":
+                c, bg = Theme.SUCCESS, Theme.SUCCESS_SOFT_HEX
+            elif icon_role == "warn":
+                c, bg = Theme.WARNING, Theme.WARNING_SOFT
+            else:
+                c, bg = Theme.ACCENT_ACTIVE_TEXT, Theme.ACCENT_SOFT
+            icon_badge.setStyleSheet(f"background: {bg}; border: none; border-radius: 8px;")
+            icon_widget.setIcon(icon_type.icon(color=QColor(c)))
+            return "background: transparent; border: none;"
         Theme.bind(icon_widget, _icon_style)
-        icon_widget.setToolTip("Platform source for this search")
-        layout.addWidget(icon_widget, 0, Qt.AlignVCenter)
+        icon_badge.setToolTip("Platform source for this search")
+        layout.addWidget(icon_badge, 0, Qt.AlignVCenter)
 
         text_col = QVBoxLayout()
         text_col.setContentsMargins(0, 14, 0, 14)
@@ -228,7 +554,7 @@ class JobTableRow(QFrame):
         text_col.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
         title = QLabel(job.config.job_title or job.query_label or "Untitled Search")
-        Theme.bind(title, lambda: f"font-size: 14px; font-weight: 700; color: {Theme.TEXT_PRIMARY}; background: transparent; border: none;")
+        Theme.bind(title, lambda: f"font-size: 13.5px; font-weight: 500; color: {Theme.TEXT_PRIMARY}; background: transparent; border: none;")
         title.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         title.setToolTip("Your defined search query or job title")
         text_col.addWidget(title)
@@ -260,15 +586,16 @@ class JobTableRow(QFrame):
         text_col.addWidget(meta)
         layout.addLayout(text_col, 1)
 
-        status = str(job.status.value).upper()
-        badge_label = QLabel(status)
+        status_raw = str(job.status.value).upper()
+        status_txt = str(job.status.value).replace("_", " ").title()
+        badge_label = QLabel(status_txt)
 
         def _badge_style():
-            if status in {"RUNNING", "PAUSED", "PENDING", "QUEUED"}:
+            if status_raw in {"RUNNING", "PAUSED", "PENDING", "QUEUED"}:
                 b_bg, b_clr = Theme.ACCENT_SOFT, Theme.ACCENT_ACTIVE_TEXT
-            elif status == "COMPLETED":
+            elif status_raw == "COMPLETED":
                 b_bg, b_clr = Theme.SUCCESS_SOFT_HEX, Theme.SUCCESS
-            elif status == "FAILED":
+            elif status_raw == "FAILED":
                 b_bg, b_clr = Theme.DANGER_SOFT, Theme.DANGER_TEXT
             else:
                 b_bg, b_clr = Theme.BG_SURFACE_2, Theme.TEXT_SECONDARY
@@ -278,14 +605,14 @@ class JobTableRow(QFrame):
                     color: {b_clr};
                     border: none;
                     border-radius: 6px;
-                    font-family: 'PT Root UI', 'Segoe UI', sans-serif;
+                    font-family: 'Google Sans', 'Segoe UI', sans-serif;
                     font-size: 11px;
-                    font-weight: 700;
-                    padding: 4px 10px;
+                    font-weight: 500;
+                    padding: 3px 9px;
                 }}
             """
         Theme.bind(badge_label, _badge_style)
-        badge_label.setToolTip(f"Current scraping status: {status}")
+        badge_label.setToolTip(f"Current scraping status: {status_txt}")
         layout.addWidget(badge_label, 0, Qt.AlignVCenter)
 
         # RE-RUN button
@@ -303,6 +630,7 @@ class DashboardPage(QWidget):
     navigate_to_search = Signal()
     navigate_to_results = Signal()
     open_tutorial = Signal()
+    open_activation_requested = Signal()
     rerun_requested = Signal(object)  # SearchConfig
 
     def __init__(self):
@@ -434,11 +762,11 @@ class DashboardPage(QWidget):
         title_wrap.setSpacing(4)
         
         self.heroTitle = QLabel(tr("dashboard.title", self._language))
-        Theme.bind(self.heroTitle, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'PT Root UI', sans-serif; font-size: 28px; font-weight: 600; background: transparent; border: none;")
+        Theme.bind(self.heroTitle, lambda: f"color: {Theme.TEXT_PRIMARY}; font-family: 'Google Sans', sans-serif; font-size: 28px; font-weight: 600; background: transparent; border: none;")
         title_wrap.addWidget(self.heroTitle)
 
         self.heroSubtitle = QLabel(tr("dashboard.subtitle.ready", self._language))
-        Theme.bind(self.heroSubtitle, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'PT Root UI', sans-serif; font-size: 13px; background: transparent; border: none;")
+        Theme.bind(self.heroSubtitle, lambda: f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 13px; background: transparent; border: none;")
         title_wrap.addWidget(self.heroSubtitle)
         
         header.addLayout(title_wrap)
@@ -454,15 +782,13 @@ class DashboardPage(QWidget):
             QPushButton {{
                 background-color: {Theme.BTN_SEC_BG};
                 border: 1px solid {Theme.BTN_SEC_BORDER};
-                border-radius: 10px;
+                border-radius: 8px;
                 color: {Theme.BTN_SEC_TEXT};
                 height: 36px;
                 padding: 0 16px;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 11px;
-                font-weight: 600;
-                letter-spacing: 0.8px;
-                text-transform: uppercase;
+                font-family: 'Google Sans', sans-serif;
+                font-size: 12.5px;
+                font-weight: 500;
             }}
             QPushButton:hover {{ background-color: {Theme.BTN_SEC_HOVER}; }}
         """)
@@ -478,15 +804,13 @@ class DashboardPage(QWidget):
             QPushButton {{
                 background-color: {Theme.BTN_SEC_BG};
                 border: 1px solid {Theme.BTN_SEC_BORDER};
-                border-radius: 10px;
+                border-radius: 8px;
                 color: {Theme.BTN_SEC_TEXT};
                 height: 36px;
                 padding: 0 16px;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 11px;
-                font-weight: 600;
-                letter-spacing: 0.8px;
-                text-transform: uppercase;
+                font-family: 'Google Sans', sans-serif;
+                font-size: 12.5px;
+                font-weight: 500;
             }}
             QPushButton:hover {{ background-color: {Theme.BTN_SEC_HOVER}; }}
         """)
@@ -502,15 +826,13 @@ class DashboardPage(QWidget):
             QPushButton {{
                 background-color: {Theme.ACCENT_PRIMARY};
                 border: 1px solid {Theme.ACCENT_PRIMARY};
-                border-radius: 10px;
+                border-radius: 8px;
                 color: {Theme.ACCENT_INK};
                 height: 36px;
                 padding: 0 18px;
-                font-family: 'PT Root UI', sans-serif;
-                font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 0.8px;
-                text-transform: uppercase;
+                font-family: 'Google Sans', sans-serif;
+                font-size: 12.5px;
+                font-weight: 600;
             }}
             QPushButton:hover {{ background-color: {Theme.ACCENT_HOVER}; border-color: {Theme.ACCENT_HOVER}; }}
             QPushButton:pressed {{ background-color: {Theme.ACCENT_PRESSED}; }}
@@ -534,6 +856,12 @@ class DashboardPage(QWidget):
         metrics.addWidget(self.metric_trial, 1)
         body.addLayout(metrics)
 
+        # ── Free-tier Darija Pro Promo Ad (Permanent while Free) ────────────────
+        self.pro_ad_banner = ProDarijaAdBanner()
+        self.pro_ad_banner.activate_requested.connect(self.open_activation_requested.emit)
+        self.pro_ad_banner.setVisible(not LicenseManager.is_active())
+        body.addWidget(self.pro_ad_banner)
+
         # ── Lower Split Pane ──────────────────────────────────────────────────
         lower_split = QHBoxLayout()
         lower_split.setSpacing(24)
@@ -543,8 +871,8 @@ class DashboardPage(QWidget):
         left_col.setSpacing(12)
 
         jobs_hdr = QHBoxLayout()
-        jobs_lbl = QLabel(tr("dashboard.section.jobs", self._language).upper())
-        Theme.bind(jobs_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; background: transparent; border: none;")
+        jobs_lbl = QLabel(tr("dashboard.section.jobs", self._language))
+        Theme.bind(jobs_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-size: 13px; font-weight: 600; background: transparent; border: none;")
         jobs_hdr.addWidget(jobs_lbl)
         jobs_hdr.addStretch(1)
         left_col.addLayout(jobs_hdr)
@@ -584,8 +912,8 @@ class DashboardPage(QWidget):
         right_col.setSpacing(12)
 
         act_hdr = QHBoxLayout()
-        activity_lbl = QLabel(tr("dashboard.section.activity", self._language).upper())
-        Theme.bind(activity_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; background: transparent; border: none;")
+        activity_lbl = QLabel(tr("dashboard.section.activity", self._language))
+        Theme.bind(activity_lbl, lambda: f"color: {Theme.TEXT_SECONDARY}; font-size: 13px; font-weight: 600; background: transparent; border: none;")
         act_hdr.addWidget(activity_lbl)
         act_hdr.addStretch(1)
         right_col.addLayout(act_hdr)
@@ -707,6 +1035,8 @@ class DashboardPage(QWidget):
         self._refresh_stats()
         if hasattr(self, 'metric_trial'):
             self.metric_trial._refresh()
+        if hasattr(self, 'pro_ad_banner'):
+            self.pro_ad_banner.setVisible(not LicenseManager.is_active())
 
     def load_summary(self, total_records: int, total_emails: int, total_websites: int):
         self._saved_summary = (total_records, total_emails, total_websites)
@@ -763,6 +1093,8 @@ class DashboardPage(QWidget):
 
         if hasattr(self, 'metric_trial'):
             self.metric_trial._refresh()
+        if hasattr(self, 'pro_ad_banner'):
+            self.pro_ad_banner.setVisible(not LicenseManager.is_active())
 
         if active_jobs:
             self.heroSubtitle.setText(tr("dashboard.subtitle.running", self._language).format(count=active_jobs))

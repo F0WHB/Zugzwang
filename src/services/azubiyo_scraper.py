@@ -24,7 +24,7 @@ from .email_extractor import (
     normalize_phone,
     normalize_website,
 )
-from ..core.security import LicenseManager
+from ..core.security import LicenseManager, MAX_FREE_TRIAL_SCRAPS
 from ..core.events import event_bus
 from ..core.logger import get_logger
 from ..core.models import LeadDeduplicator, LeadRecord, SearchConfig, SourceType
@@ -351,7 +351,7 @@ class AzubiyoScraper:
                             event_bus.emit(
                                 event_bus.JOB_LOG,
                                 job_id=self.job_id,
-                                message="Free trial limit reached (20 scraps/day). Please upgrade to Professional.",
+                                message=f"Free trial limit reached ({MAX_FREE_TRIAL_SCRAPS} scraps/day). Please upgrade to Pro.",
                                 level="WARNING",
                             )
                             event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)

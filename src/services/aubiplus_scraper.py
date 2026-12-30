@@ -81,16 +81,22 @@ class AubiPlusScraper:
                     '/praktikum/',
                     '/werkstudent/'
                 ];
+                const offerIdRe = /-\\d+\\/?$/;
+                const root = document.querySelector('.result-container') || document.querySelector('main') || document;
+                const anchors = Array.from(root.querySelectorAll('a.stretched-link[href], a[href]'));
                 const results = [];
 
-                for (const anchor of Array.from(document.querySelectorAll('a[href]'))) {
+                for (const anchor of anchors) {
                     const href = anchor.href || '';
                     if (!href || !href.startsWith('http')) continue;
                     if (!hrefMatchers.some(part => href.includes(part))) continue;
                     if (href.includes('/suchmaschine/')) continue;
+                    // Real Aubi-Plus offer pages always end with -<numeric_id>/ (excludes nav guides/city indexes)
+                    if (!anchor.classList.contains('stretched-link') && !offerIdRe.test(href)) continue;
+                    if (!offerIdRe.test(href)) continue;
                     if (seen.has(href)) continue;
 
-                    const card = anchor.closest('.my-3.overflow-hidden.rounded-3, article, .card');
+                    const card = anchor.closest('.my-3.overflow-hidden.rounded-3, article, .card, .col-12');
                     const titleEl = card?.querySelector('h2, h3, h4, .card-title') || anchor;
                     const title = (titleEl?.innerText || anchor.innerText || '').trim();
                     if (!title) continue;
@@ -385,11 +391,11 @@ class AubiPlusScraper:
                                 )
                             continue
                         if not LicenseManager.can_extract():
-                            logger.warning(f"[{self.job_id}] Free trial limit reached (20/day). Stopping.")
+                            logger.warning(f"[{self.job_id}] Free trial limit reached (5/day). Stopping.")
                             event_bus.emit(
                                 event_bus.JOB_LOG,
                                 job_id=self.job_id,
-                                message="Free trial limit reached (20 scraps/day). Please upgrade to Professional.",
+                                message="Free trial limit reached (5 scraps/day). Please upgrade to Pro.",
                                 level="WARNING",
                             )
                             event_bus.emit(event_bus.TRIAL_LIMIT_REACHED, job_id=self.job_id)

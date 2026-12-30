@@ -54,7 +54,7 @@ class UpdateDialog(ZugzwangDialog):
         # Subtitle for version info (inserted just after the title at index 1)
         self.subtitle_label = QLabel(f"Version {self.new_version} is available")
         self.subtitle_label.setStyleSheet(
-            f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; "
+            f"color: {Theme.ACCENT_ACTIVE_TEXT}; font-family: 'Google Sans', sans-serif; "
             f"font-size: 12px; font-weight: 600; background: {Theme.ACCENT_SOFT}; "
             f"border: 1px solid {Theme.ACCENT_BORDER}; border-radius: 6px; padding: 3px 8px;"
         )
@@ -74,7 +74,7 @@ class UpdateDialog(ZugzwangDialog):
                     border: 1px solid {Theme.BORDER_LIGHT};
                     border-radius: 8px;
                     color: {Theme.TEXT_SECONDARY};
-                    font-family: 'SF Pro Text', 'PT Root UI', sans-serif;
+                    font-family: 'Google Sans', sans-serif;
                     font-size: 11px;
                     padding: 6px 8px;
                 }}
@@ -95,7 +95,7 @@ class UpdateDialog(ZugzwangDialog):
         self.status_label = QLabel("")
         self.status_label.setVisible(False)
         self.status_label.setAlignment(Qt.AlignCenter)
-        self.status_label.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
+        self.status_label.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; background: transparent; border: none;")
 
         layout.insertWidget(insert_idx, self.progress_bar)
         layout.insertWidget(insert_idx + 1, self.status_label)
@@ -118,7 +118,7 @@ class UpdateDialog(ZugzwangDialog):
         self.progress_bar.setVisible(True)
         self.status_label.setVisible(True)
         self.status_label.setText("Starting download...")
-        self.status_label.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
+        self.status_label.setStyleSheet(f"color: {Theme.TEXT_SECONDARY}; font-family: 'Google Sans', sans-serif; font-size: 11px; background: transparent; border: none;")
         self.update_started.emit(self.download_url)
 
     def set_progress(self, val: int):
@@ -128,11 +128,11 @@ class UpdateDialog(ZugzwangDialog):
     def set_finished(self):
         self.progress_bar.setValue(100)
         self.status_label.setText("Download complete! Launching update...")
-        self.status_label.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+        self.status_label.setStyleSheet(f"color: {Theme.SUCCESS}; font-family: 'Google Sans', sans-serif; font-size: 11px; font-weight: 600; background: transparent; border: none;")
 
     def set_error(self, msg: str):
         self.status_label.setText(f"Error: {msg}")
-        self.status_label.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-family: 'SF Pro Text', 'PT Root UI', sans-serif; font-size: 11px; background: transparent; border: none;")
+        self.status_label.setStyleSheet(f"color: {Theme.DANGER_TEXT}; font-family: 'Google Sans', sans-serif; font-size: 11px; background: transparent; border: none;")
         self.ok_btn.setEnabled(True)
         self.cancel_btn.setEnabled(True)
         InfoBar.error("Update Failed", msg, duration=5000, parent=self)

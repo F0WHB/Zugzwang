@@ -57,14 +57,14 @@ def _global_exception_handler(exc_type, exc_value, exc_traceback):
             # Header
             self.title_label = QLabel(title.upper())
             self.title_label.setAlignment(Qt.AlignCenter)
-            self.title_label.setStyleSheet("color: #FFFFFF; font-family: 'SF Pro Display', 'Segoe UI'; font-size: 24px; font-weight: 800; background: transparent;")
+            self.title_label.setStyleSheet("color: #FFFFFF; font-family: 'Google Sans', 'Segoe UI', sans-serif; font-size: 24px; font-weight: 600; background: transparent;")
             layout.addWidget(self.title_label)
             
             # Message
             self.message_label = QLabel(message)
             self.message_label.setAlignment(Qt.AlignCenter)
             self.message_label.setWordWrap(True)
-            self.message_label.setStyleSheet("color: #D1D1D6; font-family: 'SF Pro Text', 'Segoe UI'; font-size: 15px; font-weight: 400; background: transparent;")
+            self.message_label.setStyleSheet("color: #D1D1D6; font-family: 'Google Sans', 'Segoe UI', sans-serif; font-size: 15px; font-weight: 400; background: transparent;")
             layout.addWidget(self.message_label)
 
             # Details (Optional, collapsed by default)
@@ -99,9 +99,9 @@ def _global_exception_handler(exc_type, exc_value, exc_traceback):
                     border: none;
                     border-radius: 12px;
                     color: #FFFFFF;
-                    font-family: 'SF Pro Text';
-                    font-size: 15px;
-                    font-weight: 700;
+                    font-family: 'Google Sans', sans-serif;
+                    font-size: 14px;
+                    font-weight: 600;
                 }
                 QPushButton:hover { background: #FF5C52; }
             """)
@@ -116,8 +116,8 @@ def _global_exception_handler(exc_type, exc_value, exc_traceback):
                     border: 1px solid #3A3A3C;
                     border-radius: 12px;
                     color: #FFFFFF;
-                    font-family: 'SF Pro Text';
-                    font-size: 15px;
+                    font-family: 'Google Sans', sans-serif;
+                    font-size: 14px;
                     font-weight: 500;
                 }
                 QPushButton:hover { background: #3A3A3C; }
@@ -271,41 +271,21 @@ def main():
     from PySide6.QtWidgets import QProxyStyle, QStyle
     class ZugzwangStyle(QProxyStyle):
         """
-        Thin proxy style that intercepts qfluentwidgets
-        painting for standard widgets and delegates to
-        the platform style instead.
-        This allows our QSS to take full effect.
+        Thin proxy style that skips Fluent widget polish on plain QPushButton
+        controls so custom QSS borders and radii render cleanly without bevel artifacts.
         """
-        def drawControl(self, element, option, painter, widget=None):
-            if element == QStyle.CE_PushButton:
-                if widget and widget.styleSheet():
-                    self.baseStyle().drawControl(element, option, painter, widget)
-                    return
-            super().drawControl(element, option, painter, widget)
-
-        def drawComplexControl(self, control, option, painter, widget=None):
-            if control == QStyle.CC_ComboBox:
-                if widget and widget.styleSheet():
-                    self.baseStyle().drawComplexControl(control, option, painter, widget)
-                    return
-            if control == QStyle.CC_ScrollBar:
-                if widget and widget.styleSheet():
-                    self.baseStyle().drawComplexControl(control, option, painter, widget)
-                    return
-            super().drawComplexControl(control, option, painter, widget)
-
         def polish(self, widget):
             from PySide6.QtWidgets import QPushButton
             if isinstance(widget, QPushButton):
-                if widget.styleSheet():
-                    return  # skip fluent polish
+                widget.setAttribute(Qt.WA_MacShowFocusRect, False)
+                return
             super().polish(widget)
     
     app.setApplicationName("ZUGZWANG")
-    app.setApplicationVersion("1.7.0")
+    app.setApplicationVersion("2.0.0")
     app.setOrganizationName("ZUGZWANG")
 
-    # Load and register PT Root UI font family
+    # Load and register Google Sans font family (bundled offline TTFs)
     from PySide6.QtGui import QFontDatabase
     
     # Handle PyInstaller bundle path resolution
@@ -315,11 +295,14 @@ def main():
         base_dir = Path(__file__).parent
         
     _fonts_dir = base_dir / "src" / "ui" / "assets" / "fonts"
-    for _ttf in _fonts_dir.glob("pt-root-ui*.ttf"):
-        QFontDatabase.addApplicationFont(str(_ttf))
+    for _ttf in sorted(_fonts_dir.glob("GoogleSans-*.ttf")):
+        try:
+            QFontDatabase.addApplicationFontFromData(_ttf.read_bytes())
+        except Exception:
+            QFontDatabase.addApplicationFont(str(_ttf))
 
-    # Default font globally — PT Root UI Regular 10pt
-    font = QFont("PT Root UI", 10)
+    # Default font globally — Google Sans 10pt
+    font = QFont("Google Sans", 10)
     font.setWeight(QFont.Weight.Normal)
     app.setFont(font)
 

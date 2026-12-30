@@ -2,6 +2,16 @@
 
 All notable changes and technical release notes for ZUGZWANG are documented in this file.
 
+## 2.0.0
+
+### New Brand Identity, One Light / Graphite Dark UI & Verification
+- **ZUGZWANG 2.0.0 Brand Logo & Multi-Platform Icons** — Introduced the Cobalt Blue geometric `Z` + Emerald accent icon mark across desktop (`assets/icon.icns`, `assets/icon.ico`, `src/ui/assets/logo-mark.svg/.png`), Web companion (`/logo-mark.png`), and Landing Page (`docs/images/`).
+- **One Light & Graphite Dark Design System** — Clean `#F5F5F5` light and `#141415` dark palettes, Google Sans typography, proxy-styled QSS buttons without clipping artifacts, and masked rounded table corners (`_RoundedResultsTable`).
+- **Centralized 5-Tier Pricing & Permanent Free Banner** — Unified configurable offers (`Free 0 DH` at 5/day + social-share 20/day bonus, `Pro 1M 149 DH`, `Pro 3M 199 DH`, `Lifetime 399 DH`, and `Ultimate Pack 499 DH`) with separated ZUG2 Device Activation, local payment (`CIH Bank · Simple · Attijariwafa bank`), and strict RTL/LTR BiDi alignment.
+- **Scraper Essentials & Aubi-Plus Fix** — Fixed `AubiPlusScraper` to match only `.result-container` offer cards with numeric listing IDs (`-\d+/?$`), verified across all 6 DACH portals and `WebsiteEmailCrawler`.
+
+---
+
 ## 1.7.0
 
 ### Cobalt Blue Design System, Light Mode Default & Single-Scroll Settings
