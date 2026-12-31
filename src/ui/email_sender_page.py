@@ -3045,12 +3045,20 @@ class EmailSenderPage(QWidget):
                     if self._stop_requested: break
 
                     if fresh_per_message or account_switched:
-                        self._reconnect_smtp(
-                            delay_seconds=0.35 if i > 0 else 0.0, 
-                            silent=True,
-                            custom_user=current_acc.email if current_acc else None,
-                            custom_pass=current_acc.password if current_acc else None
-                        )
+                        for conn_attempt in range(2):
+                            try:
+                                self._reconnect_smtp(
+                                    delay_seconds=0.35 if (i > 0 and conn_attempt == 0) else (1.5 if conn_attempt > 0 else 0.0),
+                                    silent=True,
+                                    custom_user=current_acc.email if current_acc else None,
+                                    custom_pass=current_acc.password if current_acc else None,
+                                )
+                                break
+                            except Exception as conn_err:
+                                if conn_attempt == 0 and not self._stop_requested:
+                                    self._log(f"Initial connect stalled for {rec} ({conn_err}). Retrying...", "WARNING")
+                                else:
+                                    raise
                     
                     # Proactively ensure connection BEFORE sending
                     try:
@@ -3842,32 +3850,42 @@ class EmailSenderPage(QWidget):
         except ValueError:
             raise ValueError(f"Invalid SMTP Port: '{port_txt}'. Must be a number.")
 
-        # A short bounded SMTP timeout makes a stopped broadcast recover even
-        # when cancellation happens while a connection or server reply stalls.
-        timeout = 30
-        # Auto-select protocol: port 465 = Implicit SSL; everything else = plain+STARTTLS
-        use_implicit_ssl = (port == 465)
-        try:
-            if use_implicit_ssl:
+        timeout = 25
+        ssl_ctx = self._build_ssl_context()
+
+        def _connect_with(target_host: str, target_port: int, server_hostname: str | None = None):
+            if target_port == 465:
                 if not silent:
-                    self._signals.log.emit(f"Connecting via Implicit SSL to {host}:{port}...", "INFO")
-                server = smtplib.SMTP_SSL(host, port, context=self._build_ssl_context(), timeout=timeout)
-                server.ehlo()
+                    self._signals.log.emit(f"Connecting via Implicit SSL to {host}:{target_port}...", "INFO")
+                srv = smtplib.SMTP_SSL(target_host, target_port, context=ssl_ctx, timeout=timeout)
+                srv.ehlo()
             else:
                 if not silent:
-                    self._signals.log.emit(f"Connecting to {host}:{port} with STARTTLS...", "INFO")
-                server = smtplib.SMTP(host, port, timeout=timeout)
-                server.ehlo()
-                server.starttls(context=self._build_ssl_context())
-                server.ehlo()
-
+                    self._signals.log.emit(f"Connecting to {host}:{target_port} with STARTTLS...", "INFO")
+                srv = smtplib.SMTP(target_host, target_port, timeout=timeout)
+                srv.ehlo()
+                srv.starttls(context=ssl_ctx)
+                srv.ehlo()
             if user:
                 if not silent:
                     self._signals.log.emit(f"Authenticating as {user}...", "INFO")
-                server.login(user, pwd)
+                srv.login(user, pwd)
                 self._signals.connection_success.emit(user, pwd)
+            return srv
 
-            return server
+        try:
+            try:
+                return _connect_with(host, port)
+            except (socket.timeout, TimeoutError, ssl.SSLError, ConnectionResetError, OSError) as primary_err:
+                # If port 587 STARTTLS stalls/blocks (common on Windows firewalls or broken IPv6/ISP routes),
+                # automatically fall back to port 465 Implicit SSL for the same SMTP host.
+                if port == 587 and not self._stop_requested:
+                    self._signals.log.emit(
+                        f"Port 587 failed ({primary_err}); retrying via port 465 (SSL)...",
+                        "WARNING",
+                    )
+                    return _connect_with(host, 465)
+                raise
 
         except socket.timeout:
             raise Exception("Connection timed out. Check your host/port and firewall settings.")

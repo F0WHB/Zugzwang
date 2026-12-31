@@ -17,25 +17,40 @@ def ltr(text: str) -> str:
     return f"{LRI}{text}{PDI}"
 
 
+_PRO_NAME = ltr("ZUGZWANG")
+_AUSBILDUNG = ltr("Ausbildung")
+_ANSCHREIBEN = ltr("Anschreiben")
+_BEWERBUNG = ltr("Bewerbung")
+_BEWERBUNG_PDF = ltr("Bewerbung PDF")
+_PDF = ltr("PDF")
+_ZUG2 = ltr("ZUG2")
+_P_149 = ltr("149 DH")
+_P_199 = ltr("199 DH")
+_P_399 = ltr("399 DH")
+_P_499 = ltr("499 DH")
+_CV_LEBENSLAUF = ltr("CV Lebenslauf")
+_CV_PLUS_ANSCHREIBEN = ltr("CV Lebenslauf + Anschreiben")
+_GMAIL_APP_PASSWORD = ltr("Gmail\u00a0App\u00a0Password")
+
 WHATSAPP_NUMBER = "212663007212"
 PAYMENT_METHODS: list[str] = ["CIH Bank", "Simple", "Attijariwafa bank"]
 
 PRICING_CONFIG: dict[str, Any] = {
-    "headline": f"فرص أكثر، وقت أقل، وتقديمات بلا حدود — {ltr('ZUGZWANG')}",
-    "subheadline": f"منصة متكاملة لأتمتة التقديم على عروض {ltr('Ausbildung')} في ألمانيا",
+    "headline": f"فرص أكثر، وقت أقل، وتقديمات بلا حدود — {_PRO_NAME}",
+    "subheadline": f"منصة متكاملة لأتمتة التقديم على عروض {_AUSBILDUNG} في ألمانيا",
     "core_benefits": [
-        f"البحث عن شركات {ltr('Ausbildung')} تلقائياً",
-        f"إنشاء {ltr('Anschreiben')} وملفات {ltr('Bewerbung PDF')}",
+        f"البحث عن شركات {_AUSBILDUNG} تلقائياً",
+        f"إنشاء {_ANSCHREIBEN} وملفات {_BEWERBUNG_PDF}",
         "إدارة وإرسال الطلبات من مكان واحد",
     ],
     "launch_offer": {
         "enabled": True,
         "badge_ar": "عرض الإطلاق",
-        "note_ar": f"دفع محلي وتفعيل فوري بمفتاح {ltr('ZUG2')}",
+        "note_ar": f"دفع محلي وتفعيل فوري بمفتاح {_ZUG2}",
     },
     "savings_explanation_ar": (
-        f"خطة شهر واحد ({ltr('149 DH')}) مناسبة للبداية السريعة، بينما خطة 3 أشهر ({ltr('199 DH')} ≈ 66 درهم/شهر) "
-        f"توفر لك أكثر طوال موسم التقديم، ومدى الحياة ({ltr('399 DH')}) تلغي التجديد للأبد، والباقة الكاملة ({ltr('499 DH')}) تضيف ملف التقديم الجاهز"
+        f"خطة شهر واحد ({_P_149}) مناسبة للبداية السريعة، بينما خطة 3 أشهر ({_P_199} ≈ 66 درهم/شهر) "
+        f"توفر لك أكثر طوال موسم التقديم، ومدى الحياة ({_P_399}) تلغي التجديد للأبد، والباقة الكاملة ({_P_499}) تضيف ملف التقديم الجاهز"
     ),
     "plans": [
         {
@@ -66,7 +81,7 @@ PRICING_CONFIG: dict[str, Any] = {
             "savings_ar": "بداية سريعة لمدة شهر",
             "features_ar": [
                 "بحث واستخراج غير محدود",
-                f"إنشاء {ltr('Anschreiben')} و {ltr('PDF')}",
+                f"إنشاء {_ANSCHREIBEN} و {_PDF}",
                 "إرسال إيميلات بلا حدود",
                 "تحديثات ودعم مباشر",
             ],
@@ -83,7 +98,7 @@ PRICING_CONFIG: dict[str, Any] = {
             "savings_ar": "توفير — 66 درهم/شهر",
             "features_ar": [
                 "بحث واستخراج غير محدود",
-                f"إنشاء {ltr('Anschreiben')} و {ltr('PDF')} بلا حدود",
+                f"إنشاء {_ANSCHREIBEN} و {_PDF} بلا حدود",
                 "إرسال إيميلات بلا حدود",
                 "تحديثات مستمرة ودعم مباشر",
             ],
@@ -113,18 +128,18 @@ PRICING_CONFIG: dict[str, Any] = {
         "currency": "DH",
         "period_ar": "دفعة واحدة",
         "badge_ar": "الباقة الكاملة",
-        "subtitle_ar": f"برو مدى الحياة + باقة {ltr('Bewerbung')} الكاملة",
-        "description_ar": f"تشمل وصول برو مدى الحياة + {ltr('CV Lebenslauf')} + {ltr('Anschreiben')} + إعداد {ltr('Gmail\u00a0App\u00a0Password')}",
+        "subtitle_ar": f"برو مدى الحياة + باقة {_BEWERBUNG} الكاملة",
+        "description_ar": f"تشمل وصول برو مدى الحياة + {_CV_LEBENSLAUF} + {_ANSCHREIBEN} + إعداد {_GMAIL_APP_PASSWORD}",
         "features_ar": [
             "برو مدى الحياة",
-            f"{ltr('CV Lebenslauf + Anschreiben')}",
-            f"إعداد {ltr('Gmail\u00a0App\u00a0Password')}",
+            _CV_PLUS_ANSCHREIBEN,
+            f"إعداد {_GMAIL_APP_PASSWORD}",
         ],
         "cta_ar": "اطلب الباقة الكاملة",
     },
     "comparison": [
         ("البحث واستخراج الشركات", "5 / يوم", "غير محدود"),
-        (f"إنشاء {ltr('Anschreiben')} و {ltr('PDF')}", "5 ملفات / يوم", f"غير محدود + {ltr('PDF')} كامل"),
+        (f"إنشاء {_ANSCHREIBEN} و {_PDF}", "5 ملفات / يوم", f"غير محدود + {_PDF} كامل"),
         ("إرسال الإيميلات اليومية", "5 إيميلات / يوم", "غير محدود"),
         ("التحديثات والدعم المباشر", "القياسية", "تحديثات مستمرة + دعم مباشر"),
     ],

@@ -2,6 +2,15 @@
 
 All notable changes and technical release notes for ZUGZWANG are documented in this file.
 
+## 2.0.1
+
+### Windows Launch Fix, Gmail 587 -> 465 Fallback & Updater Fix
+- **Windows Python 3.11 Startup Fix** — Removed backslash escapes inside f-string expressions in `src/core/pricing_config.py` so `ZUGZWANG.exe` launches cleanly on Python 3.11 builds.
+- **Gmail SMTP 587 -> 465 Automatic Fallback** — Added automatic fallback to SSL port `465` (`SMTP_SSL`) with per-message fresh retry when networks block or time out `smtp.gmail.com:587` STARTTLS.
+- **Updater Build Suffix Handling** — Fixed `src/services/update_service.py` to strip trailing build tags before base version comparison so installed builds never loop update notifications.
+
+---
+
 ## 2.0.0
 
 ### New Brand Identity, One Light / Graphite Dark UI & Verification

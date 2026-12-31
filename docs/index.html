@@ -70,8 +70,8 @@
     <!-- Hero Section (Applicant-First Friendly & Clear Copy) -->
     <section id="hero" class="hero-section">
       <div class="version-banner">
-        <span class="version-tag">v2.0.0</span>
-        <span class="version-text">New v2.0.0 brand identity, One Light / Graphite Dark UI &amp; 5-tier Morocco Pro plans with signed ZUG2 keys</span>
+        <span class="version-tag">v2.0.1</span>
+        <span class="version-text">Windows launch fix, Gmail 587 &rarr; 465 SSL fallback, v2.0 brand UI &amp; 5-tier Morocco Pro plans</span>
         <a href="#changelog" class="version-link open-changelog-trigger">What's new &rarr;</a>
       </div>
       <p class="eyebrow">Desktop &amp; Web workspace for German job and Ausbildung outreach</p>
@@ -807,7 +807,7 @@
             macOS (Mac)
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill version-pill-live">v2.0.0 Latest</span>
+            <span class="download-spec-pill version-pill-live">v2.0.1 Latest</span>
             <span class="download-spec-pill">Apple Silicon (M1–M4)</span>
             <span class="download-spec-pill">Intel 64-bit</span>
             <span class="download-spec-pill">Bundled Chromium</span>
@@ -828,7 +828,7 @@
             Windows
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill version-pill-live">v2.0.0 Latest</span>
+            <span class="download-spec-pill version-pill-live">v2.0.1 Latest</span>
             <span class="download-spec-pill">Windows 11 &amp; 10</span>
             <span class="download-spec-pill">64-bit Installer</span>
             <span class="download-spec-pill">Bundled Chromium</span>
@@ -850,7 +850,7 @@
             <span class="platform-badge">Open Source</span>
           </div>
           <div class="download-spec-row">
-            <span class="download-spec-pill version-pill-live">v2.0.0 Latest</span>
+            <span class="download-spec-pill version-pill-live">v2.0.1 Latest</span>
             <span class="download-spec-pill">Ubuntu / Debian / Fedora</span>
             <span class="download-spec-pill">Python 3.11+</span>
           </div>
@@ -1066,17 +1066,23 @@
     </button>
   </aside>
 
-  <!-- Changelog Modal (v2.0.0) -->
+  <!-- Changelog Modal (v2.0.1) -->
   <div id="changelog-modal" class="changelog-modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true">
     <div class="changelog-modal-card">
       <div class="modal-title-row">
         <div>
-          <span class="version-tag">v2.0.0 Release</span>
+          <span class="version-tag">v2.0.1 Release</span>
           <h3 style="font-size: 18px; font-weight: 600; color: var(--text-primary); margin-top: 6px;">What's New in ZUGZWANG</h3>
         </div>
         <button type="button" id="changelog-modal-close" class="modal-close-btn" aria-label="Close modal">&times;</button>
       </div>
       <div class="changelog-list">
+        <div class="changelog-entry">
+          <span class="change-item-pill change-improved">Fixed</span>
+          <div>
+            <strong>Windows Startup &amp; Gmail 587 &rarr; 465 Fallback (v2.0.1):</strong> Fixed Python 3.11 Windows launch crash, added automatic Gmail SSL port 465 fallback on SMTP timeouts, and prevented repeat update alerts.
+          </div>
+        </div>
         <div class="changelog-entry">
           <span class="change-item-pill change-new">New</span>
           <div>
@@ -1098,7 +1104,7 @@
       </div>
       <div style="margin-top: 24px; text-align: center; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
         <a href="#downloads" id="changelog-modal-dl" class="btn-primary" style="font-size: 13px; min-height: 38px; height: 38px;">
-          Download v2.0.0
+          Download v2.0.1
         </a>
         <a href="https://github.com/F0WHB/Zugzwang/blob/main/CHANGELOG.md" target="_blank" rel="noopener" class="btn-ghost" style="font-size: 13px; min-height: 38px; height: 38px;">
           Full Changelog
@@ -1107,7 +1113,7 @@
     </div>
   </div>
 
-  <script src="pricing-config.js?v=2.0.0"></script>
-  <script src="app.js?v=2.0.0"></script>
+  <script src="pricing-config.js?v=2.0.1"></script>
+  <script src="app.js?v=2.0.1"></script>
 </body>
 </html>

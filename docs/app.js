@@ -293,17 +293,17 @@
     try {
       const userAgent = window.navigator.userAgent || '';
       const platform = window.navigator.platform || '';
-      let osLabel = 'Download App (v2.0.0)';
+      let osLabel = 'Download App (v2.0.1)';
       let targetHref = '#downloads';
 
       if (/Macintosh|MacIntel|MacPPC|Mac68K/i.test(platform) || /Mac OS X/i.test(userAgent)) {
-        osLabel = 'Download for Mac (v2.0.0)';
+        osLabel = 'Download for Mac (v2.0.1)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       } else if (/Win32|Win64|Windows|WinCE/i.test(platform) || /Windows NT/i.test(userAgent)) {
-        osLabel = 'Download for Windows (v2.0.0)';
+        osLabel = 'Download for Windows (v2.0.1)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       } else if (/Linux/i.test(platform) || /Linux/i.test(userAgent)) {
-        osLabel = 'Download for Linux (v2.0.0)';
+        osLabel = 'Download for Linux (v2.0.1)';
         targetHref = 'https://github.com/F0WHB/Zugzwang/releases/latest';
       }
 

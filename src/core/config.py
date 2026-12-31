@@ -37,7 +37,7 @@ from .models import AppSettings
 logger = logging.getLogger(__name__)
 
 APP_NAME = "ZUGZWANG"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 APP_BUILD = 0
 APP_AUTHOR = "ZUGZWANG"
 

@@ -641,7 +641,7 @@ class AppSettings:
     auto_backup: bool = True
     backup_dir: str = ""
 
-    app_version: str = "2.0.0"
+    app_version: str = "2.0.1"
     app_build: int = 0
 
 

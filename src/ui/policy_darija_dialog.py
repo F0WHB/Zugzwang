@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..core.config import APP_VERSION
 from ..core.security import LicenseManager
 from .theme import Theme
 
@@ -74,7 +75,7 @@ class PolicyDarijaDialog(QDialog):
 
         launch = cfg.get("launch_offer", {})
         if launch.get("enabled") and launch.get("badge_ar"):
-            badge = QLabel(f"\u200f{launch['badge_ar']} · v2.0.0")
+            badge = QLabel(f"\u200f{launch['badge_ar']} · v{APP_VERSION}")
             badge.setStyleSheet(
                 f"background: {Theme.SUCCESS_SOFT_HEX}; color: {Theme.SUCCESS}; "
                 f"border: 1px solid {Theme.SUCCESS_BORDER}; border-radius: 6px; "

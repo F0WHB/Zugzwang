@@ -15,7 +15,8 @@ from ..core.config import config_manager
 logger = logging.getLogger(__name__)
 
 _VERSION_RE = re.compile(r"^\s*v?(\d+(?:\.\d+)*)(.*)$")
-_BUILD_RE = re.compile(r"(?:build|\bb)[\s:#-]?\s*(\d+)", re.IGNORECASE)
+_BUILD_RE = re.compile(r"(?:^|[^a-zA-Z0-9])(?:build|b)[\s:#_-]*(\d+)\b", re.IGNORECASE)
+_BUILD_SUFFIX_RE = re.compile(r"(?:[\s\-_.]+|(?<=\d))(?:build|b)[\s:#_-]*\d+$", re.IGNORECASE)
 
 
 
@@ -175,7 +176,11 @@ class UpdateWorker(QThread):
                 self.check_finished.emit(False, "", "", "")
                 return
 
-            version_cmp = _compare_versions(current_version, latest_version)
+            # Strip trailing build tags (e.g. "2.0.0_build1") before base comparison so
+            # APP_BUILD vs latest_build decides build equality without looping on same build.
+            current_base = _BUILD_SUFFIX_RE.sub("", current_version).strip() or current_version
+            latest_base = _BUILD_SUFFIX_RE.sub("", latest_version).strip() or latest_version
+            version_cmp = _compare_versions(current_base, latest_base)
             if version_cmp > 0:
                 self.check_finished.emit(False, "", "", "")
                 return

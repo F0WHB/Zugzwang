@@ -1,14 +1,34 @@
 # ZUGZWANG Changelog Definitions
 # Contains version history and changes for the "What's New" dialog.
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 
 CHANGELOG = [
     {
-        "version": "2.0.0",
-        "date": "December 30, 2026",
+        "version": "2.0.1",
+        "date": "December 31, 2026",
         "label": "LATEST",
         "label_color": "#4CC38A",
+        "changes": [
+            {
+                "type": "fixed",
+                "text": "Windows Python 3.11 Startup Fix — Resolved an f-string backslash SyntaxError in pricing configuration that prevented ZUGZWANG.exe from launching on Windows."
+            },
+            {
+                "type": "improved",
+                "text": "Gmail SMTP Port 587 -> 465 Fallback — Automatically falls back to SSL on port 465 and reconnects per message when networks or firewalls time out port 587 STARTTLS."
+            },
+            {
+                "type": "fixed",
+                "text": "Auto-Updater Build Comparison Fix — Stripped release build tags cleanly so installed releases do not re-trigger duplicate update prompts."
+            },
+        ]
+    },
+    {
+        "version": "2.0.0",
+        "date": "December 30, 2026",
+        "label": None,
+        "label_color": None,
         "changes": [
             {
                 "type": "new",
@@ -1124,10 +1144,36 @@ CHANGELOG = [
 
 CHANGELOG_AR = [
     {
-        "version": "2.0.0",
-        "date": "30 ديسمبر 2026",
+        "version": "2.0.1",
+        "date": "31 ديسمبر 2026",
         "label": "الأحدث",
         "label_color": "#4CC38A",
+        "type_labels": {
+            "new": "جديد",
+            "improved": "مُحدّث",
+            "fixed": "مُصلَّح",
+            "removed": "مُزال"
+        },
+        "changes": [
+            {
+                "type": "fixed",
+                "text": "إصلاح تشغيل ويندوز (Python 3.11) — حل خطأ f-string في إعدادات الأسعار الذي كان يمنع فتح ZUGZWANG.exe على بعض أجهزة ويندوز."
+            },
+            {
+                "type": "improved",
+                "text": "تحسين إرسال Gmail SMTP (منفذ 587 إلى 465) — تحويل تلقائي إلى SSL عبر المنفذ 465 مع إعادة الاتصال لكل رسالة عند انقطاع أو حظر المنفذ 587."
+            },
+            {
+                "type": "fixed",
+                "text": "إصلاح مقارنة التحديث التلقائي — منع تكرار إشعار التحديث بعد تثبيت نفس الإصدار والـ build."
+            },
+        ]
+    },
+    {
+        "version": "2.0.0",
+        "date": "30 ديسمبر 2026",
+        "label": None,
+        "label_color": None,
         "type_labels": {
             "new": "جديد",
             "improved": "مُحدّث",

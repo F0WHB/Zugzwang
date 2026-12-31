@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/F0WHB"><img alt="Crafted by WAHB" src="https://img.shields.io/badge/crafted%20by-WAHB-172033?style=for-the-badge&logo=github&logoColor=white"></a>
-  <a href="https://github.com/F0WHB/Zugzwang/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-2.0.0-2F6FED?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://github.com/F0WHB/Zugzwang/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-2.0.1-2F6FED?style=for-the-badge&logo=github&logoColor=white"></a>
   <a href="https://f0whb.github.io/Zugzwang/"><img alt="Website" src="https://img.shields.io/badge/website-live-16806A?style=for-the-badge"></a>
   <a href="https://zugzwang-8c9y.onrender.com"><img alt="Web App" src="https://img.shields.io/badge/web%20app-render-2F6FED?style=for-the-badge"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-2458C6?style=for-the-badge">
@@ -26,7 +26,7 @@
 <p align="center">
   <a href="https://zugzwang-8c9y.onrender.com"><b>🚀 Open Web App</b></a> &nbsp;&bull;&nbsp;
   <a href="https://f0whb.github.io/Zugzwang/"><b>🌐 Showcase Website</b></a> &nbsp;&bull;&nbsp;
-  <a href="https://github.com/F0WHB/Zugzwang/releases/latest"><b>📥 Download Pre-built v2.0.0</b></a> &nbsp;&bull;&nbsp;
+  <a href="https://github.com/F0WHB/Zugzwang/releases/latest"><b>📥 Download Pre-built v2.0.1</b></a> &nbsp;&bull;&nbsp;
   <a href="#quick-start"><b>⚡ Quick Start</b></a> &nbsp;&bull;&nbsp;
   <a href="#email--smtp-configuration"><b>📧 Email Setup</b></a> &nbsp;&bull;&nbsp;
   <a href="#the-mission"><b>✊ The Mission</b></a> &nbsp;&bull;&nbsp;
@@ -65,7 +65,7 @@
 
 | 🚀 Getting Started | ⚡ Features & Workflow | 🛠️ Reference & Project |
 |:---|:---|:---|
-| • [Overview](#overview)<br>• [The Mission](#the-mission)<br>• [Why ZUGZWANG](#why-zugzwang)<br>• [Quick Start](#quick-start)<br>• [Email & SMTP Setup](#email--smtp-configuration)<br>• [Build Commands](#build) | • [What It Does](#features)<br>• [Product Flow](#product-flow)<br>• [Core Screens](#screenshots)<br>• [Feature Snapshot](#feature-snapshot)<br>• [Keyboard Shortcuts](#keyboard-shortcuts) | • [Current Version (2.0.0)](#current-version)<br>• [Tech Stack](#tech-stack)<br>• [Project Structure](#project-structure)<br>• [Frequently Asked Questions](#frequently-asked-questions)<br>• [Roadmap Direction](#roadmap) |
+| • [Overview](#overview)<br>• [The Mission](#the-mission)<br>• [Why ZUGZWANG](#why-zugzwang)<br>• [Quick Start](#quick-start)<br>• [Email & SMTP Setup](#email--smtp-configuration)<br>• [Build Commands](#build) | • [What It Does](#features)<br>• [Product Flow](#product-flow)<br>• [Core Screens](#screenshots)<br>• [Feature Snapshot](#feature-snapshot)<br>• [Keyboard Shortcuts](#keyboard-shortcuts) | • [Current Version (2.0.1)](#current-version)<br>• [Tech Stack](#tech-stack)<br>• [Project Structure](#project-structure)<br>• [Frequently Asked Questions](#frequently-asked-questions)<br>• [Roadmap Direction](#roadmap) |
 | • [License (MIT)](#license)<br>• [Contributing](#contributing) | • [Data & Privacy](#data--privacy)<br>• [Development Notes](#development-notes) | • [Meet the Creator](#meet-the-creator)<br>• [Legal Disclaimer](#disclaimer) |
 
 ---
@@ -452,7 +452,9 @@ makensis installer.nsi
 
 ## Current Version
 
-**2.0.0**
+**2.0.1**
+
+- **Windows Launch & Gmail 587 -> 465 Fallback** — Fixed Python 3.11 Windows startup syntax crash, added automatic Gmail SSL port `465` fallback on SMTP timeouts, and prevented repeat update loops on matching builds.
 
 - **New Brand Identity & One Light / Graphite Dark UI** — New Cobalt Blue geometric `Z` + Emerald icon mark across Desktop, Web, and Showcase, paired with Google Sans typography, proxy-styled QSS buttons, and rounded Results table clipping.
 - **5-Tier Plans & Separated ZUG2 Activation** — Centralized pricing (`Free 0 DH` at 5/day + 20/day social-share bonus, `Pro 1M 149 DH`, `Pro 3M 199 DH`, `Lifetime 399 DH`, and `Ultimate Pack 499 DH`) via CIH Bank, Simple, or Attijariwafa bank with a permanent Free Dashboard banner.
@@ -597,4 +599,4 @@ Users are responsible for complying with:
   Cross-platform desktop scraping and outreach, built for speed.
 </p>
 
-<!-- 2.0.0 -->
+<!-- 2.0.1 -->
